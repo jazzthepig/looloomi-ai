@@ -1,7 +1,7 @@
 {
   "id": "T-444",
   "owner": "lane-b",
-  "status": "open",
+  "status": "in_review",
   "created": "2026-11-26",
   "verified": null,
   "title": "S-924:S-920 / S-923 做空一侧的盲复算 —— 照书面口径自己写特征拼装、走步、模型、七条判据(不读 A 的脚本)",
@@ -25,5 +25,5 @@
     "expect": "s924_blind_short.py + s924_results.json + s924_run.txt;卡 in_review,推 lane-b/T-444。这张卡不登情景(盲复算不是前向命题)。"
   },
   "prior_value": "前向写入端要照 S-920 的特征建 —— 建之前另写一遍,别在一个 bug 上建生产通路。",
-  "notes": "2026-11-26T10:57:54Z Seth 开卡(S-923 结果之后)。"
+  "notes": "2026-11-26T10:57:54Z Seth 开卡(S-923 结果之后)。\n2026-11-26 盲复算落地(lane-b 自己写,未读 s920_meta_label.py / s923_cluster_null.py 及其产物):docs/research/s924_blind_short.py(带 --selftest)+ s924_results.json + s924_run.txt。第一层照卡面 import s916_jazz_4h_rules.py(sys.argv 先设成 [x,--mgmt,atr3,--dmin,0.01,--cap,20]);4h 装载照它 load_live() 里那一段(query/过滤/to_4h 完全一致)。\n数据面:4h 根 BTC/ETH 20275、SOL/BNB/XRP/ADA/AVAX/DOGE/LINK 12923、NEAR 13187、SUI 7817(止于 2026-11-25);funding_daily 25446 行 / 11 币;feature_matrix_daily 2883 行;joint_forecast_daily 1675 行(有 z 的 1615)。BR_S 票共 2110 张。\n走步(训练 = 平仓时间 < 测试年起 30 天,无 <150 跳过):2022 train379/eval369、2023 745/267、2024 1024/335、2025 1347/731;评估 = 2023+2024+2025 三折合并 n_eval=1333。\n结果(v1,未复核):CELL short|logit all_r=-0.0932 top_r=0.2388 lift=0.3320 perm_pct=0.9980 years=3 auc=0.5606 shift_pct=0.9890 day_lift=-0.0101 loco_min=0.2961;CELL short|hgb all_r=-0.0932 top_r=0.3291 lift=0.4223 perm_pct=1.0000 years=3 auc=0.5638 shift_pct=0.9980 day_lift=0.0672 loco_min=0.3284 ⇒ 两格都是 6/7,唯一不过的是 c6(按天等权增量 ≥ 0.15)。\n【更正(§Seth-1126d 第 3 条)】v1 卡注里那句「⇒ 边际集中在少数几天」**没有实测支撑**(DAY 诊断从未在真实数据上跑过)⇒ 该句作废,记作「未测」。\n2026-11-30(lane-b 本轮):Seth CHANGES 后的 v2。分支 lane-b/T-444-v2 = v1 变基到 origin/main(7a65092a)。**本轮未改脚本、未跑数**(上下文守卫提前降落,只落了规格与卡)。九条补丁规格落在 docs/research/T-444_v2_spec.md(§Seth-1126d 四条 + §Seth-1127b 两条 + §Seth-1128c 三条):① 用交付脚本原样重跑(DAY 行必须进 run.txt)② 每格多报 day_lift_unmatched(A 的读法,应复现 +0.254/+0.309)与 day_lift_boot_q05(配对日按天整块有放回 1,000 次、种子 924、只报不判)③ 卡注那句改成「未测」(已改)④ 不登情景 ⑤ c2/c5 的零分布改用 apparatus 的 shuffle_within / circular_shift,手写版并报 legacy_null 不判 ⑥ A/B 分档不一致的边界票(数量 + 前 20 条)⑦ c5 位移区间 [n//10, n−n//10) 写进 json 的 shift_range、种子 920/923、每格一次 rng 按 2023→2025 消费 ⑧ 贴 per_year_day_lift ⑨ 先补丁+后台跑,再补边界票与逐年数。\n仍欠(下一轮):① 照规格改脚本并后台跑,贴 CELL/DAY/PERYEAR_DAY/FEAT;② §Seth-1127b 第 6 条的「A/B 分档不一致的边界票」—— lane-a 的产物只有聚合数(_lane_a_review_s920_results.json 到 pooled/per_year 为止)、没有逐票分档,而本卡 spec 禁止读 s920_meta_label.py ⇒ **要 @seth 拍:让 lane-a 出逐票分档,还是解掉盲读限制让 lane-b 读 A 的脚本跑一遍**;③ v1 的 run.txt 缺 DAY 行(v2 重跑补上)。"
 }
