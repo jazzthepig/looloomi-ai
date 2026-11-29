@@ -1,0 +1,11 @@
+{
+  "author": "seth:high-dim",
+  "entries": [
+    {"id": "HD-2026-11-29-1", "scenario": "S2 破位下行", "statement": "2026-12-27 BTC 收盘低于 54,623(比 11-28 的 59,373 再跌 8% 以上;20 日收盘低点 58,952)", "variable": "close:BTC", "op": "lt", "hi": 54623, "prob": 0.35, "horizon_d": "2026-12-27"},
+    {"id": "HD-2026-11-29-2", "scenario": "S3 反抽", "statement": "2026-12-27 BTC 收盘高于 64,123(比 11-28 涨 8% 以上;20 日均线 64,461,200 日线 71,765)", "variable": "close:BTC", "op": "gt", "lo": 64123, "prob": 0.25, "horizon_d": "2026-12-27"},
+    {"id": "HD-2026-11-29-3", "scenario": "S2 破位下行(走法)", "statement": "写下起到 2026-12-13 24:00 UTC,BTC 小时线最低价跌破 11-21 盘中低点 55,130", "variable": "low:BTC", "op": "lt", "hi": 55130, "prob": 0.4, "horizon_d": "2026-12-13"},
+    {"id": "HD-2026-11-29-4", "scenario": "S2 破位下行", "statement": "2026-12-27 ETH 收盘低于 1,483(比 11-28 的 1,647 再跌 10% 以上)", "variable": "close:ETH", "op": "lt", "hi": 1483, "prob": 0.35, "horizon_d": "2026-12-27"},
+    {"id": "HD-2026-11-29-5", "scenario": "S3 反抽 / 美国现货买盘回来", "statement": "2026-12-27 前后 Coinbase 溢价转正(11-28 是 -0.1%,连续 4 周为负)", "variable": "macro:btc_coinbase_premium", "op": "gt", "lo": 0.0, "prob": 0.25, "horizon_d": "2026-12-27"},
+    {"id": "HD-2026-11-29-6", "scenario": "S2 破位下行 / 估值", "statement": "2026-12-27 前后 BTC 的 MVRV 低于 1.05(11-27 是 1.13)", "variable": "macro:btc_mvrv", "op": "lt", "hi": 1.05, "prob": 0.3, "horizon_d": "2026-12-27"}
+  ]
+}
