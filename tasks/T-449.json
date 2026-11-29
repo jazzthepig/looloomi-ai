@@ -1,0 +1,29 @@
+{
+  "id": "T-449",
+  "owner": "lane-a",
+  "status": "in_review",
+  "created": "2026-11-29",
+  "verified": null,
+  "title": "复核 S-935 / S-933 / S-936 / S-937(单币 ⓪ 否决这条线的收口)的设计 —— 只对规则与算式,不重算",
+  "source": "台账 S-935、S-933、S-936、S-937 的预注册与「结果(未复核)」段(grep 标题);脚本 `docs/research/s932_multi_asset.py`(S-935 修正版,85a34818)、`s933_unseen_coins.py`、`s936_stable_rally_placebo.py`、`s937_price_only_veto.py`;`docs/RULEBOOK.md`;生产 `src/data/signals/tom.py`、`src/data/evaluation/house_rules.py`;T-448 的复核(`docs/research/T-448_rule_check.md`)。脚本指纹(sha256 前 12 位):s932_multi_asset.py a3bbd8bd81ae, s933_unseen_coins.py 0943a2ef5389, s936_stable_rally_placebo.py ac8ed28ad0ed, s937_price_only_veto.py ba46f3e959eb。",
+  "allowed_paths": [
+    "docs/research/T-449_rule_check.md",
+    "tasks/T-449.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s93"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-449_rule_check.md`,逐条答:(a) S-935:`veto` 是否按日历日 d+1、防守状态是否对每个日历日有定义、票的开仓是否同一口径;selftest 的周五断言是否对旧口径会失败;S-932 的加密结果是否逐个不变(对比 919943e7 与 85a34818 两版 s932_results.json)。(b) S-933:宇宙是否就是预注册那条(第一根日线 2021-01-02 → 2023-12-31);W 的「周线坏」与 S-932 是否逐字相同;WL 是否 S-932 原样;可评崩塌的起点;h1 – h4 的实现与预注册算式逐条对照(行号 + 原文)。(c) S-936:是否只平移稳定币、W 不变、200 次、种子 936、o ∈ [60, 天数 − 60);R 与分位的算式。(d) S-937:WP 的进 / 出 / 线下与预注册是否逐字一致(注意「该周日之前最后一根日线」的读法);coingecko 对齐规则是否按写死的那条实现;k1 – k5 的实现;B_PEAKS「峰在 2017-12」没套住 ETH(峰 2018-01-13)—— 判定这是预注册的疏漏还是实现的错。(e) 四份 HOUSE_RULES 的 varies 有没有漏写的改动、uses 是否按值使用。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-449_rule_check.md;卡 in_review,推 lane-a/T-449。"
+  },
+  "prior_value": "交互会话的结论复核之前不算数(S-930 补);T-448 查出了 S-932 的否决时点错一周(S-935 修了)。这一轮是单币否决这条线收口的四个结果,PROJECT_STATE 只在复核后写结论。",
+  "notes": "2026-11-29T08:24:32Z Seth 开卡(S-937 结果之后)。\n\n2026-11-29 lane-a 交付 `docs/research/T-449_rule_check.md`(A 道:只对规则与算式;未重跑、未改脚本、未评价结果、未登情景)。四个脚本指纹与卡上写死的 sha256 前 12 位全部一致。\n(a) S-935 ✓:veto = 日历日 d+1(s932:113-120)、防守状态对每个日历日有定义(calendar() 92-94 + daily_defend 97-104)、票的开仓同一口径(161);周五 selftest 断言(385-393)对旧口径会失败(静态推演;旧口径把周五指向下一个周日的判定)。两版 s932_results.json 对比实测:72 个币的字段与 stats/crash/rally 三张表 0 处差异,judge.crypto 相同,票 644 张(332/312、5.3/4.15)相同,14 张未平票相同,g4 分位两版都 0.425;传统资产动了(median_d_crash −0.0056→−0.0057、median_d_luw −40.5→−38.0)。\n(b) S-933 ✓:宇宙用源表 perp_bv_daily 独立重算(第一根日线 <2021-01-02 = 72;[2021-01-02,2023-12-31] = 163;[2024-01-01,2025-03-31] = 183,三段互斥),三个研究的资产名单与对应带集合完全相同 ⇒ 没漏没多;W 的周线坏与 S-932 逐字相同(62 = 79);WL 直接调 S-932 的 weekly_states(79);h1–h4 与预注册逐条对上(109/110/111/97 + 门槛 49/118-124;w_candidate 只由 h1–h3 决定)。一处字面差:可评起点用 W 的就绪日(85)而非 ⓪ 的就绪日。\n(c) S-936 ✓:只平移 stable(s936:97-100)、W 不变(57)、200 次(45/112)、种子 936(104)、o ∈ [60, 天数−60) 右开(105;实测 200 个 offset 66…2397 全在区间内);R = 币内段均值的币间均值(75/83),分位 = 零分布里低于 R 的比例(116);宇宙 235 = 72+163。\n(d) S-937 △:WP 的进/出/线下与预注册逐字一致(56-79,含当根的 200 日均值 70、就绪 67、未就绪不防守 77、状态机 71-74);k1–k5 实现与预注册一致(130-145 / 52-53 + 118-125),A 的可评起点 = 两条臂都就绪的第一个周日(100-101);B_PEAKS 没套住 ETH = **预注册的疏漏**(预注册按峰值月份写死「峰在 2017-12」,ETH 自己的 ≥30% 峰在 2018-01-13),实现是逐字忠实的(实测 n_better:BTC 2、ETH 1)。✗ coingecko 对齐规则**不在这四个脚本里**:`s937` 的 load() 只读已拼好的 JSON,取数脚本不在仓库 ⇒ 这一条无法核实(B 的窗口起点 2015-07-14/2015-08-07 = CoinGecko 日线起点,拼接点 2017-08-17 不可观测)。\n(e) ✓:四份 varies 无虚报无漏写(T-448 指出的两条已补),uses 都按值使用(T370 按值取 tiers/2 与 horizon_d、EXPOSURE 按值断言,三份新脚本都断言净敞口区间)。\n\n还差:① S-937 的 coingecko 对齐与拼接规则未经复核 —— 需把取数脚本交出来再核一次,或在台账写明「该规则未复核」;② s933/s936/s937 三个脚本尚未进 git,报告行号绑在 sha256 上;③ 三份脚本未进 git 时行号要重核。"
+}
