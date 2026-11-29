@@ -1,0 +1,29 @@
+{
+  "id": "T-450",
+  "owner": "lane-a",
+  "status": "open",
+  "created": "2026-11-29",
+  "verified": null,
+  "title": "复核 S-938(解剖生产 ① X1V 从高水位以来赔在哪)—— 只对口径与算式,不重算",
+  "source": "台账 S-938 登记与「S-938 结果(未复核;描述)」(grep 标题);脚本 `docs/research/s938_x1v_anatomy.py`(sha256 前 12 位 0f6ebeaf1bda);生产 `src/data/universe/forward_books.py`(tom_inputs / run_tom_trader / TOM_ARMS)、`src/data/signals/tom.py`(trade_path / trade_returns / vol_scale);`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-450_rule_check.md",
+    "tasks/T-450.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s93"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-450_rule_check.md`,逐条答:(a) 输入是否与 `tom_inputs` 同口径(core_u_replay 与资金费都从 TOM_WARM_FROM 起、资金费按天求和 × 365、CORE 用 BTC 的);敞口 / 收益是否原样调 `trade_path` / `trade_returns`,参数是否等于 TOM_ARMS['CORE_X1V'];(b) 逐日分解 price + funding + cost 是否逐项等于 `trade_returns` 的那一行算式(行号);(c) 状态标签用 vol=False 的同一条路径推出 0 / 0.5 / ≥1 是否成立(vol_scale 只乘不改符号、预热期 g = 1);(d) 「一笔」「假突破(≤ 20 根且亏)」「回吐」「空仓期躲掉 / 错过」的实现与登记的报法是否一致;高水位、水下天数、A / B 两段的切法;(e) 与 forward_book_nav 前向行的核对是否真比到了逐日净值(不是只比行数)。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-450_rule_check.md;卡 in_review,推 lane-a/T-450。"
+  },
+  "prior_value": "S-938 是下一版 X1V 升级的出发点(回本时间卡在顶部假突破、不在深熊);口径错一处,下一条登记就建在错的地方上。",
+  "notes": "2026-11-29T11:12:33Z Seth 开卡(S-938 结果之后)。"
+}
