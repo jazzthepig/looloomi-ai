@@ -1,0 +1,29 @@
+{
+  "id": "T-451",
+  "owner": "lane-b",
+  "status": "in_review",
+  "created": "2026-11-29",
+  "verified": null,
+  "title": "复核 S-939(X1V 的两条改法:半仓先行 H / 趋势里回去 R)的设计 —— 只对规则与算式,不重算",
+  "source": "台账 S-939 预注册与「S-939 结果(未复核)」及其补注(grep 标题);脚本 `docs/research/s939_x1v_entries.py`(sha256 前 12 位 085c3fd59437);生产 `src/data/signals/tom.py`(trade_path / vol_scale / trade_returns / 常数)、`src/data/universe/forward_books.py`(TOM_ARMS);`s932_multi_asset.py` 的 `luw`;`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-451_rule_check.md",
+    "tasks/T-451.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s93"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-451_rule_check.md`,逐条答:(a) `overlay` 两个都关时是否与生产 `trade_path(vol=True)` 逐日相同(selftest 之外,读代码确认缩放的乘法与生产 `trade_path` 末尾那段一致);(b) H 与 R 的实现与预注册逐字对照(H:新开多头笔的判定、+10% = STEP、预热期满仓不算新开;R:「趋势未坏」何时记 / 何时清、10 日高、半仓 = RALLY_SIZE、出场两条、让给生产);(c) 宇宙:U1 是否 cap_pit24 2019-01-01 起、截到 2023-12-31、判的窗口从第 201 天起;U2 是否 72 + BTC / ETH 现货、截 1.0、少于 400 根跳过;有没有任何一天落进 2024-01-01 以后;(d) m1 – m5 的实现与预注册算式逐条对照(LUW 算到窗口末、91 天分块与块首状态、超额的算式、U2 两个占比、HALF);并判 m1 在「四条臂都被窗口右端截断」时按登记是 ✗ 还是按 T-447 复核的读法是不可评;(e) HOUSE_RULES 的 varies 有没有漏写。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-451_rule_check.md;卡 in_review,推 lane-b/T-451。"
+  },
+  "prior_value": "S-939 判了「X1V 的进出规则不是补回本时间的地方」—— 这条结论要是建在错的口径上,下一步的方向就跟着错。",
+  "notes": "2026-11-30 lane-b 复核完毕(B 道,只对规则与算式;未重跑、未改脚本、未评价结果、未登情景)。产物 `docs/research/T-451_rule_check.md`;脚本 sha256 前 12 位 085c3fd59437 与卡上指纹一致。\n(a) ✓ 与生产 `trade_path(vol=True)` 逐日相同:生产 `tom.py:118-121` 与研究 `:99-101` 是同一段缩放(同一 WARM 掩码、同一乘法、同一「前 200 天不缩放」);overlay 两旗全关时 `out ≡ g_raw`;U1 不截 1.0 与生产 `forward_books.py:345` 一致。佐证 `--selftest` 实跑通过(纯合成、不写盘)。\n(b) ✓ H 三条(R 的实现见下)逐字对上,唯 R 自己出场后的「仍在线上就重新记未坏」(`:73`)是登记的留白 —— △ 登记缺这条,应补进登记或 varies。\n(c) ✓ U1 = `j8[\"pit24\"]` 从 2019-01-01 起、`:126` 全宇宙截到 2023-12-31、判的窗口从第 201 根(`:130`)起 ⇒ 产物窗口 2019-07-20 → 2023-12-31;U2 = 72 永续 + BTC_spot + ETH_spot = 74 个、现货版截 1.0(`:101`,与 `s932:110` 同序)、<400 根跳过(`:127`);**产物 74 个全部 end = 2023-12-31,没有一天落进 2024-01-01 以后**。\n(d) ✓ m1 – m5 与 LUW(直接用 `s932:180-190` 的 `luw`,窗口末仍在水下即算到窗口末)、91 天分块(从窗口第一天起、末块不足 91 天丢掉,产物 17 块)、块首状态(200 日均线)、超额算式、U2 两个占比、HALF(× 0.5)全部对上。**m1 读法:按登记是 ✗**(实现即严格小于,与登记一致);台账 36809 那半句「按 T-447 复核的读法…不可评」不成立 —— T-447(`T-447_rerun.md:11`)自己的三值规则把同样被窗口右端截断的 703 = 703 判成 **✗ 判假**,「不可评」只用于「那半边没有输入」。结论不变(m2/m3 也不过),但登记读法该改成 ✗。\n(e) ✓ varies 无虚报无漏写(四条都对应代码里真实存在的偏离:H、R、U2 截 1.0、U2 输入=单资产收盘);uses=[\"EXPOSURE\"] 按值使用(`:47` 断言);次要:尺的阈值没进 `ruler`(与 T-449 指出的四份脚本同一处)。\n**仍缺**:① R 的再记「未坏」要补进登记;② 台账 36809 的 m1 第二读法建议改为 ✗ 判假(台账私有 + append-only,留给 @seth);③ U1 输入 `pit24` 与 U2 的 72+2 名单在外部 JSON(不在仓库),本轮只核到切片与产物窗口,来源没法在仓库里核;④ RULEBOOK 第 25 行「生产里截在 [0, 1]」与生产的 `CORE_X1V` 调用(不截)口径不一致,待 @seth 澄清是组合层还是臂层。"
+}
