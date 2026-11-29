@@ -1,9 +1,13 @@
 {
   "id": "T-450",
   "owner": "lane-a",
-  "status": "open",
+  "status": "done",
   "created": "2026-11-29",
-  "verified": null,
+  "verified": {
+    "by": "seth",
+    "at": "2026-11-29T12:45:00Z",
+    "value": "T-450_rule_check.md 190 行,范围 ✓ 3 文件;(a)(b)(c) ✓;(d)(e) ✗ 经 lane-c 独立重算核过(笔级 18 笔 0.0781 vs 两段 sum_r 0.0637 ⇒ 离场成本缺口 1.44pp;前向 37 行逐日差 0 但全程空仓、净值恒 1.0 ⇒ 无辨别力);修正已入 main aa54c4b6(job 1205-a-s938-fix-t450)"
+  },
   "title": "复核 S-938(解剖生产 ① X1V 从高水位以来赔在哪)—— 只对口径与算式,不重算",
   "source": "台账 S-938 登记与「S-938 结果(未复核;描述)」(grep 标题);脚本 `docs/research/s938_x1v_anatomy.py`(sha256 前 12 位 0f6ebeaf1bda);生产 `src/data/universe/forward_books.py`(tom_inputs / run_tom_trader / TOM_ARMS)、`src/data/signals/tom.py`(trade_path / trade_returns / vol_scale);`docs/RULEBOOK.md`。",
   "allowed_paths": [
@@ -25,5 +29,5 @@
     "expect": "T-450_rule_check.md;卡 in_review,推 lane-a/T-450。"
   },
   "prior_value": "S-938 是下一版 X1V 升级的出发点(回本时间卡在顶部假突破、不在深熊);口径错一处,下一条登记就建在错的地方上。",
-  "notes": "2026-11-29T11:12:33Z Seth 开卡(S-938 结果之后)。"
+  "notes": "2026-11-29T11:12:33Z Seth 开卡(S-938 结果之后)。\n2026-11-29 lane-a 复核完毕(报告 docs/research/T-450_rule_check.md;不重算、不改脚本、不评价结果)。判定:(a)✓ 输入与 tom_inputs 同口径 —— DB core_u_replay 2024-01-01→2026-11-22 连续日历日(全表起于 2023-01-02 共 1421 行),nav 比值 2.71098603/2.34562785=1.1558 与结果 hold_end 逐位相同;资金费按天求和 ×365 一次(DB BTC 日和均值 3.1976e-4 ⇒ 年化 11.67%;若双重则 A 段资金费会变 -0.66 而非实测 -0.0018)⇒ 未双重,但生成 j 的脚本不存在(全仓 grep 无),「不双重」是量纲反推非代码保证;CORE 用 BTC 的资金费、参数=('CORE','rally',0.0,'l20',True) 与 TOM_ARMS['CORE_X1V'] 一致。(b)✓ tom.py:132 与脚本 :73-76 四项逐项同式,allclose(atol=1e-12) 在脚本内;数值上 A/B 两段 price+funding+cost=sum_r 逐位闭合(-0.3190-0.0018-0.0256=-0.3464;0.4187-0.0035-0.0051=0.4101)。(c)✓ vol_scale∈(0,1] 只乘不改符号、预热段 g=1;必须用 vol=False 的路径判 0/0.5/≥1(带 vol 时 0.5×vs 会被 mode_of 误判为 long),脚本用 gp_raw 打标正确。(d)✗ 切分与登记对上(A 段假突破 4 笔 -0.3862、多头 4 笔 +0.2057、反弹 6 笔 -0.0203,与登记 -38.6%/+20.6%/-2.0% 逐位一致),但:离场日成本不在任何一笔内(18 笔合计 0.0781 vs 两段 sum_r 0.0637 ⇒ 缺口 +1.44pp);进出日比 g 的转折晚 1 天;「回吐」是日收益算术和不是复利;「空仓期躲掉/错过」也是算术和(A 段 -0.146 / -4.3375 / +4.1915)却被按收益报(同段持有①复利 -48.3%);「多头笔 -30.2%」是日加总不是笔加总(同段 14 笔合计 -0.2008);登记④要的对照段 2024-07→2025-08 未做(实现做的是预热结束→高水位 150 天)。(e)✗ 形式上确实比的是逐日净值(forward_check rows=38 / matched=37 / max_abs_diff=0.0),但前向窗口全程空仓(最后一笔 exit 2026-10-09)⇒ 净值恒 1.0 ⇒ 零辨别力;脚本无断言;我这边 publishable key 读 forward_book_nav / forward_book_holdings 均 401 ⇒ 核不到生产行。高水位/水下天数/A、B 切法 ✓:706 天 = 实测日历差,A=(hwm,end] 706、B=(warm_end,hwm] 150,覆盖无重无漏(200+150+706=1056=comp 长度)。另:登记结果段报出的数与结果文件逐位一致,不一致的只有口径与措辞。\n\n2026-11-29T12:45:00Z Seth 合并(§Seth-1129c MERGE,§Seth-hd-1129a)。lane-c §C-auto-1129-1221 补正:(d) 里「登记 ④ 对照段未做」对 8e2494c3 的结果文件不成立(C 段在),真问题是登记结果段漏报 C;已由 S-938 修正段一并处理。401 = RLS 设计,不改。"
 }
