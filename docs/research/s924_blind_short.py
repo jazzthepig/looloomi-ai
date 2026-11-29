@@ -31,6 +31,16 @@ s916 的 `load_live()` 里除了 4h 线还会去装状态四格(本卡用不到)
              c7 11 个币逐个从评估里拿掉(不重训)的最小增量 > 0
   分位定义:观测统计量在零分布里的经验百分位(= #{null < obs}/N,相等计半),故 ≥ 0.95 = 观测压过 95% 的零假设样本。
 
+v2 补丁(§Seth-1126d / §Seth-1127b / §Seth-1128c;口径不变,只改「怎么算零分布、怎么报」):
+  ⑦ c2 / c5 的零分布改走 `src/data/evaluation/apparatus.py`:`shuffle_within`(组 = 折 ⇒ 只在折内打乱)
+     与 `circular_shift(block=1, min_shift=n//10)`(每折票数各自算,偏移 ∈ [n//10, n − n//10));
+     分位用 `percentile_of`;每格只建一次 rng(种子 c2=920 / c5=923),`null_distribution` 内部建 rng、
+     每次抽样把它交给 fn,fn 内按 2023→2025 逐折消费 ⇒ 与「每格建一次 rng、逐折消费」的纪律一致。
+     手写版(rng.shuffle / np.roll)并报一次(json 键 `nulls.legacy`),**不判**。
+  ⑧ 多报两个数(只报不判):`day_lift_unmatched`(A 的读法:分母是所有天)与 `day_lift_boot_q05`
+     (配对日增量按天整块有放回抽 1,000 次、种子 924 的 5% 分位)。c6 判据仍用**配对日**的 `day_lift`。
+  ⑨ `null_distribution` 抛 `NoOpNull` ⇒ 分位记 nan 并在 run.txt 打一行 NOTE(不当 0)。
+
 用法(仓库根目录;环境里有只读的 SUPABASE_URL / SUPABASE_KEY):
     python3 docs/research/s924_blind_short.py --selftest
     nohup python3 docs/research/s924_blind_short.py > docs/research/s924_run.txt 2>&1 &
@@ -48,7 +58,24 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 UTC = dt.timezone.utc
+
+
+def _load_apparatus():
+    """零分布 / 分位 / 循环平移 一律走 src/data/evaluation/apparatus.py(§Seth-1127b-5、§Seth-1128c-7)。
+
+    v2 补丁:判据 c2 / c5 的分位改用 apparatus 版;手写版(legacy_null)并报一次,不判。
+    """
+    path = os.path.join(ROOT, "src", "data", "evaluation", "apparatus.py")
+    spec = importlib.util.spec_from_file_location("cc_apparatus", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["cc_apparatus"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+AP = _load_apparatus()
 
 COINS = ("BTC", "ETH", "SOL", "BNB", "XRP", "ADA", "AVAX", "DOGE", "LINK", "NEAR", "SUI")
 RULE = "BR_S"                       # 破位回抽确认单(空)—— 本卡是「做空一侧」
@@ -62,7 +89,8 @@ EVAL_YEARS = (2023, 2024, 2025)     # 合并评估 = 这三折
 EMBARGO_DAYS = 30
 MIN_TRAIN = 150
 N_PERM = 1000
-SEED_PERM, SEED_SHIFT = 920, 923
+N_BOOT = 1000
+SEED_PERM, SEED_SHIFT, SEED_BOOT = 920, 923, 924
 OUT_JSON = "docs/research/s924_results.json"
 NAN = float("nan")
 
@@ -364,6 +392,41 @@ def day_lift(folds, preds, days):
     return float(np.mean([np.mean(per_day_top[d]) for d in ks]) - np.mean([np.mean(per_day_all[d]) for d in ks]))
 
 
+def day_lift_pair_stats(folds, preds, n_boot=N_BOOT, seed=SEED_BOOT):
+    """v2 补丁(§Seth-1126d-2):配对日增量 + A 的读法(未配对)+ 配对日自助法 5% 分位。三个都只报不判。
+
+    - paired_day_lift:配对日(两侧都有票的天)上的 mean_d[ mean(top_R on d) − mean(all_R on d) ](= c6 用的那个)。
+    - unmatched_day_lift:A 的读法 —— 分母是**所有天**:mean_d∈days_with_top mean(top_R) − mean_d∈ALL_days mean(all_R)。
+    - boot_q05:配对日增量按天整块有放回抽 n_boot 次的 5% 分位(种子 924)。
+    """
+    per_day_top, per_day_all = {}, {}
+    for f, p in zip(folds, preds):
+        t = tier_of(p)
+        for rr, tt, m in zip(f["r"], t, f["meta"]):
+            d = m["t"].date()
+            per_day_all.setdefault(d, []).append(rr)
+            if tt == 2:
+                per_day_top.setdefault(d, []).append(rr)
+    ks = sorted(d for d in per_day_top if d in per_day_all)
+    all_days = sorted(per_day_all)
+    inc = {d: float(np.mean(per_day_top[d]) - np.mean(per_day_all[d])) for d in ks}
+    paired = float(np.mean([inc[d] for d in ks])) if ks else NAN
+    unmatched = NAN
+    if per_day_top and all_days:
+        unmatched = (float(np.mean([np.mean(per_day_top[d]) for d in sorted(per_day_top)]))
+                     - float(np.mean([np.mean(per_day_all[d]) for d in all_days])))
+    q05 = NAN
+    if ks:
+        rng = np.random.default_rng(seed)
+        vals = np.array([inc[d] for d in ks], dtype=float)
+        m = len(vals)
+        boot = np.array([float(np.mean(rng.choice(vals, size=m, replace=True))) for _ in range(n_boot)])
+        q05 = float(np.quantile(boot, 0.05))
+    return {"paired_day_lift": paired, "unmatched_day_lift": unmatched, "boot_q05": q05,
+            "n_paired_days": len(ks), "n_all_days": len(all_days),
+            "n_days_with_top": len(per_day_top)}
+
+
 def day_diag(folds, preds):
     """日维度诊断(为什么按天等权会与逐票口径分歧):票集中在几天?最好的那一天贡献多少?"""
     pt, pa, pn, pc = {}, {}, {}, {}
@@ -415,8 +478,13 @@ def run_cell(model, folds, n_perm=N_PERM):
     """folds: [{year, meta, r, Xtr, ytr}] —— 评估折(按进场时间排好),训练段已按走步给定。"""
     if not folds:
         empty = {"model": model, "n_eval": 0, "all_r": NAN, "top_r": NAN, "lift": NAN, "perm_pct": NAN,
-                 "years_top_beats_all": 0, "auc": NAN, "shift_pct": NAN, "day_lift": NAN, "loco_min": NAN,
-                 "loco": {}, "per_year": {}, "pred_head": [],
+                 "years_top_beats_all": 0, "auc": NAN, "shift_pct": NAN, "day_lift": NAN,
+                 "day_lift_paired": NAN, "day_lift_unmatched": NAN, "day_lift_boot_q05": NAN,
+                 "day_stats": {}, "loco_min": NAN,
+                 "loco": {}, "per_year": {}, "pred_head": [], "shift_ranges": [],
+                 "nulls": {"apparatus": {"perm_pct": NAN, "perm": {}, "shift_pct": NAN, "shift": {}},
+                           "legacy": {"perm_pct": NAN, "perm": {}, "shift_pct": NAN, "shift": {}}},
+                 "notes": {"perm": "no folds", "shift": "no folds"},
                  "criteria": {k: False for k in ("c1_lift_ge_0.15", "c2_perm_pct_ge_0.95", "c3_years_ge_2",
                                                "c4_auc_ge_0.55", "c5_shift_pct_ge_0.95", "c6_day_lift_ge_0.15",
                                                "c7_loco_min_gt_0")}}
@@ -453,20 +521,63 @@ def run_cell(model, folds, n_perm=N_PERM):
             per_year_day[f["year"]] = day_lift([f], [p], [[m["t"].date() for m in f["meta"]]])
     except Exception:  # noqa: BLE001
         per_year_day = {}
-    # 零分布 1:折内逐张打乱预测(种子 920)
+    # ── 零分布 1(c2):折内逐张打乱预测 —— apparatus 版(判据用它)+ 手写版并报(legacy_null,不判)
+    sizes = [len(f["r"]) for f in folds]
+    grp = (np.concatenate([np.full(n, i, dtype=object) for i, n in enumerate(sizes)]) if sizes
+           else np.zeros(0, dtype=object))
+    offs = np.cumsum([0] + sizes)
+
+    def _lift_of(pp):
+        return combined_lift(folds, pp)[0]
+
+    def _fn_perm(rng):
+        flat = np.concatenate([np.asarray(p, dtype=float) for p in preds]) if preds else np.zeros(0)
+        sh = AP.shuffle_within(flat, grp, rng).astype(float)
+        return _lift_of([sh[offs[i]:offs[i + 1]] for i in range(len(folds))])
+
+    perm_note = ""
+    try:
+        null_perm = AP.null_distribution(_fn_perm, n_perm, SEED_PERM, actual=lift)
+        _p = AP.percentile_of(lift, null_perm)
+        perm_pct = NAN if _p is None else float(_p)
+    except AP.NoOpNull as e:
+        null_perm = np.zeros(0)
+        perm_pct = NAN
+        perm_note = f"NoOpNull:{e}"
+    # 手写版(不判):rng.shuffle
     rng = np.random.default_rng(SEED_PERM)
-    null_perm = []
+    null_perm_legacy = []
     for _ in range(n_perm):
         pp = []
         for p in preds:
             q = p.copy()
             rng.shuffle(q)
             pp.append(q)
-        null_perm.append(combined_lift(folds, pp)[0])
-    perm_pct = pct(null_perm, lift)
-    # 零分布 2:每折按进场时间排好、预测整体循环平移(种子 923)
+        null_perm_legacy.append(_lift_of(pp))
+    legacy_perm_pct = pct(null_perm_legacy, lift)
+    # ── 零分布 2(c5):每折按进场时间排好、预测整体循环平移 —— apparatus 版(判据用它)+ 手写版并报
+    def _fn_shift(rng):
+        pp = []
+        for p in preds:
+            pp.append(AP.circular_shift(np.asarray(p, dtype=float), rng, block=1, min_shift=len(p) // 10))
+        return _lift_of(pp)
+
+    shift_note = ""
+    try:
+        null_shift = AP.null_distribution(_fn_shift, n_perm, SEED_SHIFT, actual=lift)
+        _s = AP.percentile_of(lift, null_shift)
+        shift_pct = NAN if _s is None else float(_s)
+    except AP.NoOpNull as e:
+        null_shift = np.zeros(0)
+        shift_pct = NAN
+        shift_note = f"NoOpNull:{e}"
+    except ValueError as e:  # circular_shift:序列太短 / 平移空间不够
+        null_shift = np.zeros(0)
+        shift_pct = NAN
+        shift_note = f"ValueError:{e}"
+    # 手写版(不判):np.roll,区间 [n//10, 9n//10)
     rng2 = np.random.default_rng(SEED_SHIFT)
-    null_shift = []
+    null_shift_legacy = []
     for _ in range(n_perm):
         pp = []
         for f, p in zip(folds, preds):
@@ -477,11 +588,19 @@ def run_cell(model, folds, n_perm=N_PERM):
                 continue
             o = int(rng2.integers(lo, hi))
             pp.append(np.roll(p, o))
-        null_shift.append(combined_lift(folds, pp)[0])
-    shift_pct = pct(null_shift, lift)
-    # 按天等权
+        null_shift_legacy.append(_lift_of(pp))
+    legacy_shift_pct = pct(null_shift_legacy, lift)
+    # 每折实际位移区间(apparatus:偏移 ∈ [n//10, n − n//10))
+    shift_ranges = []
+    for f, p in zip(folds, preds):
+        n = len(p)
+        min_shift = n // 10
+        lo, hi = (1, n) if min_shift == 0 else (max(1, -(-min_shift // 1)), -(-(n - min_shift) // 1))
+        shift_ranges.append({"year": f["year"], "n": n, "min_shift": min_shift, "offset_range": [lo, hi]})
+    # 按天等权(配对日 = c6 判据用的那个)
     days = [[t["t"].date() for t in f["meta"]] for f in folds]
     dl = day_lift(folds, preds, days)
+    dstat = day_lift_pair_stats(folds, preds)
     # 留一币
     lm, lo_map = loco_min(folds, preds, COINS)
     try:
@@ -499,8 +618,30 @@ def run_cell(model, folds, n_perm=N_PERM):
     }
     return {"model": model, "n_eval": n_eval, "all_r": all_mean, "top_r": top_mean, "lift": lift,
             "perm_pct": perm_pct, "years_top_beats_all": years_beats, "auc": auc, "shift_pct": shift_pct,
-            "day_lift": dl, "loco_min": lm, "loco": lo_map, "per_year": per_year, "per_year_day_lift": per_year_day,
-            "day_diag": dd, "criteria": crit, "pred_head": [float(x) for x in p_all[:5]]}
+            "day_lift": dl, "day_lift_paired": dstat["paired_day_lift"],
+            "day_lift_unmatched": dstat["unmatched_day_lift"], "day_lift_boot_q05": dstat["boot_q05"],
+            "day_stats": dstat,
+            "loco_min": lm, "loco": lo_map, "per_year": per_year, "per_year_day_lift": per_year_day,
+            "day_diag": dd, "criteria": crit, "pred_head": [float(x) for x in p_all[:5]],
+            "shift_ranges": shift_ranges,
+            "nulls": {"apparatus": {"perm_pct": perm_pct, "perm": _null_summary(null_perm),
+                                    "shift_pct": shift_pct, "shift": _null_summary(null_shift)},
+                      "legacy": {"perm_pct": legacy_perm_pct, "perm": _null_summary(null_perm_legacy),
+                                 "shift_pct": legacy_shift_pct, "shift": _null_summary(null_shift_legacy)}},
+            "notes": {"perm": perm_note, "shift": shift_note}}
+
+
+def _null_summary(a):
+    """零分布的摘要(原始抽样不写盘,只留分位判据要用的数)。"""
+    arr = np.asarray(a, dtype=float)
+    arr = arr[np.isfinite(arr)]
+    if not len(arr):
+        return {"n": 0, "mean": None, "sd": None, "min": None, "max": None,
+                "q05": None, "q50": None, "q95": None}
+    return {"n": int(len(arr)), "mean": float(arr.mean()), "sd": float(arr.std()),
+            "min": float(arr.min()), "max": float(arr.max()),
+            "q05": float(np.quantile(arr, 0.05)), "q50": float(np.quantile(arr, 0.5)),
+            "q95": float(np.quantile(arr, 0.95))}
 
 
 def fmt(x):
@@ -517,7 +658,12 @@ def cell_line(tag, c, n_cand):
     parts = [f"CELL {tag}", f"n_candidates={n_cand}", f"n_eval={c['n_eval']}", f"all_r={fmt(c['all_r'])}",
              f"top_r={fmt(c['top_r'])}", f"lift={fmt(c['lift'])}", f"perm_pct={fmt(c['perm_pct'])}",
              f"years_top_beats_all={c['years_top_beats_all']}", f"auc={fmt(c['auc'])}",
-             f"shift_pct={fmt(c['shift_pct'])}", f"day_lift={fmt(c['day_lift'])}", f"loco_min={fmt(c['loco_min'])}"]
+             f"shift_pct={fmt(c['shift_pct'])}", f"day_lift={fmt(c['day_lift'])}",
+             f"day_lift_unmatched={fmt(c.get('day_lift_unmatched'))}",
+             f"day_lift_boot_q05={fmt(c.get('day_lift_boot_q05'))}",
+             f"perm_pct_legacy={fmt((c.get('nulls') or {}).get('legacy', {}).get('perm_pct'))}",
+             f"shift_pct_legacy={fmt((c.get('nulls') or {}).get('legacy', {}).get('shift_pct'))}",
+             f"loco_min={fmt(c['loco_min'])}"]
     for k, v in c["criteria"].items():
         parts.append(f"{k}={int(v)}")
     return " ".join(parts)
@@ -582,15 +728,33 @@ def run_live(n_perm=N_PERM):
         cells[f"short|{model}"] = c
         print(cell_line(f"short|{model}", c, n_cand), flush=True)
         dd = c.get("day_diag") or {}
+        ds = c.get("day_stats") or {}
         try:
             print("DAY", f"short|{model}", "days_all", dd.get("n_days_all"), "days_with_top", dd.get("n_days_with_top"),
                   "days_ge2_tickets", dd.get("days_with_ge2_tickets"), "tickets_per_day_max", dd.get("tickets_per_day_max"),
                   "best_day", dd.get("best_day"), "best_day_n", dd.get("best_day_n_tickets"),
                   "best_day_share_topR", fmt(dd.get("best_day_share_of_top_R")),
                   "neg_day_lift_days", dd.get("n_days_day_lift_negative"),
+                  "paired_day_lift", fmt(ds.get("paired_day_lift")),
+                  "unmatched_day_lift", fmt(ds.get("unmatched_day_lift")),
+                  "boot_q05", fmt(ds.get("boot_q05")),
+                  "n_paired_days", ds.get("n_paired_days"),
                   "per_year_day_lift", json.dumps(c.get("per_year_day_lift"), ensure_ascii=False), flush=True)
         except Exception as e:  # noqa: BLE001
             print("DAY diag failed", type(e).__name__, str(e)[:120], flush=True)
+        pyd = c.get("per_year_day_lift") or {}
+        try:
+            print("PERYEAR_DAY", f"short|{model}",
+                  " ".join(f"{y}={fmt(pyd.get(y))}" for y in sorted(pyd, key=str)), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("PERYEAR_DAY failed", type(e).__name__, str(e)[:120], flush=True)
+        for k, v in (c.get("notes") or {}).items():
+            if v:
+                print("NOTE", f"short|{model}", k, str(v)[:200], flush=True)
+        try:
+            print("SHIFT_RANGE", f"short|{model}", json.dumps(c.get("shift_ranges"), ensure_ascii=False), flush=True)
+        except Exception as e:  # noqa: BLE001
+            print("SHIFT_RANGE failed", type(e).__name__, str(e)[:120], flush=True)
     # FEAT:评估样本前 5 张票(按进场时间)
     allt = [t for f in ev_folds for t in f["meta"]]
     allt.sort(key=lambda t: t["t"])

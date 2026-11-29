@@ -1,0 +1,16 @@
+== selftest:合成数据
+skip AVAX bars 0
+skip DOGE bars 0
+skip LINK bars 0
+skip NEAR bars 0
+skip SUI bars 0
+tickets BR_S 1298
+fold 2022 train 706 eval 204
+fold 2023 train 910 eval 195
+fold 2024 train 1105 eval 174
+fold 2025 train 1289 eval 0
+fold 2025 no eval tickets — skipped
+CELL short|logit n_candidates=1298 n_eval=369 all_r=0.2276 top_r=0.3738 lift=0.1462 perm_pct=0.6667 years_top_beats_all=2 auc=0.4616 shift_pct=0.6667 day_lift=0.0628 day_lift_unmatched=0.3017 day_lift_boot_q05=-0.1232 perm_pct_legacy=0.6667 shift_pct_legacy=0.7333 loco_min=-0.0490 c1_lift_ge_0.15=0 c2_perm_pct_ge_0.95=0 c3_years_ge_2=1 c4_auc_ge_0.55=0 c5_shift_pct_ge_0.95=0 c6_day_lift_ge_0.15=0 c7_loco_min_gt_0=0
+CELL short|hgb n_candidates=1298 n_eval=369 all_r=0.2276 top_r=0.7040 lift=0.4764 perm_pct=0.9667 years_top_beats_all=2 auc=0.5602 shift_pct=0.9333 day_lift=0.1898 day_lift_unmatched=0.6272 day_lift_boot_q05=-0.1023 perm_pct_legacy=0.9667 shift_pct_legacy=0.9667 loco_min=-0.0252 c1_lift_ge_0.15=1 c2_perm_pct_ge_0.95=1 c3_years_ge_2=1 c4_auc_ge_0.55=1 c5_shift_pct_ge_0.95=0 c6_day_lift_ge_0.15=1 c7_loco_min_gt_0=0
+== selftest:截短序列后特征不变
+SELFTEST OK 比对票数 112
