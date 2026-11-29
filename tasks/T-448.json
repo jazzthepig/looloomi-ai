@@ -1,0 +1,28 @@
+{
+  "id": "T-448",
+  "owner": "lane-a",
+  "status": "open",
+  "created": "2026-11-29",
+  "verified": null,
+  "title": "复核 S-932(72 个永续 + 4 个传统资产:X1V 现货版 + ⓪ 否决 + 票)的设计 —— 只对规则与算式,不重算",
+  "source": "台账 S-932 预注册与「S-932 结果(未复核)」(grep 标题);脚本 `docs/research/s932_multi_asset.py`(origin/main);`docs/RULEBOOK.md`;生产 `src/data/signals/tom.py`、`src/data/evaluation/setup_watch.py`、`src/data/evaluation/house_rules.py`。",
+  "allowed_paths": [
+    "docs/research/",
+    "tasks/T-448.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-448_rule_check.md`,逐条答:(a) X1V 是否生产内核原样调用、截 1.0 是否只在 varies 里写的那一处;(b) 每个资产的周线 / 防守 / 否决的时点有没有错一天(周日当天用上一个周日的判定,g[d] 看 d+1);(c) g1 – g5 的实现与预注册算式逐条对照(行号 + 原文);(d) 平移零分布是不是按预注册:只平移稳定币、只对 V1、只对加密、200 次、种子 932、o ∈ [60, 天数 − 60);(e) 票是否 T-370 v1 原样 + 生产 trigger_1;(f) HOUSE_RULES 的 varies 有没有漏写的改动。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (f) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-448_rule_check.md;卡 in_review,推 lane-a/T-448。"
+  },
+  "prior_value": "交互会话的结论复核之前不算数(S-930 补);T-446 就是这样查出 S-931 的 BASE 输入不是生产那一版。",
+  "notes": "2026-11-29T03:23:03Z Seth 开卡(S-932 结果之后)。"
+}
