@@ -17,6 +17,314 @@
   "x1v": -0.0219,
   "hold": -0.2022
  },
+ "trades": [
+  {
+   "entry": "2024-07-19",
+   "exit": "2024-08-03",
+   "days_held": 15,
+   "modes": {
+    "long": 15
+   },
+   "kind": "long",
+   "ret": -0.1142,
+   "price_sum": -0.1166,
+   "fees_sum": -0.001,
+   "mae": -0.1142,
+   "mfe": 0.0237,
+   "giveback": 0.1347,
+   "underlying": -0.1133,
+   "false_breakout": true
+  },
+  {
+   "entry": "2024-08-23",
+   "exit": "2024-08-30",
+   "days_held": 7,
+   "modes": {
+    "rally": 7
+   },
+   "kind": "rally",
+   "ret": -0.0418,
+   "price_sum": -0.0412,
+   "fees_sum": -0.001,
+   "mae": -0.0418,
+   "mfe": 0.0011,
+   "giveback": 0.0428,
+   "underlying": -0.0809,
+   "false_breakout": false
+  },
+  {
+   "entry": "2024-09-18",
+   "exit": "2024-10-01",
+   "days_held": 13,
+   "modes": {
+    "rally": 13
+   },
+   "kind": "rally",
+   "ret": -0.0007,
+   "price_sum": 0.0009,
+   "fees_sum": -0.001,
+   "mae": -0.0007,
+   "mfe": 0.0419,
+   "giveback": 0.0409,
+   "underlying": -0.0009,
+   "false_breakout": false
+  },
+  {
+   "entry": "2024-10-15",
+   "exit": "2024-12-19",
+   "days_held": 65,
+   "modes": {
+    "long": 65
+   },
+   "kind": "long",
+   "ret": 0.4925,
+   "price_sum": 0.4427,
+   "fees_sum": -0.0072,
+   "mae": -0.0211,
+   "mfe": 0.7153,
+   "giveback": 0.1299,
+   "underlying": 0.4675,
+   "false_breakout": false
+  },
+  {
+   "entry": "2025-01-17",
+   "exit": "2025-02-02",
+   "days_held": 16,
+   "modes": {
+    "long": 16
+   },
+   "kind": "long",
+   "ret": -0.1089,
+   "price_sum": -0.1093,
+   "fees_sum": -0.0022,
+   "mae": -0.1089,
+   "mfe": 0.0,
+   "giveback": 0.1089,
+   "underlying": -0.1075,
+   "false_breakout": true
+  },
+  {
+   "entry": "2025-04-21",
+   "exit": "2025-05-04",
+   "days_held": 13,
+   "modes": {
+    "rally": 13
+   },
+   "kind": "rally",
+   "ret": 0.0268,
+   "price_sum": 0.028,
+   "fees_sum": -0.001,
+   "mae": 0.0,
+   "mfe": 0.0414,
+   "giveback": 0.014,
+   "underlying": 0.0759,
+   "false_breakout": false
+  },
+  {
+   "entry": "2025-05-08",
+   "exit": "2025-05-30",
+   "days_held": 22,
+   "modes": {
+    "long": 22
+   },
+   "kind": "long",
+   "ret": 0.0091,
+   "price_sum": 0.016,
+   "fees_sum": -0.0026,
+   "mae": 0.0,
+   "mfe": 0.1013,
+   "giveback": 0.0837,
+   "underlying": 0.0118,
+   "false_breakout": false
+  },
+  {
+   "entry": "2025-07-02",
+   "exit": "2025-08-02",
+   "days_held": 31,
+   "modes": {
+    "long": 31
+   },
+   "kind": "long",
+   "ret": 0.0769,
+   "price_sum": 0.0813,
+   "fees_sum": -0.0028,
+   "mae": -0.0123,
+   "mfe": 0.1928,
+   "giveback": 0.0972,
+   "underlying": 0.0802,
+   "false_breakout": false
+  },
+  {
+   "entry": "2025-08-10",
+   "exit": "2025-08-29",
+   "days_held": 19,
+   "modes": {
+    "long": 19
+   },
+   "kind": "long",
+   "ret": -0.0689,
+   "price_sum": -0.0602,
+   "fees_sum": -0.0025,
+   "mae": -0.0689,
+   "mfe": 0.0524,
+   "giveback": 0.1153,
+   "underlying": -0.0607,
+   "false_breakout": true
+  },
+  {
+   "entry": "2025-09-12",
+   "exit": "2025-09-25",
+   "days_held": 13,
+   "modes": {
+    "long": 13
+   },
+   "kind": "long",
+   "ret": -0.0919,
+   "price_sum": -0.0923,
+   "fees_sum": -0.002,
+   "mae": -0.0919,
+   "mfe": 0.0044,
+   "giveback": 0.0959,
+   "underlying": -0.0901,
+   "false_breakout": true
+  },
+  {
+   "entry": "2025-10-02",
+   "exit": "2025-10-11",
+   "days_held": 9,
+   "modes": {
+    "long": 9
+   },
+   "kind": "long",
+   "ret": -0.1209,
+   "price_sum": -0.1194,
+   "fees_sum": -0.0023,
+   "mae": -0.1209,
+   "mfe": 0.0343,
+   "giveback": 0.1501,
+   "underlying": -0.1103,
+   "false_breakout": true
+  },
+  {
+   "entry": "2026-01-03",
+   "exit": "2026-01-20",
+   "days_held": 17,
+   "modes": {
+    "rally": 17
+   },
+   "kind": "rally",
+   "ret": -0.0171,
+   "price_sum": -0.0152,
+   "fees_sum": -0.001,
+   "mae": -0.0171,
+   "mfe": 0.0342,
+   "giveback": 0.0496,
+   "underlying": -0.0338,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-03-04",
+   "exit": "2026-03-08",
+   "days_held": 4,
+   "modes": {
+    "rally": 4
+   },
+   "kind": "rally",
+   "ret": -0.0389,
+   "price_sum": -0.0386,
+   "fees_sum": -0.0009,
+   "mae": -0.0389,
+   "mfe": 0.0,
+   "giveback": 0.0389,
+   "underlying": -0.0881,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-03-15",
+   "exit": "2026-03-21",
+   "days_held": 6,
+   "modes": {
+    "rally": 6
+   },
+   "kind": "rally",
+   "ret": -0.0249,
+   "price_sum": -0.0238,
+   "fees_sum": -0.001,
+   "mae": -0.0249,
+   "mfe": 0.0154,
+   "giveback": 0.0397,
+   "underlying": -0.0497,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-04-07",
+   "exit": "2026-05-15",
+   "days_held": 38,
+   "modes": {
+    "rally": 38
+   },
+   "kind": "rally",
+   "ret": 0.04,
+   "price_sum": 0.0417,
+   "fees_sum": -0.001,
+   "mae": -0.0108,
+   "mfe": 0.0614,
+   "giveback": 0.0201,
+   "underlying": 0.0806,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-07-14",
+   "exit": "2026-07-27",
+   "days_held": 13,
+   "modes": {
+    "rally": 13
+   },
+   "kind": "rally",
+   "ret": -0.0106,
+   "price_sum": -0.0094,
+   "fees_sum": -0.001,
+   "mae": -0.0106,
+   "mfe": 0.0096,
+   "giveback": 0.0201,
+   "underlying": -0.0198,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-08-19",
+   "exit": "2026-09-10",
+   "days_held": 22,
+   "modes": {
+    "long": 22
+   },
+   "kind": "long",
+   "ret": 0.1047,
+   "price_sum": 0.1098,
+   "fees_sum": -0.0029,
+   "mae": 0.0,
+   "mfe": 0.1676,
+   "giveback": 0.0539,
+   "underlying": 0.1068,
+   "false_breakout": false
+  },
+  {
+   "entry": "2026-09-18",
+   "exit": "2026-10-08",
+   "days_held": 20,
+   "modes": {
+    "long": 20
+   },
+   "kind": "long",
+   "ret": -0.0015,
+   "price_sum": 0.0051,
+   "fees_sum": -0.0026,
+   "mae": -0.0015,
+   "mfe": 0.0766,
+   "giveback": 0.0725,
+   "underlying": -0.0014,
+   "false_breakout": true
+  }
+ ],
  "windows": {
   "A_since_hwm": {
    "from": "2024-12-16",
@@ -40,11 +348,99 @@
    "funding": -0.0018,
    "cost": -0.0256,
    "vol_scaling": 0.0109,
-   "missed_while_flat": -0.146,
-   "avoided_while_flat_down": -4.3375,
-   "missed_while_flat_up": 4.1915
+   "core_compound_on_flat_days": -0.2649,
+   "core_compound_on_held_days": -0.297,
+   "trades_in_window": {
+    "false_breakout": {
+     "n": 5,
+     "compound_product": -0.3387,
+     "each": [
+      -0.1089,
+      -0.0689,
+      -0.0919,
+      -0.1209,
+      -0.0015
+     ]
+    },
+    "long_other": {
+     "n": 4,
+     "compound_product": 0.0446,
+     "each": [
+      -0.1299,
+      0.0091,
+      0.0769,
+      0.1047
+     ]
+    },
+    "rally": {
+     "n": 6,
+     "compound_product": -0.0267,
+     "each": [
+      0.0268,
+      -0.0171,
+      -0.0389,
+      -0.0249,
+      0.04,
+      -0.0106
+     ]
+    }
+   }
   },
-  "B_warm_to_hwm": {
+  "C_registered_2024-07_to_2025-08": {
+   "from": "2024-07-19",
+   "to": "2025-08-31",
+   "n_days": 408,
+   "x1v_compound": 0.1719,
+   "hold_compound": 0.5569,
+   "sum_r": 0.2204,
+   "price_by_mode": {
+    "long": 0.254,
+    "rally": -0.0122,
+    "flat": 0.0,
+    "warm": 0.0
+   },
+   "days_by_mode": {
+    "long": 168,
+    "rally": 33,
+    "flat": 207,
+    "warm": 0
+   },
+   "funding": -0.005,
+   "cost": -0.0163,
+   "vol_scaling": -0.0534,
+   "core_compound_on_flat_days": 0.3219,
+   "core_compound_on_held_days": 0.1778,
+   "trades_in_window": {
+    "false_breakout": {
+     "n": 3,
+     "compound_product": -0.2651,
+     "each": [
+      -0.1142,
+      -0.1089,
+      -0.0689
+     ]
+    },
+    "long_other": {
+     "n": 3,
+     "compound_product": 0.6219,
+     "each": [
+      0.4925,
+      0.0091,
+      0.0769
+     ]
+    },
+    "rally": {
+     "n": 3,
+     "compound_product": -0.0168,
+     "each": [
+      -0.0418,
+      -0.0007,
+      0.0268
+     ]
+    }
+   }
+  },
+  "B_extra_warm_to_hwm": {
    "from": "2024-07-19",
    "to": "2024-12-16",
    "n_days": 150,
@@ -66,325 +462,44 @@
    "funding": -0.0035,
    "cost": -0.0051,
    "vol_scaling": -0.0484,
-   "missed_while_flat": 0.1742,
-   "avoided_while_flat_down": -0.5178,
-   "missed_while_flat_up": 0.692
+   "core_compound_on_flat_days": 0.1613,
+   "core_compound_on_held_days": 0.3294,
+   "trades_in_window": {
+    "false_breakout": {
+     "n": 1,
+     "compound_product": -0.1142,
+     "each": [
+      -0.1142
+     ]
+    },
+    "long_other": {
+     "n": 1,
+     "compound_product": 0.7153,
+     "each": [
+      0.7153
+     ]
+    },
+    "rally": {
+     "n": 2,
+     "compound_product": -0.0425,
+     "each": [
+      -0.0418,
+      -0.0007
+     ]
+    }
+   }
   }
  },
- "trades": [
-  {
-   "entry": "2024-07-20",
-   "exit": "2024-08-04",
-   "days": 15,
-   "modes": {
-    "long": 15
-   },
-   "kind": "long",
-   "ret": -0.1166,
-   "price": -0.1166,
-   "fees": 0.0,
-   "mae": -0.1166,
-   "mfe": 0.0236,
-   "underlying": -0.1133,
-   "giveback": 0.1402,
-   "false_breakout": true
-  },
-  {
-   "entry": "2024-08-24",
-   "exit": "2024-08-31",
-   "days": 7,
-   "modes": {
-    "rally": 7
-   },
-   "kind": "rally",
-   "ret": -0.0417,
-   "price": -0.0412,
-   "fees": -0.0005,
-   "mae": -0.0417,
-   "mfe": 0.0011,
-   "underlying": -0.0809,
-   "giveback": 0.0428,
-   "false_breakout": false
-  },
-  {
-   "entry": "2024-09-19",
-   "exit": "2024-10-02",
-   "days": 13,
-   "modes": {
-    "rally": 13
-   },
-   "kind": "rally",
-   "ret": 0.0004,
-   "price": 0.0009,
-   "fees": -0.0005,
-   "mae": 0.0,
-   "mfe": 0.0413,
-   "underlying": -0.0009,
-   "giveback": 0.0409,
-   "false_breakout": false
-  },
-  {
-   "entry": "2024-10-16",
-   "exit": "2024-12-20",
-   "days": 65,
-   "modes": {
-    "long": 65
-   },
-   "kind": "long",
-   "ret": 0.4368,
-   "price": 0.4427,
-   "fees": -0.0059,
-   "mae": -0.0198,
-   "mfe": 0.5699,
-   "underlying": 0.4675,
-   "giveback": 0.1331,
-   "false_breakout": false
-  },
-  {
-   "entry": "2025-01-18",
-   "exit": "2025-02-03",
-   "days": 16,
-   "modes": {
-    "long": 16
-   },
-   "kind": "long",
-   "ret": -0.1104,
-   "price": -0.1093,
-   "fees": -0.0012,
-   "mae": -0.1104,
-   "mfe": 0.0,
-   "underlying": -0.1075,
-   "giveback": 0.1104,
-   "false_breakout": true
-  },
-  {
-   "entry": "2025-04-22",
-   "exit": "2025-05-05",
-   "days": 13,
-   "modes": {
-    "rally": 13
-   },
-   "kind": "rally",
-   "ret": 0.0274,
-   "price": 0.028,
-   "fees": -0.0005,
-   "mae": 0.0,
-   "mfe": 0.041,
-   "underlying": 0.0759,
-   "giveback": 0.0136,
-   "false_breakout": false
-  },
-  {
-   "entry": "2025-05-09",
-   "exit": "2025-05-31",
-   "days": 22,
-   "modes": {
-    "long": 22
-   },
-   "kind": "long",
-   "ret": 0.0145,
-   "price": 0.016,
-   "fees": -0.0015,
-   "mae": 0.0,
-   "mfe": 0.099,
-   "underlying": 0.0118,
-   "giveback": 0.0845,
-   "false_breakout": false
-  },
-  {
-   "entry": "2025-07-03",
-   "exit": "2025-08-03",
-   "days": 31,
-   "modes": {
-    "long": 31
-   },
-   "kind": "long",
-   "ret": 0.0796,
-   "price": 0.0813,
-   "fees": -0.0017,
-   "mae": -0.0121,
-   "mfe": 0.1791,
-   "underlying": 0.0802,
-   "giveback": 0.0995,
-   "false_breakout": false
-  },
-  {
-   "entry": "2025-08-11",
-   "exit": "2025-08-30",
-   "days": 19,
-   "modes": {
-    "long": 19
-   },
-   "kind": "long",
-   "ret": -0.0617,
-   "price": -0.0602,
-   "fees": -0.0015,
-   "mae": -0.0617,
-   "mfe": 0.0521,
-   "underlying": -0.0607,
-   "giveback": 0.1138,
-   "false_breakout": true
-  },
-  {
-   "entry": "2025-09-13",
-   "exit": "2025-09-26",
-   "days": 13,
-   "modes": {
-    "long": 13
-   },
-   "kind": "long",
-   "ret": -0.0933,
-   "price": -0.0923,
-   "fees": -0.001,
-   "mae": -0.0933,
-   "mfe": 0.0045,
-   "underlying": -0.0901,
-   "giveback": 0.0978,
-   "false_breakout": true
-  },
-  {
-   "entry": "2025-10-03",
-   "exit": "2025-10-12",
-   "days": 9,
-   "modes": {
-    "long": 9
-   },
-   "kind": "long",
-   "ret": -0.1208,
-   "price": -0.1194,
-   "fees": -0.0014,
-   "mae": -0.1208,
-   "mfe": 0.034,
-   "underlying": -0.1103,
-   "giveback": 0.1548,
-   "false_breakout": true
-  },
-  {
-   "entry": "2026-01-04",
-   "exit": "2026-01-21",
-   "days": 17,
-   "modes": {
-    "rally": 17
-   },
-   "kind": "rally",
-   "ret": -0.0157,
-   "price": -0.0152,
-   "fees": -0.0005,
-   "mae": -0.0157,
-   "mfe": 0.0342,
-   "underlying": -0.0338,
-   "giveback": 0.0499,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-03-05",
-   "exit": "2026-03-09",
-   "days": 4,
-   "modes": {
-    "rally": 4
-   },
-   "kind": "rally",
-   "ret": -0.039,
-   "price": -0.0386,
-   "fees": -0.0004,
-   "mae": -0.039,
-   "mfe": 0.0,
-   "underlying": -0.0881,
-   "giveback": 0.039,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-03-16",
-   "exit": "2026-03-22",
-   "days": 6,
-   "modes": {
-    "rally": 6
-   },
-   "kind": "rally",
-   "ret": -0.0243,
-   "price": -0.0238,
-   "fees": -0.0005,
-   "mae": -0.0243,
-   "mfe": 0.0154,
-   "underlying": -0.0497,
-   "giveback": 0.0397,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-04-08",
-   "exit": "2026-05-16",
-   "days": 38,
-   "modes": {
-    "rally": 38
-   },
-   "kind": "rally",
-   "ret": 0.0412,
-   "price": 0.0417,
-   "fees": -0.0005,
-   "mae": -0.0106,
-   "mfe": 0.0608,
-   "underlying": 0.0806,
-   "giveback": 0.0196,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-07-15",
-   "exit": "2026-07-28",
-   "days": 13,
-   "modes": {
-    "rally": 13
-   },
-   "kind": "rally",
-   "ret": -0.0099,
-   "price": -0.0094,
-   "fees": -0.0005,
-   "mae": -0.0101,
-   "mfe": 0.0097,
-   "underlying": -0.0198,
-   "giveback": 0.0196,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-08-20",
-   "exit": "2026-09-11",
-   "days": 22,
-   "modes": {
-    "long": 22
-   },
-   "kind": "long",
-   "ret": 0.108,
-   "price": 0.1098,
-   "fees": -0.0018,
-   "mae": 0.0,
-   "mfe": 0.1616,
-   "underlying": 0.1068,
-   "giveback": 0.0536,
-   "false_breakout": false
-  },
-  {
-   "entry": "2026-09-19",
-   "exit": "2026-10-09",
-   "days": 20,
-   "modes": {
-    "long": 20
-   },
-   "kind": "long",
-   "ret": 0.0036,
-   "price": 0.0051,
-   "fees": -0.0015,
-   "mae": 0.0,
-   "mfe": 0.0768,
-   "underlying": -0.0014,
-   "giveback": 0.0732,
-   "false_breakout": false
-  }
- ],
  "g_now": 0.0,
  "mode_now": "flat",
  "forward_check": {
-  "rows": 38,
-  "matched": 37,
-  "max_abs_diff": 0.0
+  "nav_rows": 38,
+  "nav_matched": 37,
+  "nav_max_abs_diff": 0.0,
+  "w_rows": 38,
+  "w_matched": 38,
+  "w_max_abs_diff": 0.0,
+  "discriminating": false
  },
  "core_last": "2026-11-22"
 }
