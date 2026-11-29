@@ -24,7 +24,7 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
-from src.data.evaluation.house_rules import T370  # noqa: E402
+from src.data.evaluation.house_rules import EXPOSURE, T370  # noqa: E402
 from src.data.evaluation.setup_watch import trigger_1  # noqa: E402
 from src.data.signals.tom import trade_path, trade_returns  # noqa: E402
 
@@ -36,14 +36,19 @@ HOUSE_RULES = {
     "varies": {"X1V 上限": "S-932:截在 1.0(TRADE_PATH §3c 现货版),生产 BTC_X1V / ETH_X1V 臂不截",
                "⓪ 的周线": "S-932:用该资产自己的周线(S-928 / S-931 用 BTC 的)",
                "稳定币维度": "S-932:当全球流动性温度计用到非加密资产(S-850)",
-               "⓪ 签名": "S-932:用机械的 ⓪ 代理 Jazz 的签名(同 S-929 / S-931)"},
+               "⓪ 签名": "S-932:用机械的 ⓪ 代理 Jazz 的签名(同 S-929 / S-931)",
+               "⓪ 否决层": "S-931:新加的一层 —— 防守日把 X1V 的 g 清零、不做反弹单(S-932 推到每个资产)",
+               "X1V 的输入": "S-932:内核用在单资产收盘上(生产 CORE_X1V 的输入是 ① NAV)"},
 }
 
 OUT = "docs/research/s932_results.json"
 START, SPLIT, END = dt.date(2020, 2, 1), dt.date(2023, 1, 1), dt.date(2026, 11, 19)
 CRASH = {"crypto": 0.30, "tradfi": 0.15}
 RALLY = {"crypto": 0.80, "tradfi": 0.30}
-NOTIONAL, COST = 0.10, 0.001
+NOTIONAL = T370["tiers"][1] / 2      # 档位 2 = 空头总名义 20%,均分到两个币(同 S-929);每条腿一张票
+COST = 0.001
+#: 净敞口 = X1V 的 g ∈ [0, 1] − 票的名义 ∈ [0, NOTIONAL] —— 必须落在现行允许区间里(S-935:EXPOSURE 按值用)
+assert EXPOSURE["allowed"][0] <= -NOTIONAL and EXPOSURE["allowed"][1] >= 1.0
 N_SHIFT, SEED, MIN_SHIFT = 200, 932, 60
 
 
@@ -84,8 +89,13 @@ def weekly_states(days: list, close: dict, stable: dict, taker: dict, use_taker:
     return out
 
 
+def calendar(days: list) -> list:
+    """从第一根到最后一根的后一天,逐个日历日(S-935:防守状态对周末也要有定义)。"""
+    return [days[0] + dt.timedelta(days=k) for k in range((days[-1] - days[0]).days + 2)]
+
+
 def daily_defend(days: list, weekly: dict) -> dict:
-    """第 d 天的状态 = d 之前(不含 d)最近一个周日的判定。"""
+    """第 d 天的状态 = d 之前(不含 d)最近一个周日的判定。传入日历日(`calendar`),周末也有状态。"""
     suns = sorted(weekly)
     out = {}
     for d in days:
@@ -101,10 +111,11 @@ def x1v(s: pd.Series) -> pd.Series:
 
 
 def veto(g: pd.Series, defend: dict) -> pd.Series:
+    """g[d] = 从 d 收盘拿到下一根收盘的仓位;**日历日** d+1 在防守里 ⇒ 清零(S-935 / T-448 (b))。
+    原来用序列里的下一根:只有交易日的资产,周五那一根会吃到「下一个周日」的判定(判定在周五收盘之后)。"""
     out = g.copy()
-    idx = list(g.index)
-    for i in range(len(idx) - 1):
-        if defend.get(idx[i + 1].date()):
+    for i, ts in enumerate(g.index):
+        if defend.get(ts.date() + dt.timedelta(days=1)):
             out.iloc[i] = 0.0
     return out
 
@@ -147,7 +158,7 @@ def tickets_nav(days, base_ret: pd.Series, bars: dict, fund: dict, d200: dict, s
             t.update(exit_d=d, exit=t["mark"], why="reason_gone")
             done.append(t)
             t = None
-        if t is None and i + 1 < len(days) and defend.get(days[i + 1]):
+        if t is None and i + 1 < len(days) and defend.get(d + dt.timedelta(days=1)):
             f7 = [fund.get(d - dt.timedelta(days=k)) for k in range(7)]
             f7 = float(np.mean([x for x in f7 if x is not None])) if fund.get(d) is not None else None
             hit = trigger_1(hist[max(0, i - 20):i + 1], d, asof(d200, d, 3), asof(stable, d, 3), f7)
@@ -241,7 +252,7 @@ def run_asset(name, cls, data, stable, cache, want_tickets=True) -> tuple:
         cache[name] = (s, g0, trade_returns(s, g0))
     s, g0, r0 = cache[name]
     wk = weekly_states(sorted(full_close), full_close, stable, data["taker"], cls == "crypto")
-    dd_full = daily_defend(sorted(full_close), wk)
+    dd_full = daily_defend(calendar(sorted(full_close)), wk)
     g1 = veto(g0, dd_full)
     r1 = trade_returns(s, g1)
     navs = {"BASE": leg_nav(days, r0), "V1": leg_nav(days, r1)}
@@ -365,10 +376,21 @@ if __name__ == "__main__":
         g0 = x1v(s)
         assert g0.max() <= 1.0 + 1e-12
         wk = weekly_states(sorted(data["px"]["AAA"]), {d: v[3] for d, v in data["px"]["AAA"].items()}, data["stable"], data["taker"], True)
-        dd = daily_defend(sorted(data["px"]["AAA"]), wk)
+        dd = daily_defend(calendar(sorted(data["px"]["AAA"])), wk)
         g1 = veto(g0, dd)
         idx = list(g0.index)
-        assert all((g1.iloc[i] == g0.iloc[i]) or (g1.iloc[i] == 0 and dd[idx[i + 1].date()]) for i in range(len(idx) - 1))
+        assert all((g1.iloc[i] == g0.iloc[i]) or (g1.iloc[i] == 0 and dd[idx[i].date() + dt.timedelta(days=1)]) for i in range(len(idx)))
+        # S-935:只有交易日的资产,周五那根跟的是上一个周日的判定,不是周五收盘之后才做出的那个
+        tc = data["tradfi"]["TTT"]
+        twk = {x: {"defend": k % 3 == 0, "ready": True} for k, x in enumerate(sorted(weekly_states(sorted(tc), tc, data["stable"], data["taker"], False)))}
+        tdd = daily_defend(calendar(sorted(tc)), twk)
+        ts = pd.Series({pd.Timestamp(d): v for d, v in tc.items()}).sort_index()
+        tg = veto(pd.Series(1.0, index=ts.index), tdd)
+        suns = sorted(twk)
+        for f in [x for x in sorted(tc) if x.weekday() == 4][20:]:
+            prev_sun = max(x for x in suns if x < f)
+            assert (tg[pd.Timestamp(f)] == 0.0) == twk[prev_sun]["defend"], f
+        assert 0 < int((tg == 0).sum()) < len(tg)        # 守卫要会咬人:造出来的状态有防守、也有不防守
         # 周日当天的状态来自上一个周日
         sun = next(x for x in sorted(wk) if wk[x]["ready"])
         assert dd.get(sun) == (wk[max(x for x in wk if x < sun)]["defend"] if any(x < sun for x in wk) else False)
