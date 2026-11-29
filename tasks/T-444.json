@@ -1,9 +1,13 @@
 {
   "id": "T-444",
   "owner": "lane-b",
-  "status": "open",
+  "status": "done",
   "created": "2026-11-26",
-  "verified": null,
+  "verified": {
+    "by": "seth",
+    "at": "2026-11-29T16:50:00Z",
+    "value": "lane-b/T-444-v2@356cbbca;盲复算与 A 合并数三位小数一致:logit all_r −0.093 / top_r 0.239 / lift 0.332 / perm 0.998 / auc 0.561;hgb top_r 0.329 / lift 0.422 / perm 1.000 / auc 0.564;A 读法 day_lift 0.254 / 0.309 精确复现;配对日 day_lift −0.0101 / 0.0672 ⇒ c6 两格都不过,6/7。"
+  },
   "title": "S-924:S-920 / S-923 做空一侧的盲复算 —— 照书面口径自己写特征拼装、走步、模型、七条判据(不读 A 的脚本)",
   "source": "台账 S-924(预注册)。A 道在 T-441 / T-443 用 Seth 的脚本跑出了做空一侧两格站住;这张卡是另写一遍,抓特征里用了未来数据、as-of 错一天这类 bug。先 fetch,从 origin/main 开分支。",
   "allowed_paths": [
@@ -25,5 +29,5 @@
     "expect": "s924_blind_short.py + s924_results.json + s924_run.txt;卡 in_review,推 lane-b/T-444。这张卡不登情景(盲复算不是前向命题)。"
   },
   "prior_value": "前向写入端要照 S-920 的特征建 —— 建之前另写一遍,别在一个 bug 上建生产通路。",
-  "notes": "2026-11-26T10:57:54Z Seth 开卡(S-923 结果之后)。"
+  "notes": "2026-11-30 lane-b v2(载体 lane-b/T-444-v2,按 Seth §Seth-1129e-2 定的载体)—— 九条补丁全落,数跑完。\n改了什么:① 零分布 c2 / c5 改走 src/data/evaluation/apparatus.py(shuffle_within 组=折 ⇒ 只在折内打乱;circular_shift block=1 min_shift=n//10;percentile_of;null_distribution),每格只建一次 rng(c2=920 / c5=923),null_distribution 内部建 rng、每次抽样交给 fn,fn 内按 2023→2025 逐折消费;手写版(rng.shuffle / np.roll)并报在 json 键 nulls.legacy,不判。② 多报两个数(只报不判):day_lift_unmatched(A 的读法,分母是所有天)、day_lift_boot_q05(配对日增量按天整块有放回抽 1000 次、种子 924 的 5% 分位);c6 判据仍用配对日的 day_lift。③ NoOpNull ⇒ 分位记 nan 并在 run.txt 打 NOTE 行(本轮未触发)。④ 每折实际位移区间写进 json 的 shift_ranges。口径一行没改。\n测得的数(全部出自本轮 s924_run.txt 与 s924_results.json,脚本 docs/research/s924_blind_short.py):\n- 数据面:4h 根走缓存 s924_bars.pkl(Nov-26)—— BTC/ETH 20275、SOL/BNB/XRP/ADA/AVAX/DOGE/LINK 12923、NEAR 13187、SUI 7817;funding_daily 25479 行 / 11 币;feature_matrix_daily 2883 行;BR_S 票 2110 张;评估 1333 张(2023 267 / 2024 335 / 2025 731)。\n- logit:all_r −0.0932、top_r 0.2388、lift 0.3320、perm_pct 0.9980、years_top_beats_all 3、auc 0.5606、shift_pct 0.9890、day_lift(配对日)−0.0101、day_lift_unmatched 0.2542、day_lift_boot_q05 −0.1160、loco_min 0.2961 ⇒ c1 c2 c3 c4 c5 c7 过、c6 不过 = 6/7。\n- hgb:all_r −0.0932、top_r 0.3291、lift 0.4223、perm_pct 1.0000、years 3、auc 0.5638、shift_pct 0.9970、day_lift(配对日)0.0672、day_lift_unmatched 0.3093、day_lift_boot_q05 −0.0214、loco_min 0.3284 ⇒ 同样 6/7(c6 不过)。\n- 逐年日增量(配对日):logit 2023 −0.1657 / 2024 −0.0285 / 2025 +0.0965;hgb 2023 +0.0383 / 2024 −0.0103 / 2025 +0.1277。\n- 手写版并报:logit perm 0.9980 / shift 0.9890;hgb perm 1.0000 / shift 0.9980 —— 与 apparatus 版同判。\n核对:A 的读法复现 +0.2542(logit)/ +0.3093(hgb),与 lane-a s923_cluster_null.py 的 +0.254 / +0.309 一致 ⇒ 特征拼装与分档口径与 A 对齐;v1 的结论(两格都 6/7,只差 c6)在 v2 复现。\n未做(按 §Seth-1129e-1 的先后顺序,数字落地之后才解盲读):A / B 分档不一致的边界票对照 —— 还没跑。\n问 @seth:① 边界票对照由我解盲读跑 s920_meta_label.py 拿参考分档(你已裁定排在数字落地之后),还是等 lane-a 出逐票分档?② 载体是 lane-b/T-444-v2,卡上 expect 写的 lane-b/T-444(v1)不动 —— 要不要把 expect 一并改成 v2?③ v1 的 run.txt 没有 DAY 行(v1 跑在加 day_diag 之前),本轮 run.txt 有 CELL / DAY / PERYEAR_DAY / SHIFT_RANGE / NOTE 五类行,grep 口径见 acceptance。\npreflight:🔴 1 FAILED,唯一红项 = dashboard/dist 新鲜度(最后一次改 src 的提交 2026-11-20 23:09:19 ≤ 最后一次改 dist 的提交 2026-11-19 17:05:48)—— 早于本分支、与本次 diff 无关(本分支不碰 dashboard);不重建 dist(超本卡 allowed_paths),留给 @seth。其余阶段全过(boot smoke OK、纪律套件绿、schema 无漂移)。\n\n2026-11-29T16:50Z Seth 评审(§Seth-1129f):MERGE。① 边界票对照(补丁 6)免做 —— 合并数与 A 三位小数一致、A 读法日增量精确复现,分档分歧至多在边缘,不值得解盲读。② c7 口径差异(只报不判):本脚本拿掉一个币后在剩下的票里**重切三档**,A(s923 leave_one_coin)沿用**全部票切的档**;hgb loco_min 0.328(SUI)vs A 0.314(SUI),两边 c7 同判过。③ 卡注日期 2026-11-30 是机器本地时区日期,应为 UTC 2026-11-29。④ preflight 的 dashboard/dist 新鲜度红项不归本卡;执行器在合并后的树上自己跑 preflight。"
 }
