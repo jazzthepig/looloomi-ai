@@ -511,6 +511,11 @@ async def run_once() -> dict[str, Any]:
         tom["project_x"] = await run_project_x(target.date().isoformat())
     except Exception as e:  # noqa: BLE001
         tom["project_x"] = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
+    try:                                   # ③ 默认 = CIS select(Jazz 11-30):纸面前向 book cis_default + D1 盯盘清单;单独 try,不动钱
+        from src.data.universe.cis_default import run_cis_default
+        tom["cis_default"] = await run_cis_default(target.date().isoformat())
+    except Exception as e:  # noqa: BLE001
+        tom["cis_default"] = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
     try:                                   # T-395 / S-890:「状态取长处 v2」纸面前向账;排在 flex_x1v 之后(股 / 金的收盘那里先补齐)
         from src.data.universe.state_book import run_state_book
         tom["state_strength_v2"] = await run_state_book(target.date().isoformat())
