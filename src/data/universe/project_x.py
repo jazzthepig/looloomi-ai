@@ -31,8 +31,9 @@ Z0_NOTIONAL_CAP = 2.0
 Z0_COST = 0.001
 SEMI13 = ("NVDA", "AVGO", "TSM", "AMD", "ASML", "MU", "AMAT", "LRCX", "KLAC", "MRVL", "QCOM", "TXN", "INTC")
 #: Jazz 的 ⓪ 票,一张一行,写死、写过不改(改参数只能在第一行写出来之前;台账「Project X 加两条臂」)。
+#: `signed` = 参数由谁定:Jazz 签过才算他的票(台账「Project X ⓪ 票的参数由 Jazz 确认」)。
 Z0_TICKETS: tuple[dict, ...] = (
-    {"id": "PX-Z0-20261130-SEMI", "said": "2026-11-30",
+    {"id": "PX-Z0-20261130-SEMI", "said": "2026-11-30", "signed": "Jazz 2026-11-30「我说可以」",
      "quote": "我判断未来几天都是 ai-半导体行业的反弹,有 20% 指数上升的机会",
      "basket": SEMI13, "entry": "2026-11-30", "stop": -0.08, "target": 0.20, "horizon": 10, "risk": 0.05},
 )

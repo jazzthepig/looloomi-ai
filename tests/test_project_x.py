@@ -23,6 +23,7 @@ def _idx(values, start="2026-11-30"):
 def test_the_first_ticket_is_jazzs_call_sized_from_its_stop():
     t = px.Z0_TICKETS[0]
     assert t["id"] == "PX-Z0-20261130-SEMI" and "半导体" in t["quote"] and t["entry"] == fb.PX_START
+    assert all(x["signed"].startswith("Jazz") for x in px.Z0_TICKETS)          # ⓪ 票只能是 Jazz 签过的
     assert (t["stop"], t["target"], t["horizon"], t["risk"]) == (-0.08, 0.20, 10, 0.05)
     assert abs(px.notional_fraction(t) - 0.625) < 1e-12                       # 名义 = 风险 ÷ |认错线|
     assert px.notional_fraction({**t, "risk": 0.5}) == px.Z0_NOTIONAL_CAP       # 上限
