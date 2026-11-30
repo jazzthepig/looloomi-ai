@@ -83,6 +83,15 @@ RULE_FLEX_HOUSE = "flex_house_v1:S-815(= RB_T25 的权重与调仓;现金余额�
 RULE_FLEX_T20K = ("flex_t20k_v1:T-327(建臂日 2026-10-16;常数 加密 0.20 / 股 0.30 / 金 0.20;余 30% 现金收益 0;"
                   "同腿同核同成本 20bp;21 个共同日调仓;权重写死,不随 RBv2 变)")
 RULE_TOM = "tom_trader_v2:S-600 / S-601(多头 >200 日线且破 20 日高,盈利加仓到 1.3;跌破即平;F 空仓 / FB 反弹 0.5 +15% 止盈 / S50 开空 −20% 止盈 / X1V 破 20 日低即平 + 波动率缩放)"
+#: **Project X**(Jazz 11-30:「我们开发的系统和策略,还有规则不因为我们现在小而改变。但我们可以把我们放开波动的 version 称作 project x」):
+#: 生产的规则一条不动;Project X 是并行的另一本前向账 —— 同一个核、同一组输入,每条臂只写明放开了哪一条规则,只记分、不动钱(真钱要 Jazz 签)。
+#: v1:PX_CORE_X1 = CORE_X1V 去掉波动率缩放(S-946:① 面板 2019–23 年化 +14pp、最大回撤几乎一样;单资产三分之二变差 ⇒ 按登记不过 ——
+#: 这是 Jazz 的 ⓪ 下注,不是检验通过)。
+PX_BOOK = "project_x"
+PX_START = "2026-11-30"
+PX_ARMS = {"PX_CORE_X1": ("CORE", "rally", 0.0, "l20", False)}
+RULE_PX = ("project_x_v1:Jazz 11-30(放开波动的版本);PX_CORE_X1 = TOM_ARMS['CORE_X1V'] 去掉波动率缩放(vol=False),"
+           "其余规则、输入、预热起点(TOM_WARM_FROM)一字不动;S-946")
 #: T-406(Jazz 11-15「向前建」):**状态敞口前向账** —— 两条只有研究回测的策略搬成生产纯函数,每天记一行。
 #: 臂 `R6` = 三态敞口(S-823:明显向上 +1.0 / 不明确 +0.3 / 明显向下 −0.3;d 收盘定、d+1 生效;换敞口 10bp;空头收资金费)。
 #: 臂 `GATE_S15_V2` / `GATE_S30_V2`(v1 = `GATE_S15` / `GATE_S30`,11-19 作废)= 闸门关着时空大盘(S-819:majors 200 日线闸门**关着**时,空 BTC/ETH 50/50,规模 s;
@@ -413,43 +422,53 @@ async def _flex_dynamic_rows(crypto_nav: Optional[dict], tf: dict, have: dict, c
 
 async def run_tom_trader(cutoff: str) -> dict[str, Any]:
     """S-600 交易层前向:每次从 TOM_WARM_FROM 整段重算敞口(纯函数、可复现),只写 TOM_START 之后还没写过的天;写过的不改。"""
+    return await _trend_book(cutoff, "tom_trader", TOM_ARMS, TOM_START, RULE_TOM)
+
+
+async def run_project_x(cutoff: str) -> dict[str, Any]:
+    """Project X(Jazz 11-30):同一个核、同一组输入,只放开波动(`PX_ARMS`);book = project_x,`PX_START` 起只追加,写过的不改。"""
+    return await _trend_book(cutoff, PX_BOOK, PX_ARMS, PX_START, RULE_PX)
+
+
+async def _trend_book(cutoff: str, book: str, arms: dict, start: str, rule: str) -> dict[str, Any]:
+    """交易层前向账的公用写法(tom_trader 与 project_x 同一份):整段重算敞口,只追加 start 之后还没写过的天。"""
     import pandas as pd
     from src.api.store import supabase_upsert_table
     from src.data.signals.tom import trade_path, trade_returns
-    if cutoff <= TOM_START:
-        return {"ok": True, "waiting": f"交易层前向从 {TOM_START} 收盘起"}
-    navs = await _get_all("forward_book_nav?select=arm,d,nav&book=eq.tom_trader&order=d")
+    if cutoff <= start:
+        return {"ok": True, "waiting": f"交易层前向从 {start} 收盘起"}
+    navs = await _get_all(f"forward_book_nav?select=arm,d,nav&book=eq.{book}&order=d")
     have = {(r["arm"], r["d"]): float(r["nav"]) for r in navs}
     # 每小时被 ③ 的循环叫一次:每条臂都已经写到 cutoff ⇒ 不再读价格(只花一次查询)
     last_by_arm = {a: max(d for (x, d) in have if x == a) for a in {x for (x, _) in have}}
-    if set(last_by_arm) >= set(TOM_ARMS) and min(last_by_arm.values()) >= cutoff:
+    if set(last_by_arm) >= set(arms) and min(last_by_arm.values()) >= cutoff:
         return {"ok": True, "up_to_date": cutoff}
     closes, fund = await tom_inputs(cutoff)
     rows_n, rows_h, notes = [], [], []
-    for arm, (key, bear, size, exit_mode, vol) in TOM_ARMS.items():
+    for arm, (key, bear, size, exit_mode, vol) in arms.items():
         c = closes.get(key)
         if c is None or len(c) < 260:
             notes.append(f"{arm}: {key} 收盘不足")
             continue
         g = pd.Series(1.0, index=c.index) if bear is None else trade_path(c, bear, size, exit_mode, vol)
         r = trade_returns(c, g, fund.get(key))
-        r = r[(r.index > pd.Timestamp(TOM_START)) & (r.index <= pd.Timestamp(cutoff))]
+        r = r[(r.index > pd.Timestamp(start)) & (r.index <= pd.Timestamp(cutoff))]
         done = sorted(d for (a, d) in have if a == arm)
         nav = have[(arm, done[-1])] if done else 1.0
         if not done:
-            rows_n.append({"book": "tom_trader", "arm": arm, "d": TOM_START, "nav": 1.0, "ret": None, "as_of": TOM_START, "rule": RULE_TOM})
+            rows_n.append({"book": book, "arm": arm, "d": start, "nav": 1.0, "ret": None, "as_of": start, "rule": rule})
             if bear is not None:
-                rows_h.append({"book": "tom_trader", "arm": arm, "as_of": TOM_START, "key": key,
-                               "weight": float(g.get(pd.Timestamp(TOM_START), float("nan"))), "note": "exposure set at close", "rule": RULE_TOM})
+                rows_h.append({"book": book, "arm": arm, "as_of": start, "key": key,
+                               "weight": float(g.get(pd.Timestamp(start), float("nan"))), "note": "exposure set at close", "rule": rule})
         for d, x in r.items():
             ds = d.date().isoformat()
             if done and ds <= done[-1]:
                 continue
             nav *= 1 + float(x)
-            rows_n.append({"book": "tom_trader", "arm": arm, "d": ds, "nav": nav, "ret": float(x), "as_of": TOM_START, "rule": RULE_TOM})
+            rows_n.append({"book": book, "arm": arm, "d": ds, "nav": nav, "ret": float(x), "as_of": start, "rule": rule})
             if bear is not None:
-                rows_h.append({"book": "tom_trader", "arm": arm, "as_of": ds, "key": key, "weight": float(g.get(d, float("nan"))),
-                               "note": "exposure set at close", "rule": RULE_TOM})
+                rows_h.append({"book": book, "arm": arm, "as_of": ds, "key": key, "weight": float(g.get(d, float("nan"))),
+                               "note": "exposure set at close", "rule": rule})
     for t, rows, oc in (("forward_book_nav", rows_n, "book,arm,d"), ("forward_book_holdings", rows_h, "book,arm,as_of,key")):
         if rows:
             w = await supabase_upsert_table(t, rows, on_conflict=oc)

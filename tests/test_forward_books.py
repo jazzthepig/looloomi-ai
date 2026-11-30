@@ -160,6 +160,47 @@ def test_tom_trader_writes_once_from_its_start_and_never_rewrites(monkeypatch):
     assert asyncio.run(fb.run_tom_trader("2026-11-05")) == {"ok": True, "up_to_date": "2026-11-05"}
 
 
+def test_project_x_is_its_own_book_and_only_releases_volatility(monkeypatch):
+    """Jazz 11-30:原有的系统、策略、规则不变;放开波动的版本叫 Project X —— 另一本账(book = project_x),
+    臂与生产只差 vol 一个开关;PX_START 起只追加,写过的不改;tom_trader 一行都不碰。"""
+    import pandas as pd
+    import numpy as np
+    import src.api.store as store
+    assert fb.TOM_ARMS["CORE_X1V"][4] is True                                         # 生产不动
+    assert set(fb.PX_ARMS) == {"PX_CORE_X1"}
+    assert fb.PX_ARMS["PX_CORE_X1"][:4] == fb.TOM_ARMS["CORE_X1V"][:4] and fb.PX_ARMS["PX_CORE_X1"][4] is False
+    days = pd.date_range("2024-01-01", "2026-12-31", freq="D")
+    rng = np.random.default_rng(30)
+    path = 100 * np.exp(np.cumsum(rng.normal(0.0005, 0.035, len(days))))
+    closes = {"CORE": pd.Series(path, index=days)}
+    fund = {"CORE": pd.Series(0.08, index=days)}
+    db = _DB()
+
+    async def inputs(end):
+        e = pd.Timestamp(end)
+        return {k: v[v.index <= e] for k, v in closes.items()}, fund
+    monkeypatch.setattr(fb, "tom_inputs", inputs)
+    monkeypatch.setattr(fb, "_get_all", db.get_all)
+    monkeypatch.setattr(store, "supabase_upsert_table", db.upsert)
+    assert asyncio.run(fb.run_project_x(fb.PX_START))["waiting"]
+    r = asyncio.run(fb.run_project_x("2026-12-15"))
+    assert r["ok"], r
+    navs = [x for x in db.tables["forward_book_nav"]]
+    assert navs and {x["book"] for x in navs} == {"project_x"} and {x["arm"] for x in navs} == {"PX_CORE_X1"}
+    assert min(x["d"] for x in navs) == fb.PX_START and max(x["d"] for x in navs) == "2026-12-15"
+    assert all(x["nav"] == 1.0 for x in navs if x["d"] == fb.PX_START) and all(x["rule"] == fb.RULE_PX for x in navs)
+    # 放开波动 ⇒ 每天的敞口不低于生产 X1V 在同一组输入上的敞口(缩放只降不加)
+    from src.data.signals.tom import trade_path
+    c = closes["CORE"][closes["CORE"].index <= pd.Timestamp("2026-12-15")]
+    g_prod = trade_path(c, *fb.TOM_ARMS["CORE_X1V"][1:4], vol=True)
+    hold = {x["as_of"]: x["weight"] for x in db.tables["forward_book_holdings"]}
+    assert all(w >= float(g_prod.get(pd.Timestamp(d))) - 1e-12 for d, w in hold.items())
+    before = {(x["arm"], x["d"]): x["nav"] for x in navs}
+    asyncio.run(fb.run_project_x("2026-12-20"))
+    after = {(x["arm"], x["d"]): x["nav"] for x in db.tables["forward_book_nav"]}
+    assert all(after[k] == v for k, v in before.items()) and max(d for (_, d) in after) == "2026-12-20"
+
+
 def test_mix_nav_is_a_constant_mix_with_drift_and_periodic_rebalance():
     """S-604 / Jazz 10-18:灵活组合前向 = 三条腿 + 现金的恒定配比,每 21 个共同日期回到目标。"""
     import pandas as pd

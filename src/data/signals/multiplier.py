@@ -506,6 +506,11 @@ async def run_once() -> dict[str, Any]:
         tom["flex_x1v"] = await run_flex_x1v(target.date().isoformat())     # S-604:灵活组合按回撤档位(Jazz 10-18)
     except Exception as e:  # noqa: BLE001 —— 交易层写不进去不该让 ③ 的回放算失败
         tom = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
+    try:                                   # Project X(Jazz 11-30):放开波动的并行前向账,不动钱;单独 try,失败不影响 ③ 与 tom
+        from src.data.universe.forward_books import run_project_x
+        tom["project_x"] = await run_project_x(target.date().isoformat())
+    except Exception as e:  # noqa: BLE001
+        tom["project_x"] = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
     try:                                   # T-395 / S-890:「状态取长处 v2」纸面前向账;排在 flex_x1v 之后(股 / 金的收盘那里先补齐)
         from src.data.universe.state_book import run_state_book
         tom["state_strength_v2"] = await run_state_book(target.date().isoformat())
