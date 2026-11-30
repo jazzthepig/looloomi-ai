@@ -53,7 +53,11 @@ S642_WARMUP = 220                   # s642_short.WARMUP:信号日往前满 220 �
 S642_BARS_LEAD = 230                # 往前多留 10 根余量(币安日线一天一根)
 S642_BARS_FROM = (dt.date.fromisoformat(S642_FROM) - dt.timedelta(days=S642_BARS_LEAD)).isoformat()
 S642_GATE_FROM = "2023-01-01"       # 闸门要 200 天 majors 才出值;起点写死 ⇒ 闸门值不随 cutoff 变
-S642_SHARDS = 16                    # 并发分片读的片数(同一张表、同一个 `_get_all`)
+#: 并发分片读的片数(同一张表、同一个 `_get_all`)。**≤ 4**(§Seth-1123i ①):同一个进程里还有三十多条
+#: 循环用同一个库,16 片会把库打满(读 182,097 行时 16 片 = 13.0 s、4 片更慢但对库温和)。
+S642_SHARDS = 4
+#: S-642 读 + 算的预算(秒)。超了当轮把 S642 写进 `missing`(读不到 ≠ 收益 0),下一轮再试(§Seth-1123i ①)。
+S642_TIMEOUT_S = 150
 RULE = ("state_strength_v2:S-890(名单冻结 2026-11-01、26 条面板、判据 v2;d−1 收盘的状态;等权平均缩放后收益,"
         "缩放 min(3, 10%/σ90);对现金的超额)")
 WRITES_TABLES = ("forward_book_nav", "forward_book_holdings")
@@ -448,6 +452,20 @@ async def _s642_inputs(cutoff: str) -> tuple[dict[str, list[dict]], list[dict]]:
     return bars, gate_rows
 
 
+#: `_s642_member` 的结果按 cutoff 缓存在进程里(§Seth-1123j ③:同一个 cutoff 不重读;进程重启后算一次)。
+#: **只缓存成功的结果** —— 超时 / 读不到不缓存:那一轮当不可持有,下一轮再试。
+_S642_CACHE: dict[str, dict] = {}
+
+
+async def _s642_run(cutoff: str) -> dict:
+    """S-642 的「读 + 算」合成一步:读(日线 + 闸门)→ 算(选票 + 整段净值)。
+
+    超时兜底在调用方(`asyncio.wait_for(S642_TIMEOUT_S)`):读 + 算超过预算 ⇒ 当轮当不可持有,
+    不许把「读不到」写成收益 0(§Seth-1123i ①)。"""
+    s_bars, s_gate = await _s642_inputs(cutoff)
+    return await asyncio.to_thread(_s642_member, s_bars, s_gate, cutoff)
+
+
 async def load_inputs(cutoff: str) -> dict:
     """各成员对现金的超额日收益 + 三条状态轴。读不到的成员写进 missing(读不到 ≠ 收益为 0)。"""
     from src.data.universe.forward_books import tom_inputs
@@ -478,13 +496,25 @@ async def load_inputs(cutoff: str) -> dict:
     except Exception as e:  # noqa: BLE001 —— 读不到 ≠ 收益为 0:写进 missing,当天按不可持有
         missing.update({k: f"state_arms 输入读不到:{type(e).__name__}" for k in ("s823_r6", *GATE_SHORTS)})
     try:                                   # T-428:S-642 空头臂 = T-412 的生产纯函数在生产数据上整段重算(起点写死 S642_FROM)
-        s_bars, s_gate = await _s642_inputs(cutoff)
-        m = await asyncio.to_thread(_s642_member, s_bars, s_gate, cutoff)
-        if m["rets"]:
+        m = _S642_CACHE.get(cutoff)        # 同一个 cutoff 不重读(§Seth-1123j ③)
+        if m is None:
+            try:
+                m = await asyncio.wait_for(_s642_run(cutoff), timeout=S642_TIMEOUT_S)
+            except asyncio.TimeoutError:
+                missing["S642"] = (f"S-642 读 + 算超过 {S642_TIMEOUT_S}s 预算:当轮按不可持有"
+                                   f"(读不到 ≠ 收益 0),下一轮再试")
+                m = None
+            except Exception as e:  # noqa: BLE001 —— 读不到 ≠ 收益为 0
+                missing["S642"] = f"S-642 输入读不到:{type(e).__name__}"
+                m = None
+            if m is not None:
+                if m["rets"]:
+                    _S642_CACHE[cutoff] = m                  # 成功的才缓存(超时不缓存)
+                else:
+                    missing["S642"] = m["reason"] or "S-642 这轮读不到"
+        if m is not None and m["rets"]:
             raw["S642"] = m["rets"]
             known["S642"] = D(m["known_to"])
-        else:
-            missing["S642"] = m["reason"] or "S-642 这轮读不到"
     except Exception as e:  # noqa: BLE001 —— 读不到 ≠ 收益为 0
         missing["S642"] = f"S-642 输入读不到:{type(e).__name__}"
     rv = await _get_all(f"r_money_daily?select=d,nav&d=lte.{cutoff}&order=d")

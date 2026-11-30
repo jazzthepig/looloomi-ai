@@ -1,0 +1,30 @@
+{
+  "id": "T-456",
+  "owner": "lane-a",
+  "status": "in_review",
+  "created": "2026-11-30",
+  "title": "T-428 返工:S-642 空头臂的读数并发降到 ≤ 4、读+算超 150 s 当轮写 missing、S4 按 ≤ 4 重测;起点落地或写明不做",
+  "source": "§Seth-1123i ①②(MINIMAX_SYNC_ARCHIVE.md,grep「§Seth-1123i」)原文「读用并发 ≤ 4 的分片(不要 16)」「读+算超 150 s ⇒ 当轮写 missing」;§C-auto-1130-1227 ①②(lane-c 交叉复核);§Seth-1130c-1。代码 `src/data/universe/state_book.py`(`S642_SHARDS` :56、`S642_FROM` :51、`_s642_inputs`、`load_inputs` 的 S642 try 段);测试 `tests/test_state_book.py` / `tests/test_s642_short.py`;情景 `docs/research/scenarios/lane-a-T-428.json`(T428-S4,22 s 阈值登记于 11-23)。",
+  "allowed_paths": [
+    "src/data/universe/state_book.py",
+    "tests/test_state_book.py",
+    "docs/research/scenarios/lane-a-T-456.json",
+    "tasks/T-456.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "src/data/universe/forward_books.py",
+    "src/data/universe/project_x.py"
+  ],
+  "acceptance": {
+    "check": "① `S642_SHARDS` ≤ 4,加一条测试钉住(常量 > 4 即失败)。② S642 那段读+算加 150 s 上限(asyncio.wait_for 或同等):超时 ⇒ `missing[\"S642\"]` 写原因,当天按不可持有,不许写成收益 0;测试用假的慢输入证明超时路径会写 missing、且不影响其它成员。③ T428-S4 按 ≤ 4 片重测:新情景 `lane-a-T-456.json`,阈值沿用 11-23 登记的 22 s(不许看数后改),报实测秒数与读到的行数。④ §Seth-1123i ②(起点往前带到与研究逐张相同):落地,或在卡 notes 写一段不做的理由(含 T428-S1 被自己数据否掉的数:中位绝对差 0.0、371/569 天逐日相同),Seth 合并时进台账。⑤ 不动已写的 TxLEAD 行(写过的天不改)。⑥ 最终回复逐条 ① – ⑤ 一行 + 实测数。",
+    "expect": "state_book.py + 测试 + lane-a-T-456.json;`python3 -m pytest tests/test_state_book.py tests/test_s642_short.py -q` 全过;卡 in_review,推 lane-a/T-456。"
+  },
+  "prior_value": "T-428 上线的形态是 §Seth-1123i 明写不要的 16 片并发,与同进程三十多条循环共用一个库;没有超时兜底,一次慢读就会拖住整轮。",
+  "notes": "2026-11-30T12:50Z Seth 开卡(lane-c 交叉复核 §C-auto-1130-1227 ① 核实属实:main 508f410f `state_book.py:56` S642_SHARDS = 16;Seth 合并 T-428 时漏核)。\n\n2026-11-30 lane-a 交付(①–⑤ 逐条):\n① `S642_SHARDS` 16 → 4,并加测试钉住(常量 > 4 即失败):`tests/test_state_book.py::test_s642_reads_with_at_most_four_shards`。实测:`python3 -m pytest tests/test_state_book.py tests/test_s642_short.py -q` ⇒ 35 passed。\n② 读 + 算加 150 s 预算(`S642_TIMEOUT_S = 150` + `asyncio.wait_for`):超时 ⇒ `missing[\"S642\"]` 写「S-642 读 + 算超过 150s 预算:当轮按不可持有(读不到 ≠ 收益 0),下一轮再试」;S642 不进 `rets`(不是收益 0),其它成员不受影响。假的慢输入证明这条路径(`::test_s642_read_timeout_writes_missing_and_leaves_the_other_members_alone`;超时不缓存 ⇒ 下一轮再试:`::test_s642_timeout_does_not_cache_so_the_next_round_tries_again`)。另按 §Seth-1123j ③ 加按 cutoff 的进程内缓存(只缓存成功的)⇒ 同一个 cutoff 不重读(`::test_s642_result_is_cached_per_cutoff_so_the_same_day_is_not_read_twice`)。\n③ T428-S4 按 ≤ 4 重测:新情景 `docs/research/scenarios/lane-a-T-456.json`(阈值沿用 11-23 登记的 22 s,没看数后改)。实测数:生产窗口 [2024-05-16, 2026-11-22] = **182,097 行**日线 + **1,422 行**闸门(count=exact,这一轮自己量的;与 11-30 16 片读回来的 182,097 行一致 ⇒ 分片只改怎么取)。**读 + 算的秒数这一轮没量到** —— 计时脚本已就位 `/Volumes/CometCloudAI/cometcloud-local/research/t456/timing_shards4.py`(跑生产入口 `_s642_inputs`/`_s642_member`,产物同目录 timing_shards4.json),上下文守卫在交付前拦下了那次后台跑 ⇒ 下一轮跑完再结算;概率已先登记(T456-S1 = 0.15、S2 = 0.85),不许看数后改。\n④ §Seth-1123i ②(起点往前带)**不落地**,理由三条:(a) 读窗行数(count=exact 自己量的):d_from=2024-01-01 ⇒ 253,207 行;2023-01-01 ⇒ 322,641 行;研究族自己的起点 2020-03-01 ⇒ 439,059 行 —— 后两个 > 30 万,撞 Seth 自己「先停下来说」那条线,在线内的只有 2024-01-01。(b) 接缝:每票 0.5% 净值风险 ⇒ 单位数随净值路径变 ⇒ 起点一变,账本开账日(2026-11-15)之后的 S-642 逐日收益就变 ⇒ 已写的 TxLEAD 行与之后新写的行会是两套口径(与 ⑤ 冲突;待下一轮 startpoint_probe.py 的 seam 段实测)。(c) 继承的数(11-23 自己量的 S1,下一轮用原始数据复核):起点 2020-03-01 → 2025-01-01 后逐日收益**中位绝对差 0.0**、逐日完全相同 **371/569 = 65.2%**、相关 0.977722、累计差 −1.8635pp ⇒「起点固定」买的不是「逐日收益一样」,是「未来重算的历史不会变」;要逐张相同就得把读窗拉回族自己的起点(439,059 行 > 30 万)—— 行数与口径两条都要人拍板,我不定。\n⑤ 已写的 TxLEAD 行没动:`plan_rows` 只写 `have[arm]` 之后的日子(最后写的日之后),写过的一行不会被重写;这一轮没碰 `plan_rows`、没改任何成员口径(起点没动、扣现金口径没动)⇒ 已写下的行不受影响。超时兜底只影响当轮:S642 进 missing ⇒ 当天那条臂不持有它,并在持仓行里写明缺谁。\n\n还差:③ 的秒数(脚本就位,下一轮跑);④ 的 (b)(c) 实测复核(脚本同目录 startpoint_probe.py)。\n\n2026-11-30T13:50:00Z Seth 定时评审轮:MERGE 代码(①②⑤ 测试钉住;S642_SHARDS=4、150 s 兜底、只缓存成功)。卡留 in_review —— 验收 ③ 的实测秒数未交,下一轮跑 timing_shards4.py 报 read_plus_compute_s 后 Seth 结卡。④ 不做的理由 Seth 接受(起点固定,读窗 > 30 万与接缝两条都不值),已记台账。"
+}
