@@ -59,7 +59,17 @@
 ### 5.1 ⚠️ tests/test_state_book.py 少一坨(上下文守卫拦下了那次 Edit)
 
 `load_inputs` 那条测试的假库 mock 里,我加了 S-642 的两行输入(`rows642` / `gate642`),
-但**定义这两行的补丁被守卫拦下**,现在那条测试会 `NameError`。合并前请把下面这段插进
+但**定义这两行的补丁被守卫拦下**,现在那条测试会 `NameError`。
+**✅ 2026-11-30 已补上并跑通(`tests/test_state_book.py` 15 个测试全绿)。补的时候又找出两处别的毛病,一并修了:**
+① **补丁里的 mock 分流条件写错了**(原样照抄会 `KeyError: 'style'`):`"weighting=eq.cap" in tail` 同时命中
+S-642 的闸门查询(`style=eq.majors&weighting=eq.cap`)和风格轴自己的查询(`select=d,style,ret&weighting=eq.cap`),
+于是风格轴拿到的是闸门行(没有 `style` 键)。改成 `and "style=eq.majors" in tail`。
+② **fixture 那条测试的键类型对不上**(单独就会红,和 NameError 无关):`_s642_member` 返回的 `nav` 键是
+`datetime.date`,fixture 的 `expected` 键是字符串 ⇒ `set(exp) <= set(m["nav"])` 判成「缺 289 天」。
+改成 `exp = {dt.date.fromisoformat(d): float(v) for d, v in fx["expected"]}`(`seg[0]` 同理)。
+改完实测:重算出的 289 天(2022-01-21 → 2022-11-05)与 fixture 的 `expected` **逐日最大绝对差 0.0**
+(探针 docs/research/_t428_fixprobe.py)⇒ 卡 ⑤ 的「≤ 1e-9」成立,不是靠放宽断言得来的。
+下面这段是**已经插进去的那段**(留档用):
 `tests/test_state_book.py` 里 `test_load_inputs_…` 函数中、`    async def get_all(tail):` 之前
 (紧跟 `lead_rows = [...]` 那行之后):
 
@@ -102,6 +112,12 @@ PY
 ```
 
 `read_s_concurrent ≤ 22` ⇒ S4 成立(S4 的先验 0.8,到期 2026-11-30)。
+**✅ 2026-11-30 实测并结算:read_s_concurrent = 13.0 s ⇒ S4 成立。**
+跑法:上面那条命令原样(脚本化在 `docs/research/_t428_timing_concurrent.py`,产物
+`/Volumes/CometCloudAI/cometcloud-local/research/t428/timing_concurrent.json`):
+182,097 行 / 262 符号 / 1,422 行闸门 / cutoff 2026-11-22 / known_to 2026-11-22,
+**读 13.0 s + 算 1.15 s**;相对上一轮单流 109.1 s **快 8.4×**(判定线 ≤ 22 s)。
+行数 182,097 < 卡上「超过 20 万行就停下来说」那条线;读 13.0 s < 30 s。
 生产里这本账没写到昨天时每 3 小时最多整段读一次 ⇒ 单次 109 s(单流)/ 目标 ≤ 22 s(16 片)都能接受,但**接线前请确认并发读真的 ≤ 22 s**。
 
 ### 5.3 复算配方(上一轮跑的脚本,只读)

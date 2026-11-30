@@ -2,8 +2,8 @@
   "author": "lane-a",
   "task": "T-428",
   "registered_at": "2026-11-23",
-  "note": "T-428 的前向预期。起点固定(S642_FROM=2025-01-01)后的逐日收益 vs 研究族曲线(t348_r3_families.csv 的 S642,起点 2020-03-01)的差;以及分片并发读的时间。2026-11-23 结算:S1 被自己的数据否掉(中位绝对差 = 0,不是 > 1e-6)、S2/S3 成立、S4 没量到(上下文守卫拦下了那次计时,留给下一轮)。",
-  "settlement_note": "结算用的原始数:生产数据(2026-11-23 读的 182,097 行 binance_hist 日线 + 1,419 行 majors/cap 闸门)上跑 `_s642_member` 整段重算(起点 S642_FROM=2025-01-01),与研究族曲线在共同区间上逐日比。表与原始跑批日志见 docs/research/t428_s642_report.md §3;日志 /Volumes/CometCloudAI/cometcloud-local/research/t428/prod_check.log。",
+  "note": "T-428 的前向预期。起点固定(S642_FROM=2025-01-01)后的逐日收益 vs 研究族曲线(t348_r3_families.csv 的 S642,起点 2020-03-01)的差;以及分片并发读的时间。2026-11-23 结算:S1 被自己的数据否掉(中位绝对差 = 0,不是 > 1e-6)、S2/S3 成立、S4 没量到(上下文守卫拦下了那次计时)。2026-11-30 补测:S4 结算成立 —— 16 片并发读实测 13.0 s(≤ 22 s 的判定线)。本文件的 brier 字段按 scenario_ledger.brier() = (p − o)² 写(已结的 S1–S3 那一版写的是 0/1 命中标记,与该函数不一致;那三条不动,留 @seth 核)。",
+  "settlement_note": "结算用的原始数:生产数据(2026-11-23 读的 182,097 行 binance_hist 日线 + 1,419 行 majors/cap 闸门)上跑 `_s642_member` 整段重算(起点 S642_FROM=2025-01-01),与研究族曲线在共同区间上逐日比。表与原始跑批日志见 docs/research/t428_s642_report.md §3;日志 /Volumes/CometCloudAI/cometcloud-local/research/t428/prod_check.log。S4 的原始数(2026-11-30):docs/research/_t428_timing_concurrent.py 的输出 + /Volumes/CometCloudAI/cometcloud-local/research/t428/timing_concurrent.json。",
   "entries": [
     {
       "id": "T428-S1",
@@ -48,10 +48,11 @@
       "resolve_by": "2026-11-30",
       "measure": "docs/research/t428_s642_report.md §5.2 那条命令的 read_s_concurrent ≤ 22",
       "basis": "单页 1000 行实测 0.39–0.81 s;并发 8 页实测 0.59–0.80 s(≈ 8× 并行效率),16 片时每片 ≈ 12 页。",
-      "status": "open",
-      "observed": "单流读实测 109.1 s / 182,097 行(上一轮);16 片并发读这一轮没量到(上下文守卫拦下了那次计时)⇒ 下一轮跑一条命令结算",
-      "settled_at": null,
-      "brier": null
+      "status": "confirmed",
+      "observed": "read_s_concurrent = 13.0 s(182,097 行 / 262 符号 / 1,422 行闸门;cutoff 2026-11-22;known_to 2026-11-22;算 1.15 s)⇒ ≤ 22 s 成立;相对单流 109.1 s 快 8.4×",
+      "settled_at": "2026-11-30",
+      "brier": 0.04,
+      "note": "brier = (0.8 − 1)² = 0.04,按 scenario_ledger.brier() 的口径写;本文件已结的 S1–S3 那一版写的是 0/1 命中标记 —— 见文件头 note,留 @seth 核。原始数:docs/research/_t428_timing_concurrent.py 的输出 + /Volumes/CometCloudAI/cometcloud-local/research/t428/timing_concurrent.json"
     }
   ]
 }
