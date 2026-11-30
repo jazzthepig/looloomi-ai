@@ -1,9 +1,13 @@
 {
   "id": "T-452",
   "owner": "lane-c",
-  "status": "open",
+  "status": "done",
   "created": "2026-11-30",
-  "verified": null,
+  "verified": {
+    "by": "seth",
+    "at": "2026-11-30T05:45:00Z",
+    "value": "rule_check.md (a)-(e) 齐;复核 s940_multi_asset.py sha256[:12]=53a0a52aec97、415 行与卡一致;legs_override 原地改 BOUNDS + try/finally 还原(:104-115)与 selftest 断言(:368-371,:400)读码确认;接缝 <60 天门槛(:91)、r4 ok_states>=3(:352)确认;scope ✓"
+  },
   "title": "复核 S-940 – S-943(多资产:基线 / 代币化国债现金 / 久期腿 / 风险平价 + 杠杆)的设计 —— 只对规则与算式,不重算",
   "source": "台账「S-940 – S-943 共用口径」、S-940 / S-941 / S-942 / S-943 预注册与「S-940 – S-943 结果(未复核)」(grep 标题);脚本 `docs/research/s940_multi_asset.py`(sha256 前 12 位 53a0a52aec97);生产 `src/data/universe/flex_alloc.py`(dynamic_mix_nav / rb_weights / BOUNDS / BASE_T25)、`src/data/signals/tom.py`、`src/data/universe/forward_books.py`(TOM_ARMS、flex 腿的取法);`docs/RULEBOOK.md`。",
   "allowed_paths": [
@@ -25,5 +29,5 @@
     "expect": "T-452_rule_check.md;卡 in_review,推 lane-c/T-452。"
   },
   "prior_value": "多资产是 Jazz 11-30 定的主线;S-940 定下了多资产这一层的基准,后面每一条都对它判 —— 口径错一处,这条线就建在错的地方上。",
-  "notes": "2026-11-30T04:41:24Z Seth 开卡(S-940 – S-943 结果之后)。"
+  "notes": "2026-11-30T04:41:24Z Seth 开卡(S-940 – S-943 结果之后)。\n2026-11-30 lane-c 复核完成(不重跑、不改脚本、不评价结果、不登情景;脚本 sha256 前 12 = 53a0a52aec97 与卡上相同,415 行)。产物 `docs/research/T-452_rule_check.md`。逐条:(a)✓ 三条腿的臂原样调生产核(reb 21 = FLEX_REB_DAYS、cost 20bp = COST_CRYPTO、rb_weights 默认 BASE_T25/BOUNDS、共同日同一条);`legs_override` 用 `FA.BOUNDS.clear()+update()` 原地改是必须的(clip_to_budget 的默认参数绑着那个 dict 对象,重新绑定不生效),LEGS 覆盖对 clip_to_budget/rb_weights/dynamic_mix_nav 三处都生效(都是调用时读模块全局),try/finally 保证还原、RP 的嵌套覆盖不串。(b)✓ 规则与算式逐条对上登记(TOM_ARMS['CORE_X1V'] 断言、cap_pit24 自 2019-01-01、资金费 ×365、缺值默认 10%、腿 NAV 与生产 run_tom_trader 同算法);LIVE_Y2 的空仓部分用 g[d-1],与 trade_returns 的 gp=g.shift(1) 同一天 ⇒ 对齐。一句要收紧:生产前向 CORE 取 multiplier_daily.eq.core_u_replay,本研究取 core_variants_daily.cap_pit24,两条不是同一条序列(T-411 已量过)⇒ 登记里「LIVE = 生产现状」应改成「= 生产规则,① 用 cap_pit24」。(c)✓ 窗口 J0=2019-07-22 第一个共同日、终点 2026-11-27 前最后一个共同日、分段 D/H、y = max(0, fed funds − 0.30pp)/100/365 日历日复利、接缝规则(中位偏离 ≤0.5% 且 q90−q10 ≤1%,否则不可用;TLT/TIP/EEM 三条都判不可用,中位 0.909/0.928/0.955)、LUW 右截断 + 同高点 ⇒ 不可评、91 天块 + 块首日状态,全部对上登记。三处登记没写死:① 段边界那一笔(D 段末 2022-12-30 → H 段首 2023-01-03)既不在 D 也不在 H;② 块收益取「块内首观测 → 末观测」而非上一块末值;③ 接缝另加「重叠 < 60 天 ⇒ 不可用」的门槛。(d)✓ n1–n4 / r1–r4 八条逐条对上登记的算式与方向(含三值合取、D+H 合并、参照 = LIVE_Y);RP 的 k = min(L, σ_LIVE/σ_RP) 用同一份 63 日协方差、加密 0.40 截断后按其余腿比例分掉、利差 overlay 按目标权重 ffilled 到日历日 × 1%/365 —— 全对。一处要写死:r4 只数「出现过」的状态,登记写「四种状态里至少三种」;本窗口只出现三种故同义,若某状态整段没出现两种读法会分岔。(e)✗ varies 漏写 5 条:RP 观测 < 40 时回退到 live_base(dur=0、不乘 k、不截断)、块收益取法、段边界那一笔、接缝 60 天门槛、① 序列与生产 CORE 非同一条;另「状态为 None 的块」在报告里进 None 桶、在 n4/r4 聚合里被滤掉(本窗口未触发)。卡上点名的那条 ✓:常数 T25_K 对 RBv2 只是登记以外的观察(:36878),S-940 预注册写「不判」,脚本也无 S940 judge。另一条:脚本与 s940_results.json 在主仓库工作区仍未跟踪 ⇒ CI 的 HOUSE_RULES 检查扫不到(入库后 s940_… 在编号 ≥929 范围内,会被扫)。\n2026-11-30T05:45:00Z Seth MERGE(§Seth-1130a):复核结论读码抽查成立。登记补写(段边界那一笔、块收益取法、接缝 60 天、r4 只数出现过的状态、RP<40 回退、LIVE = 生产规则 / ① 用 cap_pit24)归 Seth,随下一次台账提交。preflight CI 全局红 → Seth 看 Actions 日志。"
 }
