@@ -5,7 +5,7 @@
 > Anything dated / row count / status → PROJECT_STATE, not here.
 
 ## 💰 RETURN HIERARCHY — never evict (Jazz 2026-07-27; full `HIGH_DIM_ONTOLOGY.md` §5b)
-- **① 吃 beta(持有 panel)→ ② beta+(持仓内超配,CIS 真岗位,tilt 非 L/S)→ ③ beta multiplier(0.7–1.3x)→ ④ pure alpha(最难最后)。优先级,非菜单。**
+- **① 吃 beta(持有 panel)→ ② beta+(持仓内超配,CIS 真岗位,tilt 非 L/S)→ ③ 敞口(⓪ 签;0.7/1.3 只是起点,非教条)→ ④ pure alpha(最难最后)。优先级,非菜单。**
 - **① 10-02 前的历史 = 今天的 24 名回填 = 幸存者**(S-700);对照臂 `cap_pit24`。④ 六本 10-20 冻结(S-631)。R76–R94 连败是④先做的设定错误。
 - **下"不能声称"之前先 grep `_reports/` 说出该家族最新状态**(S-255):同一误读 08-19/08-27 各一次。**单向怀疑不是严谨。**
 - 默认满仓多头:**tilt, don't neutralize**。**基准 = 等权持有本 panel;不是 0,也不是 BTC**(S-103:BTC 基准给每档扣了 2.16pp,t=3.96)。β-adj 只用于**归因**。

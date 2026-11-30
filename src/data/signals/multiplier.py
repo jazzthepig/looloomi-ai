@@ -11,7 +11,7 @@ Jazz 10-07 定调:执行只读一张表 —— ① 的推力 + ② 的倾斜。�
             dist_200(面板距 200 日线)、vol_pct_3y(30 日波动在过去 3 年中的分位,本身滚动)
     规则    上行 = dist_200 > 0;平静 = vol_pct_3y ≤ 0.5
             m = 1.3 上行且平静;0.7 下行且不平静;其余 1.0                     ← 切点是常数,不来自任何样本
-    敞口    ③ 的定义:0.7–1.3 倍,永不做空、永不到 0(m88 的 dd_stop 到 0× 越出了这个定义)
+    敞口    这本账的设置:0.7–1.3 倍,不做空、不到 0 —— **是 Jazz 10-07 设的起点,不是 ③ 的定义**(Jazz 11-30「不要成为教条」;S-820)
     底仓    ① = core_cap 的 cap_a1 规则(24 名、市值加权、单币 ≤ 40%、周一再平衡、10 bps)
     现金腿  m < 1 的部分按现金等价物年化 4%(10-05 裁决:类国债、高流动、无极端对手盘)
     杠杆    m > 1 的部分付资金费:面板 funding_7d_ann(缺值的日子按 10% 年化);① 自己仍是现货
@@ -118,7 +118,7 @@ def multiplier(dist_200: Optional[float], vol_pct: Optional[float]) -> float:
 def apply_multiplier(core_ret: pd.Series, m_prev: pd.Series, funding_ann: pd.Series,
                      lo: float = LEVELS[0], hi: float = LEVELS[-1]) -> pd.DataFrame:
     """纯函数。m_prev(d) = d−1 收盘定下、作用于 d 的敞口。返回每天的 ret / 成本 / nav。
-    `lo` / `hi`:③ 的定义是 0.7–1.3(默认);ⓠ 的 q 可以到 0(S-631),同一套现金 / 资金费 / 切换成本。"""
+    `lo` / `hi`:默认 0.7–1.3(10-07 的起点设置,不是 ③ 的定义);ⓠ 的 q 可以到 0(S-631),同一套现金 / 资金费 / 切换成本。"""
     m = m_prev.reindex(core_ret.index).fillna(1.0).clip(lo, hi)
     fund = funding_ann.reindex(core_ret.index).astype(float).fillna(FUNDING_FALLBACK_ANN) / 365.0
     cash = CASH_ANN / 365.0
