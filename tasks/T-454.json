@@ -1,0 +1,29 @@
+{
+  "id": "T-454",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-11-30",
+  "title": "复核 Project X 两条新臂(PX_T25_X1 组合臂 / PX_Z0 ⓪ 票臂)的实现是否就是登记的那一版 —— 只对规则与算式,不重算;**12-02 00:00 UTC 第一行写出来之前**",
+  "source": "台账「Project X 加两条臂」与「Project X ⓪ 票的参数由 Jazz 确认」(grep 标题);代码 `src/data/universe/project_x.py`(sha256 前 12 位见 notes)、`src/data/universe/forward_books.py` 的 `run_project_x` / `_px_extra` / `_flex_tradfi_legs` / `PX_*`、`src/data/signals/multiplier.py` 里调 `run_project_x` 那一段;对照的篮子算法 `docs/research/s945_semis_rebound.py` 的 `basket()`;生产核 `src/data/universe/flex_alloc.py`(dynamic_mix_nav / BASE_T25);测试 `tests/test_project_x.py`;`docs/RULEBOOK.md`「Project X」节。",
+  "allowed_paths": [
+    "docs/research/T-454_rule_check.md",
+    "tasks/T-454.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-454_rule_check.md`,逐条答(行号 + 登记原文对照):(a) PX_Z0 的票:进场 = 进场日当天或之后第一个收盘;认错线 / 目标 / 期限都按**收盘**判、先到先平、期限按进场后的交易日数;名义 = min(风险 ÷ |认错线|, 2) × **进场前**账户净值;进出各 10bp × 名义;平仓后冻结;没有票的日子现金收益 0 —— `ticket_path` / `notional_fraction` / `z0_nav` 是否逐条如此;同一根收盘同时满足两条时的先后有没有登记、代码怎么定;(b) SEMI13 篮子:是否与 S-945 `basket()` 同算法(等权、每日再平衡、共同交易日、eodhd 复权收盘);缺任何一只时是等、还是用剩下的算(登记要的是哪个);(c) PX_T25_X1:是否原样调生产 `dynamic_mix_nav`、权重恒为 BASE_T25、股 / 金腿与生产 flex_x1v 同源(`_flex_tradfi_legs`)、同 20bp / 21 日、加密腿读的是本账 `project_x` 的 PX_CORE_X1 行、起点 PX_START;(d) 写入:只写 book = `project_x`;nav 只追加 done_last 之后、≤ cutoff 的天,写过的天不改;holdings 的键与 on_conflict 对上表的唯一约束;失败隔离(`run_project_x` 的 try、③ 循环里的 try)确实让趋势臂与 ③ 不受影响;cutoff 的日期语义(③ 用昨天 UTC;美股收盘的 trade_date)与 CLAUDE.md 5c(UTC)一致;(e) 测试 `tests/test_project_x.py` 有没有哪一条登记的规则没被钉住(只指出,不改测试)。② 不重跑生产、不改代码与测试、不评价这张票的方向。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句;发现 ✗ 写清是哪一行、登记原文是哪句。",
+    "expect": "T-454_rule_check.md;卡 in_review,推 lane-b/T-454。"
+  },
+  "prior_value": "PX_Z0 是 Jazz 的 ⓪ 判断第一次进账本记分;第一行 12-02 UTC 写出来以后就不改 —— 实现和登记差一处,这次记分就记错了、而且改不回来。",
+  "notes": "2026-11-30T12:30Z Seth 开卡(Project X 两条臂上线 508f410f 之后;Jazz 12:2x「我说可以」确认参数)。project_x.py sha256 前 12 位 = 见 git(本卡开时 signed 字段的提交在排队)。"
+}

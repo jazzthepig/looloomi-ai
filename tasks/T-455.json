@@ -1,0 +1,29 @@
+{
+  "id": "T-455",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-11-30",
+  "title": "复核 S-945(AI – 半导体反弹的基率与载具,描述)与 S-946(X1V 去掉波动率缩放,按登记不过)的设计 —— 只对规则与算式,不重算",
+  "source": "台账 S-945 / S-946 预注册与「S-945 结果(未复核)」「S-946 结果(未复核)」(grep 标题);脚本 `docs/research/s945_semis_rebound.py`(sha256 前 12 位 6d7acf0368e9,190 行)、`docs/research/s946_x1_no_vol.py`(77185f890915,130 行)及它复用的 `s939_x1v_entries.py` / `s940_multi_asset.py`;生产 `src/data/signals/tom.py`(trade_path / trade_returns)、`src/data/universe/forward_books.py` 的 TOM_ARMS;`src/data/evaluation/house_rules.py`;`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-455_rule_check.md",
+    "tasks/T-455.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-455_rule_check.md`,逐条答:(a) S-945:篮子(SEMI13 等权、每日再平衡、eodhd 复权)、状态读数(dd_252 / 200 日线距离 / r5 – r20 / vol20)、类比日规则(dd 带宽 ±5%、同在 200 日线一侧、去重 10 天)、前向表(H5 / H10 / H20、碰 +20% 的判法)是否就是登记的那一版;(b) S-945 载具算术:V2 三倍 ETF 的日费、V3「三倍 ETF 上再开三倍逐仓」的强平线 −30% ⇒ 记 −100%、V4 两倍永续带 −8% 认错线、V5 现货带 −8% —— 是否与登记一致,有没有哪一项在结果段被写成了判定(S-945 声明「描述,不判」);(c) S-946:两条臂是否只差 `vol`(X1V = 生产 `trade_path(…, vol=True)`,X1 = 同参数 vol=False)、U1 = cap_pit24 自 2019-01-01 + BTC 资金费 × 365、U2 的构成与单资产现货版截 1.0、预热与判的窗口;(d) S-946 判据 w1 – w4 的实现逐条对照预注册(行号 + 原文);LUW 的三值读法(右截断、同高点)是否与登记一致 —— 注意 T-451 的发现:T-447 的三值规则把两边都被截断且相等判 ✗、「不可评」只用于那半边没有输入;S-946 结果段写的「w2 不可评」按哪条规则成立;(e) 两份脚本的 HOUSE_RULES:varies 有没有漏写(S-946 的 X1V 上限 1.0 / 输入换成单资产收盘;S-945 换了对象)。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-455_rule_check.md;卡 in_review,推 lane-c/T-455。"
+  },
+  "prior_value": "S-946「按登记不过」是 Project X 开张的出发点;S-945 是 Jazz ⓪ 票参数(−8% / +20% / 10 天)的依据 —— 两份都还是未复核。",
+  "notes": "2026-11-30T12:30Z Seth 开卡(S-945 / S-946 入库 cfb90fd8 / 891cceaa 之后)。"
+}
