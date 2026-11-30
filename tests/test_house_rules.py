@@ -86,24 +86,54 @@ def _new_scripts() -> list[Path]:
     return out
 
 
+#: 研究前三问第 3 问:每份新研究脚本逐条回答碰没碰到这几条裁定(RULEBOOK「研究前三问」)。
+#: 11-30 加:S-947 只答了前两问,把一个单信号、条件一到就整条腿进出的机械规则当成了「乘浪」去检验 ——
+#: Jazz:「也是傻瓜交易吧?应该也满足不了我们自己的标准」。第 3 问以前只写在文档里,所以被跳过了;现在 CI 查。
+RULINGS = ("① 只做多现货", "条件 = 盯不是单", "空单是票、要 ⓪ 签名", "不提前止盈")
+RULINGS_FROM = 948
+
+
+def _problems(p: Path) -> list[str]:
+    d = _declaration(p)
+    if not isinstance(d, dict):
+        return [f"{p.name}:模块顶层没有 HOUSE_RULES 声明"]
+    missing = [k for k in ("layer", "ruler", "uses", "varies") if k not in d]
+    if missing:
+        return [f"{p.name}:HOUSE_RULES 缺 {missing}"]
+    out = []
+    unknown = [u for u in d["uses"] if u not in H.RULE_SETS and u != "none"]
+    if unknown:
+        out.append(f"{p.name}:uses 里有不认识的规则集 {unknown}(现有 {sorted(H.RULE_SETS)})")
+    no_ref = [k for k, why in d["varies"].items() if not re.search(r"S-\d+", str(why))]
+    if no_ref:
+        out.append(f"{p.name}:varies 里这几条没写 S-编号:{no_ref}")
+    m = re.match(r"s(\d+)_", p.name)
+    if m and int(m.group(1)) >= RULINGS_FROM:
+        r = d.get("rulings")
+        unanswered = [k for k in RULINGS if not isinstance(r, dict) or not str(r.get(k, "")).strip()]
+        if unanswered:
+            out.append(f"{p.name}:HOUSE_RULES['rulings'] 没逐条回答研究前三问第 3 问:{unanswered}"
+                       "(碰到 ⇒ 先停,问 Jazz 或改设计;没碰到也要写一句为什么)")
+    return out
+
+
 def test_new_research_scripts_declare_which_rules_they_use_and_vary():
-    problems = []
-    for p in _new_scripts():
-        d = _declaration(p)
-        if not isinstance(d, dict):
-            problems.append(f"{p.name}:模块顶层没有 HOUSE_RULES 声明")
-            continue
-        missing = [k for k in ("layer", "ruler", "uses", "varies") if k not in d]
-        if missing:
-            problems.append(f"{p.name}:HOUSE_RULES 缺 {missing}")
-            continue
-        unknown = [u for u in d["uses"] if u not in H.RULE_SETS and u != "none"]
-        if unknown:
-            problems.append(f"{p.name}:uses 里有不认识的规则集 {unknown}(现有 {sorted(H.RULE_SETS)})")
-        no_ref = [k for k, why in d["varies"].items() if not re.search(r"S-\d+", str(why))]
-        if no_ref:
-            problems.append(f"{p.name}:varies 里这几条没写 S-编号:{no_ref}")
+    problems = [x for p in _new_scripts() for x in _problems(p)]
     assert not problems, "\n".join(problems)
+
+
+def test_the_rulings_check_bites():
+    """第 3 问的检查要会咬人:s948 起没答 rulings 的脚本必须被挑出来;s947 及以前不追溯。"""
+    import tempfile
+    body = 'HOUSE_RULES = {"layer": "③", "ruler": "账户回本时间", "uses": ["EXPOSURE"], "varies": {"x": "S-948"}}\n'
+    with tempfile.TemporaryDirectory() as td:
+        new, old = Path(td) / "s948_x.py", Path(td) / "s947_x.py"
+        new.write_text(body, encoding="utf-8")
+        old.write_text(body, encoding="utf-8")
+        assert any("rulings" in x for x in _problems(new)) and not _problems(old)
+        ok = body.replace('"varies"', '"rulings": ' + repr({k: "没碰到:只描述" for k in RULINGS}) + ', "varies"')
+        new.write_text(ok, encoding="utf-8")
+        assert _problems(new) == []
 
 
 def test_the_declaration_check_bites():
