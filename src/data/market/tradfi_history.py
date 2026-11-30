@@ -64,11 +64,11 @@ async def refresh_one(c: Any, start: str = START) -> dict[str, Any]:
 
 
 def default_todo() -> list:
-    """候选池 + 对照组 + 轨道公司 + 龙头网格,按 key 去重(先到的留下:候选池的代码优先)。"""
+    """候选池 + 对照组 + 轨道公司 + 龙头网格 + 多资产候选腿(11-30),按 key 去重(先到的留下:候选池的代码优先)。"""
     from src.data.universe.leaders_grid import candidates as leaders
-    from src.data.universe.world50 import BENCHMARKS, RAIL_EQUITIES, eodhd_candidates
+    from src.data.universe.world50 import BENCHMARKS, MULTI_ASSET, RAIL_EQUITIES, eodhd_candidates
     out, seen = [], set()
-    for c in eodhd_candidates() + list(BENCHMARKS) + list(RAIL_EQUITIES) + list(leaders()):
+    for c in eodhd_candidates() + list(BENCHMARKS) + list(RAIL_EQUITIES) + list(leaders()) + list(MULTI_ASSET):
         if c.key not in seen:
             seen.add(c.key)
             out.append(c)

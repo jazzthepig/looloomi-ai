@@ -149,6 +149,14 @@ BENCHMARKS: tuple[Candidate, ...] = tuple(
     Candidate(t, n, "benchmark", "eodhd", f"{t}.US", "global", None, "对照组,不是成分")
     for t, n in (("ACWI", "iShares MSCI ACWI"), ("QQQ", "Invesco QQQ (Nasdaq-100)"),
                  ("SPY", "SPDR S&P 500"), ("AGG", "iShares Core US Aggregate Bond")))
+#: 多资产的候选腿(Jazz 11-30「更重要是 multi asset」;S-940 – S-943):**链上有代币化版本**(Ondo Global Markets)的 ETF,
+#: 取复权价做研究腿 —— 久期(TLT)、通胀挂钩(TIP)、新兴 / 发达非美股票(EEM / EFA)、白银(SLV)、小盘(IWM)。
+#: 库里原来只有 2022 起的复权价(yfinance 那份不复权,接缝不过,S-942),这里纳入每周 2015 起整段重取。不是 World50 成分。
+MULTI_ASSET: tuple[Candidate, ...] = tuple(
+    Candidate(t, n, "benchmark", "eodhd", f"{t}.US", "global", None, "多资产候选腿(研究,11-30)")
+    for t, n in (("TLT", "iShares 20+ Year Treasury Bond"), ("TIP", "iShares TIPS Bond"),
+                 ("EEM", "iShares MSCI Emerging Markets"), ("EFA", "iShares MSCI EAFE"),
+                 ("SLV", "iShares Silver Trust"), ("IWM", "iShares Russell 2000")))
 #: 轨道公司(Jazz 11-02「轨道公司股权进可投资宇宙」):稳定币发行方、交易所、经纪、托管 / 代币化、支付 —— 价值先落在发行方
 #: (DeFiLlama 30 天:Tether $5.2 亿、Circle $2.1 亿收入,0 给代币持有人)。**研究宇宙,不是 World50 成分**,只取复权价;
 #: 执行场所逐个另判(HL 上只有 CRCLX 一个核验过的 xStock,且没有挂单)。V / MA / BLK / IBKR / SCHW 已在池子里,作对照的老轨道。
