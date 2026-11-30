@@ -1,7 +1,7 @@
 {
   "id": "T-454",
   "owner": "lane-b",
-  "status": "open",
+  "status": "done",
   "created": "2026-11-30",
   "title": "复核 Project X 两条新臂(PX_T25_X1 组合臂 / PX_Z0 ⓪ 票臂)的实现是否就是登记的那一版 —— 只对规则与算式,不重算;**12-02 00:00 UTC 第一行写出来之前**",
   "source": "台账「Project X 加两条臂」与「Project X ⓪ 票的参数由 Jazz 确认」(grep 标题);代码 `src/data/universe/project_x.py`(sha256 前 12 位见 notes)、`src/data/universe/forward_books.py` 的 `run_project_x` / `_px_extra` / `_flex_tradfi_legs` / `PX_*`、`src/data/signals/multiplier.py` 里调 `run_project_x` 那一段;对照的篮子算法 `docs/research/s945_semis_rebound.py` 的 `basket()`;生产核 `src/data/universe/flex_alloc.py`(dynamic_mix_nav / BASE_T25);测试 `tests/test_project_x.py`;`docs/RULEBOOK.md`「Project X」节。",
@@ -25,5 +25,10 @@
     "expect": "T-454_rule_check.md;卡 in_review,推 lane-b/T-454。"
   },
   "prior_value": "PX_Z0 是 Jazz 的 ⓪ 判断第一次进账本记分;第一行 12-02 UTC 写出来以后就不改 —— 实现和登记差一处,这次记分就记错了、而且改不回来。",
-  "notes": "2026-11-30T12:30Z Seth 开卡(Project X 两条臂上线 508f410f 之后;Jazz 12:2x「我说可以」确认参数)。project_x.py sha256 前 12 位 = 见 git(本卡开时 signed 字段的提交在排队)。"
+  "notes": "2026-11-30T12:30Z Seth 开卡(Project X 两条臂上线 508f410f 之后;Jazz 12:2x「我说可以」确认参数)。project_x.py sha256 前 12 位 = 见 git(本卡开时 signed 字段的提交在排队)。 | 2026-11-30 lane-b 复核完成,报告 docs/research/T-454_rule_check.md(基线 origin/main@508f410f)。 (a)✓ 名义 0.625(5%/8%,上限 2)×进场前净值;进场=进场日当天或之后第一个有收盘;认错线 -8% / 目标 +20% / 期限 10 个交易日(实测 exit_d=2026-12-14,与登记一致);先到先平;进出各 10bp(实测止损日 nav 0.9425、达标日 1.13、期限日 1.001875);平仓后冻结;没有票的日子收益 0。登记空白 2 处:同一收盘同时满足两条的先后(stop 与 target 互斥,无数值影响)、期限按篮子共同交易日计。 (b)✓ basket_index 与 S-945 basket() 逐字同算法(等权/每日再平衡/共同日),实测与手工重算最大偏差 0.0;eodhd 复权收盘;13/13 在取数清单内。登记空白:缺一只时用哪种口径(实现取 S-945 的 dropna 共同日;整只没数据则整票等数据)。 (c)✓ 核=生产 flex_alloc.dynamic_mix_nav;权重恒 BASE_T25(0.30/0.30/0.20),现金 20% 收益 0;股/金腿同源 _flex_tradfi_legs;20bp(COST_CRYPTO=0.002)与 21 个共同日(FLEX_REB_DAYS);加密腿读本账 project_x 的 PX_CORE_X1 行;起点 PX_START;对照臂 T25_K 同一核。 (d)✓ 只写 book=project_x;只追加 done_last 之后且 <= cutoff,写过的天不改;on_conflict 与表主键 (book,arm,as_of,key)/(book,arm,d) 对上;run_project_x 与 ③ 两层 try 隔离;cutoff=昨天 UTC 自然日(与 5c 一致);11-30 那行在 12-02 UTC 写出(与 SPINE 一致)。 (e)✗ 10 条登记规则未被测试钉住(篮子算法、缺一只口径、20bp/21 日测试用常量本身、加密腿来源、失败隔离、holdings 键与 on_conflict、cutoff 语义、无票日收益 0、多票时的名义基准、touched_target 落点);pytest tests/test_project_x.py = 7 passed。结论:未发现实现与登记相抵触处;第一行的阻断不是规则而是数据 —— SEMI13 13 只最新收盘 2026-11-27,11-30 美股收盘尚未进库。 | 2026-11-30T13:50:00Z Seth 定时评审轮:MERGE(lane-b/T-454)。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-11-30T13:50:00Z",
+    "value": "T-454_rule_check.md (a)✓ (b)✓ (c)✓ (d)✓ (e)✗;(e) 属实 ⇒ Seth 补七条测试入 tests/test_project_x.py(f3a0ae04),不开返工卡;三处登记空白按现实现定,已记台账"
+  }
 }
