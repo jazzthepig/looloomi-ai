@@ -1,0 +1,529 @@
+{
+ "window": {
+  "j0": "2019-07-22",
+  "end": "2026-11-27"
+ },
+ "report": {
+  "LIVE_Y": {
+   "D": {
+    "ln": 0.6415,
+    "ann": 0.2049,
+    "max_dd": -0.2139,
+    "luw": {
+     "days": 417,
+     "censored_from": "2021-11-08"
+    }
+   },
+   "H": {
+    "ln": 0.7104,
+    "ann": 0.1999,
+    "max_dd": -0.1203,
+    "luw": {
+     "days": 204,
+     "censored_from": null
+    }
+   },
+   "ALL": {
+    "ln": 1.3546,
+    "ann": 0.2023,
+    "max_dd": -0.2139,
+    "luw": {
+     "days": 731,
+     "censored_from": null
+    }
+   }
+  },
+  "TLT": {
+   "D": {
+    "ln": 0.5143,
+    "ann": 0.1612,
+    "max_dd": -0.2288,
+    "luw": {
+     "days": 416,
+     "censored_from": "2021-11-09"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00077
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": -0.02291
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": -0.0169
+     }
+    }
+   },
+   "H": {
+    "ln": 0.5831,
+    "ann": 0.1613,
+    "max_dd": -0.1101,
+    "luw": {
+     "days": 287,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.0014
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00909
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": -0.01766
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.1037,
+    "ann": 0.162,
+    "max_dd": -0.2288,
+    "luw": {
+     "days": 778,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": -0.00571
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": -0.01443
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": -0.0099
+     }
+    }
+   }
+  },
+  "TIP": {
+   "D": {
+    "ln": 0.5655,
+    "ann": 0.1786,
+    "max_dd": -0.1903,
+    "luw": {
+     "days": 417,
+     "censored_from": "2021-11-08"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00481
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": -0.00884
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": -0.00467
+     }
+    }
+   },
+   "H": {
+    "ln": 0.6108,
+    "ann": 0.1696,
+    "max_dd": -0.107,
+    "luw": {
+     "days": 207,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": -0.00941
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00436
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": -0.01135
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.1794,
+    "ann": 0.174,
+    "max_dd": -0.1903,
+    "luw": {
+     "days": 753,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": -0.00561
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": -0.00825
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": -0.00524
+     }
+    }
+   }
+  },
+  "SLV": {
+   "D": {
+    "ln": 0.6717,
+    "ann": 0.2155,
+    "max_dd": -0.2505,
+    "luw": {
+     "days": 413,
+     "censored_from": "2021-11-12"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": 0.00035
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": -0.00526
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.00093
+     }
+    }
+   },
+   "H": {
+    "ln": 0.8424,
+    "ann": 0.2412,
+    "max_dd": -0.195,
+    "luw": {
+     "days": 303,
+     "censored_from": "2026-01-28"
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.00934
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": 0.01882
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": 0.00568
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.5167,
+    "ann": 0.2291,
+    "max_dd": -0.2505,
+    "luw": {
+     "days": 733,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": 0.01261
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": -0.00688
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": 0.01481
+     }
+    }
+   }
+  },
+  "EEM": {
+   "D": {
+    "ln": 0.5509,
+    "ann": 0.1736,
+    "max_dd": -0.2453,
+    "luw": {
+     "days": 483,
+     "censored_from": "2021-09-03"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.01056
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": -0.00895
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.00013
+     }
+    }
+   },
+   "H": {
+    "ln": 0.7212,
+    "ann": 0.2032,
+    "max_dd": -0.1568,
+    "luw": {
+     "days": 281,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.00356
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": 0.0014
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": 0.00345
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.2762,
+    "ann": 0.1896,
+    "max_dd": -0.2453,
+    "luw": {
+     "days": 825,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": -0.00333
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": -0.00529
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": 0.01205
+     }
+    }
+   }
+  },
+  "EFA": {
+   "D": {
+    "ln": 0.5789,
+    "ann": 0.1832,
+    "max_dd": -0.2523,
+    "luw": {
+     "days": 417,
+     "censored_from": "2021-11-08"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00848
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": -0.00727
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": -0.00152
+     }
+    }
+   },
+   "H": {
+    "ln": 0.7291,
+    "ann": 0.2056,
+    "max_dd": -0.1317,
+    "luw": {
+     "days": 176,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.01066
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": 0.00178
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": -0.00508
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.3122,
+    "ann": 0.1954,
+    "max_dd": -0.2523,
+    "luw": {
+     "days": 737,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": -0.00313
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": -0.0053
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": 0.0116
+     }
+    }
+   }
+  },
+  "IWM": {
+   "D": {
+    "ln": 0.5991,
+    "ann": 0.1902,
+    "max_dd": -0.2704,
+    "luw": {
+     "days": 417,
+     "censored_from": "2021-11-08"
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00726
+     },
+     "c↓e↑": {
+      "n": 3,
+      "mean_ex": 0.00088
+     },
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.0049
+     }
+    }
+   },
+   "H": {
+    "ln": 0.7312,
+    "ann": 0.2063,
+    "max_dd": -0.1409,
+    "luw": {
+     "days": 280,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↓e↓": {
+      "n": 3,
+      "mean_ex": 0.00788
+     },
+     "c↑e↑": {
+      "n": 7,
+      "mean_ex": -0.00437
+     },
+     "c↓e↑": {
+      "n": 5,
+      "mean_ex": 0.00474
+     }
+    }
+   },
+   "ALL": {
+    "ln": 1.3318,
+    "ann": 0.1986,
+    "max_dd": -0.2704,
+    "luw": {
+     "days": 760,
+     "censored_from": null
+    },
+    "vs_ref_by_state": {
+     "c↑e↑": {
+      "n": 16,
+      "mean_ex": -0.0051
+     },
+     "c↓e↑": {
+      "n": 8,
+      "mean_ex": 0.00101
+     },
+     "c↓e↓": {
+      "n": 5,
+      "mean_ex": 0.01197
+     }
+    }
+   }
+  }
+ },
+ "judge": {
+  "TLT": {
+   "n1": false,
+   "n2": false,
+   "n3": false,
+   "n4": false,
+   "n4_mean": -0.00775,
+   "n4_blocks": 6,
+   "pass": false
+  },
+  "TIP": {
+   "n1": false,
+   "n2": false,
+   "n3": true,
+   "n4": false,
+   "n4_mean": -0.00704,
+   "n4_blocks": 6,
+   "pass": false
+  },
+  "SLV": {
+   "n1": false,
+   "n2": true,
+   "n3": false,
+   "n4": true,
+   "n4_mean": 0.00513,
+   "n4_blocks": 6,
+   "pass": false
+  }
+ },
+ "report_only_same_ruler": {
+  "EEM": {
+   "n1": false,
+   "n2": true,
+   "n3": false,
+   "n4": true,
+   "n4_mean": 0.00185,
+   "n4_blocks": 6,
+   "pass": false
+  },
+  "EFA": {
+   "n1": true,
+   "n2": true,
+   "n3": false,
+   "n4": true,
+   "n4_mean": 0.00457,
+   "n4_blocks": 6,
+   "pass": false
+  },
+  "IWM": {
+   "n1": false,
+   "n2": true,
+   "n3": false,
+   "n4": true,
+   "n4_mean": 0.00639,
+   "n4_blocks": 6,
+   "pass": false
+  }
+ },
+ "mean_fourth_leg_weight": {
+  "TLT": 0.253,
+  "TIP": 0.265,
+  "SLV": 0.196,
+  "EEM": 0.236,
+  "EFA": 0.247,
+  "IWM": 0.229
+ }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "T-453",
+  "owner": "lane-a",
+  "status": "open",
+  "created": "2026-11-30",
+  "verified": null,
+  "title": "复核 S-944(第四条腿:TLT / TIP / SLV 判,EEM / EFA / IWM 只报)—— 只对规则与算式,不重算",
+  "source": "台账 S-944 预注册与「S-944 结果(未复核)」;脚本 `docs/research/s944_ma_fourth_leg.py`(sha256 前 12 位 15ab5d2c573d)、它复用的 `docs/research/s940_multi_asset.py`;`src/data/market/tradfi_history.py` 与 `src/data/universe/world50.py` 的 MULTI_ASSET(数据从哪来);`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-453_rule_check.md",
+    "tasks/T-453.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-453_rule_check.md`,逐条答:(a) 数据:六只 ETF 是否只读 eodhd(复权、2015 起整段重取的那一份),没有接 yfinance;(b) 结构是否与 S-942 的 DUR4 逐字相同(底 30/30/20/20、第四条腿边界 (0.10, 0.30)、核与权重函数、现金按 y);(c) n1 – n4 的实现是否就是 S-942 那一版(行号对照),判定三值与合取;(d) 「SLV 看过近亲」「EEM / EFA / IWM 只报」在结果段里有没有被写成判定;(e) HOUSE_RULES 的 varies 有没有漏写。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-453_rule_check.md;卡 in_review,推 lane-a/T-453。"
+  },
+  "prior_value": "S-944 收的是「多资产要不要加腿」这一族;口径若和 S-942 不一致,这一族的结论就不成立。",
+  "notes": "2026-11-30T05:59:09Z Seth 开卡(S-944 结果之后)。"
+}
