@@ -1,0 +1,34 @@
+{
+  "id": "T-457",
+  "owner": "lane-a",
+  "status": "done",
+  "created": "2026-11-30",
+  "title": "复核 S-947(多资产「乘浪」:股 / 金腿也走 X1V,按登记不过)的设计与报数 —— 只对规则与算式,不重算",
+  "source": "台账 S-947 预注册与「S-947 结果(未复核)」(grep 标题);脚本 `docs/research/s947_legs_ride.py`(sha256 前 12 位 29a9de8f1778)及它复用的 `docs/research/s940_multi_asset.py`;结果 `docs/research/s947_results.json`;生产 `src/data/signals/tom.py`(trade_path / trade_returns / vol_scale)、`src/data/universe/flex_alloc.py`(dynamic_mix_nav / rb_weights / BASE_T25 / BOUNDS);`src/data/evaluation/house_rules.py`;`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-457_rule_check.md",
+    "tasks/T-457.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-457_rule_check.md`,逐条答(行号 + 登记原文对照):(a) 臂:LIVE 是否与 S-940 的 LIVE 同一条(`run_rb`、BASE_T25 / BOUNDS、21 日、20bp、现金 0);LEGS 是否只差股 / 金两条腿 = `trade_path(close, 'rally', 0, 'l20', vol=True)` 截 1.0 + `trade_returns` 无资金费;X1V 在 2015 起全段上算、U1 里没有预热段;(b) U0:60 / 40 常数配比、起点 = ACWI 第 201 根之后第一个共同日、终点 ≤ 2019-07-21、与 U1 不重叠;(c) e1 – e6 的实现逐条对照预注册(含三值、e4 只取状态以 e↓ 结尾且 D + H 两段的块、tri_and 合取);e1 / e5 用的是 S-940 的 `luw_le`(同一高点截断 ⇒ 不可评)—— 写明若换成 T-447 的读法,判语会不会变;(d) 报数:台账「S-947 结果」里的每个数是否与 `s947_results.json` 一致(ln / 年化 / 最大回撤 / 回本时间 / 状态块 / 空仓占比 / 平均权重);「空着的腿波动低 ⇒ RBv2 给它更多权重」这句读法有没有代码依据(`rb_weights` 的波动倒数 + BOUNDS 截断);(e) HOUSE_RULES 的 varies 有没有漏写或虚报。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-457_rule_check.md;卡 in_review,推 lane-a/T-457。"
+  },
+  "prior_value": "S-947 定的是「多资产的股 / 金腿继续持有」—— 生产 flex 账户一条现行做法的依据;口径或报数错一处,这块墓碑就立错了。",
+  "notes": "2026-11-30T13:06Z Seth(高维线)开卡(S-947 结果之后)。卡先放主目录不提交 —— 与 T-456 同一做法,随 lane 分支入库。\n\n2026-11-30 lane-a 交付(分支 lane-a/T-457,基于 origin/main e11a9c68)。产物 docs/research/T-457_rule_check.md(只读复核,不重跑、不改脚本、不评价结果、不登情景)。结论:**(a) ✓ (b) ✓ (c) ✓ (d) ✓ (e) ✓** —— 登记的「不过」不动摇。\n(a) ✓ LIVE 与 S-940 的 LIVE **逐位相同**(s940_results.json 的 LIVE 与 s947_results.json 的 LIVE 同数:D 0.6383/0.2038/−0.2139/luw 417(2021-11-08 截断)、H 0.6906/0.1938/−0.1215/204、ALL 1.3314/0.1985/−0.2139/732);同一 run_rb / BASE_T25 / BOUNDS / 21 日 / 20bp / cash_ret=None。LEGS 只差股金两腿(crypto 是同一对象 x1v);trend_leg = trade_path('rally',0,'l20',vol=True).clip(1.0) + trade_returns(c,g) ⇒ 资金费两项恒 0(g∈[0,1])、腿内 10bp×|Δg|、空仓收益 0;股金 X1V 自 2015 全段算(trade_path 200 根预热 + vol_scale 260 根都在 2015–2016)⇒ U1 无预热段。\n(b) ✓ 60/40 = BASE_T25 股 0.30 : 金 0.20 归一;关键是 dynamic_mix_nav **不做** clip_to_budget(只有 rb_weights/style_weights 做)⇒ 常数 60/40 不被 BOUNDS 截成 40/30;起点 = eq_all.index[200](ACWI 第 201 根)之后第一个共同日 2015-10-19;终点 2019-07-19 ≤ 2019-07-21;U1 j0 2019-07-22 ⇒ 不重叠。\n(c) ✓ e1–e6 + tri_and 逐条对齐登记;独立复算块数 D 13 / H 15 / ALL 29,e↓ 的 6 块,mean = (3×0.01229+3×(−0.04405))/6 = −0.01588 = e4_mean。**e1 / e5 换 T-447 读法(右端截断⇒判假)判语不变**:e1 两边都没截断 ⇒ ✗;e5 只有 LEGS 截断(539 是下界)⇒ ✗ 且方向不可能翻(≥539>510);唯一会改标签的第三读法「任一截断⇒不可评」也只改 e5 的标签,总判据仍「不过」。\n(d) ✓ 台账 37003–37007 每个数与 s947_results.json 一致(逐项对照表在报告里);「空着的腿波动低 ⇒ RBv2 给它更多权重」有代码依据:rb_weights 逆波动 + SIGMA_FLOOR 0.002 + BOUNDS 截断;旁证 LEGS 加密 0.21/股 0.393/金 0.288 vs LIVE 0.243/0.352/0.284 ⇒ 加密 0.21 ≈ 下限 0.20、股 0.393 ≈ 上限 0.40、金 0.288 ≈ 上限 0.30。\n(e) ✓ varies 六条无漏写无虚报(每条带 S-编号,CI 守卫过);两条措辞可更准:①第 4 条「三条腿都走 X1」只描述 PX_T25_X1_LEGS,PX_T25_X1 的股金是持有(建议拆两句);②「2015 起全段算 / U1 无预热段」只在登记正文、未进 varies。\n探索性(需另立预注册、在新数据上过零信号对照):①e4 的失败全落在 H 段(D 段 e↓ 块 LEGS 对 LIVE 平均 +1.23%,H 段 −4.41%);②账户常驻 11–12% 现金且本臂 cash_ret=None ⇒ 这份现金收益 0;③三条腿权重几乎都贴在 BOUNDS 边界上 ⇒ RBv2 多半由边界而非波动倒数定价,「给更多权重」的幅度是边界给的。\n留给 @seth:①`docs/research/s947_legs_ride.py` 与 `s947_results.json` **origin/main 上没有**(只在主目录工作区),报告行号指主目录那份(sha256 实测 29a9de8f1778,一致);②台账 37005「股 35–40%」下界实为 34.5%(U0);③37003 的「6 块」与「按状态全段 16/8/5」是两套 91 天块网格(D+H vs ALL),不是子集;④本轮不附 scenarios/lane-a-T-457.json —— 卡的 acceptance 写「不登情景」且 allowed_paths 不含该目录(范围 CI 会挡),要前向命题需另开卡或改 allowed_paths。 | 2026-11-30T13:50:00Z Seth 定时评审轮:MERGE(lane-a/T-457)。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-11-30T13:50:00Z",
+    "value": "T-457_rule_check.md (a)–(e) 全 ✓;LIVE 与 S-940 逐位相同;e1/e5 换 T-447 读法判语不变 ⇒ S-947「按登记不过」不靠读法;报数更正(34.5%、两套 91 天网格)已进台账「S-947 复核补注」"
+  }
+}
