@@ -285,6 +285,7 @@ def test_wired_into_the_hourly_loop_and_never_into_a_real_money_path() -> None:
 def test_load_inputs_reads_every_source_and_says_which_it_could_not(monkeypatch) -> None:
     import pandas as pd
     import src.data.universe.forward_books as fb
+    sb._S642_CACHE.clear()          # T-456:S-642 的结果按 cutoff 缓存在进程里 ⇒ 这条测试要一个干净的缓存
     days = pd.date_range("2024-01-01", "2026-11-14", freq="D")
     rng = np.random.default_rng(11)
     px = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, len(days))))
@@ -429,3 +430,123 @@ def test_s642_stops_at_the_last_day_with_prices_instead_of_inventing_zeros() -> 
     g2 = [r for r in gate_rows if r["d"] <= "2022-01-30"]
     m2 = sb._s642_member(trimmed, g2, "2022-11-05", d_from=fx["meta"]["signal_from"])
     assert m2["known_to"] == "2022-01-30", m2["known_to"]
+
+
+# ── T-456:S-642 的并发片数 / 超时兜底 / 按 cutoff 缓存 ─────────────────────────────
+
+CUT13 = "2026-11-13"
+
+
+def test_s642_reads_with_at_most_four_shards() -> None:
+    """卡 T-456 验收 ①:分片并发 ≤ 4(§Seth-1123i ①:同一个进程里还有三十多条循环用同一个库)。"""
+    assert sb.S642_SHARDS <= 4, f"S642_SHARDS = {sb.S642_SHARDS}(> 4):并发读把库打满"
+
+
+def _minimal_env(monkeypatch):
+    """给 `load_inputs` 造一个最小可用的假库:状态轴 / 风格 / 收盘 / 净值都在。
+    S-642 那条读由调用方自己接管(慢读 / 计数 / 假结果)。"""
+    import pandas as pd
+    import src.data.universe.forward_books as fb
+    days = pd.date_range("2025-01-01", "2026-11-14", freq="D")
+    rng = np.random.default_rng(3)
+    px = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, len(days))))
+    closes = {k: pd.Series(px * (1 + i), index=days) for i, k in enumerate(("BTC", "ETH", "CORE"))}
+    fund = {k: pd.Series(0.0001, index=days) for k in ("BTC", "ETH", "CORE")}
+    cal = [d.date() for d in days]
+    tables = {
+        "state_daily": ([{"d": d.isoformat(), "feature": f, "value": v} for d in cal
+                         for f, v in (("dist_200", -0.1), ("stable_supply_30d", -0.04),
+                                      ("stable_lend_apy_7d", 4.0))]),
+        "r_money_daily": [{"d": d.isoformat(), "nav": 1 + 0.0005 * i} for i, d in enumerate(cal)],
+        "ohlcv_daily": [{"trade_date": d.isoformat(), "close": 100 + i}
+                        for i, d in enumerate(cal) if d.weekday() < 5],
+        "style_index_pit_daily": [{"d": d.isoformat(), "style": s, "ret": 0.001}
+                                  for d in cal for s in sb.STYLES],
+    }
+    lead_rows = [{"d": (dt.date(2019, 1, 1) + dt.timedelta(days=i)).isoformat(),
+                  "value": float(np.sin(i / 30))} for i in range(2870)]
+
+    async def tom_inputs(end):
+        return closes, fund
+
+    gate = pd.Series(np.arange(len(days)) % 50 < 20, index=days)
+    daily_fund = {k: pd.Series(0.0001, index=days) for k in ("BTC", "ETH")}
+
+    async def state_arms_inputs(end):
+        return {k: closes[k] for k in ("BTC", "ETH")}, daily_fund, gate
+
+    async def get_all(tail):
+        name = tail.split("?")[0]
+        if name == "state_daily" and "style_rel_majors_30d" in tail:
+            return lead_rows
+        return [dict(r) for r in tables.get(name, [])]
+
+    monkeypatch.setattr(fb, "tom_inputs", tom_inputs)
+    monkeypatch.setattr(fb, "state_arms_inputs", state_arms_inputs)
+    monkeypatch.setattr(sb, "_get_all", get_all)
+    sb._S642_CACHE.clear()
+    return closes
+
+
+def test_s642_read_timeout_writes_missing_and_leaves_the_other_members_alone(monkeypatch) -> None:
+    """卡 T-456 验收 ②:读 + 算超过预算 ⇒ 当轮 S642 进 `missing`(读不到 ≠ 收益 0),其它成员照常。
+
+    假的慢输入:`_s642_inputs` 睡到超时 ⇒ `asyncio.wait_for` 兜住 ⇒ S642 当不可持有,
+    不许进 `rets`(那就是把「读不到」写成收益 0)。"""
+    _minimal_env(monkeypatch)
+
+    async def slow_inputs(cutoff):
+        await asyncio.sleep(30)
+        return {}, []
+
+    monkeypatch.setattr(sb, "_s642_inputs", slow_inputs)
+    monkeypatch.setattr(sb, "S642_TIMEOUT_S", 0.05)
+    x = asyncio.run(sb.load_inputs(CUT13))
+    assert "S642" not in x["rets"], "超时的 S-642 不许进 rets(不许写成收益 0)"
+    assert "S642" in x["missing"] and "读 + 算超过" in x["missing"]["S642"], x["missing"]
+    assert set(x["missing"]) == {"S642"}, f"只有 S642 该缺:{x['missing']}"
+    for k in ("核心", "X1V", "ACWI", "XAUUSD", "R-v2", "style_ai", "s823_r6", "s819_short_s015"):
+        assert k in x["rets"], f"超时不该影响 {k}"
+    assert x["missing"]["S642"].endswith("下一轮再试"), "超时要写明下一轮再试"
+
+
+def test_s642_timeout_does_not_cache_so_the_next_round_tries_again(monkeypatch) -> None:
+    """超时不缓存:下一轮还要再试(§Seth-1123i ①:当轮写 missing,下一轮再试)。"""
+    _minimal_env(monkeypatch)
+    calls = {"n": 0}
+
+    async def slow_inputs(cutoff):
+        calls["n"] += 1
+        await asyncio.sleep(30)
+        return {}, []
+
+    monkeypatch.setattr(sb, "_s642_inputs", slow_inputs)
+    monkeypatch.setattr(sb, "S642_TIMEOUT_S", 0.05)
+    asyncio.run(sb.load_inputs(CUT13))
+    asyncio.run(sb.load_inputs(CUT13))
+    assert calls["n"] == 2, f"超时的结果不该缓存(读了 {calls['n']} 次)"
+    assert CUT13 not in sb._S642_CACHE
+
+
+def test_s642_result_is_cached_per_cutoff_so_the_same_day_is_not_read_twice(monkeypatch) -> None:
+    """§Seth-1123j ③:同一个 cutoff 不重读 —— 缓存命中不发第二次读。"""
+    _minimal_env(monkeypatch)
+    calls = {"n": 0}
+
+    async def fake_inputs(cutoff):
+        calls["n"] += 1
+        return {}, []
+
+    def fake_member(bars, gate_rows, cutoff, d_from=None, known_to=None):
+        return {"rets": {dt.date(2026, 11, 12): 0.001}, "nav": {}, "known_to": CUT13, "reason": ""}
+
+    monkeypatch.setattr(sb, "_s642_inputs", fake_inputs)
+    monkeypatch.setattr(sb, "_s642_member", fake_member)
+    x1 = asyncio.run(sb.load_inputs(CUT13))
+    x2 = asyncio.run(sb.load_inputs(CUT13))
+    assert calls["n"] == 1, f"同一个 cutoff 读了 {calls['n']} 次(缓存没命中)"
+    assert "S642" in x1["rets"] and "S642" in x2["rets"], "缓存命中也要给 S642 的收益"
+    assert x1["rets"]["S642"] == x2["rets"]["S642"]
+    assert CUT13 in sb._S642_CACHE
+    sb._S642_CACHE.clear()
+

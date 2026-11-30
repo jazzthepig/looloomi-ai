@@ -1,0 +1,81 @@
+{
+  "author": "lane-a",
+  "task": "T-456",
+  "registered_at": "2026-11-30",
+  "note": "T-456(T-428 返工)的前向预期。S-642 空头臂的读改成 ≤ 4 片并发 + 150 s 预算超时兜底 + 按 cutoff 进程内缓存;S428-S4 按 ≤ 4 重测(判定线沿用 11-23 登记的 22 s,不许看数后改)。行数与候选起点要读多少行是我这一轮自己量的(count=exact):生产窗口 [2024-05-16, 2026-11-22] = 182,097 行日线 + 1,422 行闸门;起点往前带的读窗:d_from=2024-01-01 ⇒ 253,207 行、2023-01-01 ⇒ 322,641 行、2022-01-21 ⇒ 383,117 行、2020-03-01(研究族自己的起点)⇒ 439,059 行(后三个 > 30 万 ⇒ 撞 Seth 自己那条「先停下来说」的线)。brier 字段按 scenario_ledger.brier() = (p − o)² 写(与 lane-a-T-428.json 同口径:已结的写 (p−1)²)。",
+  "settlement_note": "原始数:① 计时脚本 /Volumes/CometCloudAI/cometcloud-local/research/t456/timing_shards4.py(产物同目录 timing_shards4.json);② 起点探针同目录 startpoint_probe.py(产物 startpoint_probe.json);③ 行数同目录 row_counts.json + count_rows.py;④ 生产入口 `_s642_inputs` / `_s642_member`(src/data/universe/state_book.py,4 片并发)。S1/S2 的计时、S4/S5 的起点对比这一轮**还没跑**(上下文守卫在交付前拦下了后台脚本)⇒ 那几条留 open,下一轮跑完再结算,不许看数后改概率。",
+  "entries": [
+    {
+      "id": "T456-S1",
+      "statement": "≤ 4 片并发读同一批行(binance_hist 日线 182,097 行 + majors/cap 闸门 1,422 行,cutoff 2026-11-22),读 + 算 ≤ 22 s(判定线沿用 11-23 登记的 22 s,不许看数后改)。",
+      "probability": 0.15,
+      "resolve_by": "2026-12-01",
+      "measure": "/Volumes/CometCloudAI/cometcloud-local/research/t456/timing_shards4.json 的 read_plus_compute_s ≤ 22",
+      "basis": "16 片并发读同一批行实测 13.0 s(11-30,我自己量的);片数降到 4 ⇒ 每片的行数 ×4、串行页数 ≈ 46 页(实测页成本 0.4–1.2 s)⇒ 估 40–70 s,故先验压到 0.15。",
+      "status": "open"
+    },
+    {
+      "id": "T456-S2",
+      "statement": "同一批读 + 算在 150 s 预算内完成 ⇒ 生产路径当轮不触发超时兜底(missing 里没有「读 + 算超过 150s 预算」那一条)。",
+      "probability": 0.85,
+      "resolve_by": "2026-12-01",
+      "measure": "timing_shards4.json 的 read_plus_compute_s ≤ 150 且 load_inputs(cutoff) 的 missing 不含超时那条",
+      "basis": "4 片估 40–70 s < 150 s 预算;预算本身是 Seth 11-23 §Seth-1123i ① 给的线,不是我自己挑的。",
+      "status": "open"
+    },
+    {
+      "id": "T456-S3",
+      "statement": "分片只改怎么取、不改取到哪些行:生产窗口 [2024-05-16, 2026-11-22] 的 binance_hist 日线共 182,097 行、majors/cap 闸门 [2023-01-01, 2026-11-22] 共 1,422 行(count=exact),与 16 片并发读回来的行数相同。",
+      "probability": 0.95,
+      "resolve_by": "2026-11-30",
+      "measure": "count_rows.py 的 row_counts.json:bars_from=2024-05-16 → 182097;gate → 1422;与 11-30 16 片并发读的 182,097 行一致",
+      "basis": "读窗与分片数无关 ⇒ 库里的行数是固定的;分片只影响怎么分页取。",
+      "status": "confirmed",
+      "observed": "bars 182,097 行 / gate 1,422 行(count=exact,2026-11-30 量的);11-30 那次 16 片并发读回来的也是 182,097 行 ⇒ 一致",
+      "settled_at": "2026-11-30",
+      "brier": 0.0025
+    },
+    {
+      "id": "T456-S4",
+      "statement": "把起点往前带到 d_from=2024-01-01(读窗 253,207 行)之后,2025-01-01 之后的逐日收益与研究族曲线逐日相同(≤ 1e-12)的比例 ≥ 99%(现在是 371/569 = 65.2%)。",
+      "probability": 0.35,
+      "resolve_by": "2026-12-07",
+      "measure": "/Volumes/CometCloudAI/cometcloud-local/research/t456/startpoint_probe.json 的 candidates[\"2024-01-01\"].identical_pct ≥ 99",
+      "basis": "现在 d_from=2025-01-01 时只有 65.2% 的日子逐日相同(T428-S1,11-23 自己量的,中位绝对差 0.0);差的来源是族曲线在边界上跨过来的旧票在复利路径上 ⇒ 起点往前带、让在场的票与族一致,比例应当上升;但能不能全同取决于「同时最多 10 张」的准入是否也一致 ⇒ 先验 0.35。",
+      "status": "open"
+    },
+    {
+      "id": "T456-S5",
+      "statement": "起点一变,账本开账日(2026-11-15)之后的 S-642 逐日收益就变(单位数随净值路径变)⇒ 已经写下的 TxLEAD 行与之后新写的行会是两套口径。",
+      "probability": 0.7,
+      "resolve_by": "2026-12-07",
+      "measure": "startpoint_probe.json 的 seam.max_abs_diff > 0(即两个候选起点在 2026-11-15 之后的 S-642 逐日收益不相同)",
+      "basis": "每票 0.5% 净值风险 ⇒ 单位数 = f × 净值 / (进场 − 止损);净值路径随起点变 ⇒ 单位数变 ⇒ 逐日收益变。这条是「起点往前带能不能直接落地」的闸门:落地会让这本账前后两段口径不同。",
+      "status": "open"
+    },
+    {
+      "id": "T456-S6",
+      "statement": "S-642 的读 + 算超预算(150 s)时,当轮 S642 进 missing、当天按不可持有(不进 rets、不写成收益 0),且其它成员不受影响。",
+      "probability": 0.98,
+      "resolve_by": "2026-11-30",
+      "measure": "tests/test_state_book.py::test_s642_read_timeout_writes_missing_and_leaves_the_other_members_alone(假的慢输入:`_s642_inputs` 睡到超时)与 ::test_s642_timeout_does_not_cache_so_the_next_round_tries_again",
+      "basis": "读不到 ≠ 收益 0(S-898 / I1):超时的成员当轮不持有,写进 missing 说清原因,下一轮再试。",
+      "status": "confirmed",
+      "observed": "两条测试都通过(2026-11-30:python3 -m pytest tests/test_state_book.py tests/test_s642_short.py -q ⇒ 35 passed):超时 ⇒ missing[\"S642\"] 有「读 + 算超过 0.05s 预算…下一轮再试」、S642 不在 rets、其它成员(核心/X1V/ACWI/XAUUSD/R-v2/style_ai/s823_r6/s819_short_s015)照常在 rets;超时那次不写缓存(连读两次 ⇒ 读了 2 次)。",
+      "settled_at": "2026-11-30",
+      "brier": 0.0004
+    },
+    {
+      "id": "T456-S7",
+      "statement": "同一个 cutoff 在进程内只读一次(S-642 的结果按 cutoff 缓存):第二个 3 小时循环不再发第二次读。",
+      "probability": 0.95,
+      "resolve_by": "2026-11-30",
+      "measure": "tests/test_state_book.py::test_s642_result_is_cached_per_cutoff_so_the_same_day_is_not_read_twice(两次 load_inputs 同一 cutoff ⇒ 读只发生 1 次)",
+      "basis": "§Seth-1123j ③:同 cutoff 不重读;只有成功的才缓存(超时不缓存 ⇒ 下一轮再试)。",
+      "status": "confirmed",
+      "observed": "测试通过:两次 load_inputs(\"2026-11-13\") ⇒ _s642_inputs 被调 1 次,两次的 S642 收益相同,缓存里有该 cutoff。",
+      "settled_at": "2026-11-30",
+      "brier": 0.0025
+    }
+  ]
+}
