@@ -1,0 +1,29 @@
+{
+  "id": "T-453",
+  "owner": "lane-a",
+  "status": "in_review",
+  "created": "2026-11-30",
+  "verified": null,
+  "title": "复核 S-944(第四条腿:TLT / TIP / SLV 判,EEM / EFA / IWM 只报)—— 只对规则与算式,不重算",
+  "source": "台账 S-944 预注册与「S-944 结果(未复核)」;脚本 `docs/research/s944_ma_fourth_leg.py`(sha256 前 12 位 15ab5d2c573d)、它复用的 `docs/research/s940_multi_asset.py`;`src/data/market/tradfi_history.py` 与 `src/data/universe/world50.py` 的 MULTI_ASSET(数据从哪来);`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-453_rule_check.md",
+    "tasks/T-453.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-453_rule_check.md`,逐条答:(a) 数据:六只 ETF 是否只读 eodhd(复权、2015 起整段重取的那一份),没有接 yfinance;(b) 结构是否与 S-942 的 DUR4 逐字相同(底 30/30/20/20、第四条腿边界 (0.10, 0.30)、核与权重函数、现金按 y);(c) n1 – n4 的实现是否就是 S-942 那一版(行号对照),判定三值与合取;(d) 「SLV 看过近亲」「EEM / EFA / IWM 只报」在结果段里有没有被写成判定;(e) HOUSE_RULES 的 varies 有没有漏写。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-453_rule_check.md;卡 in_review,推 lane-a/T-453。"
+  },
+  "prior_value": "S-944 收的是「多资产要不要加腿」这一族;口径若和 S-942 不一致,这一族的结论就不成立。",
+  "notes": "2026-11-30T05:59:09Z Seth 开卡(S-944 结果之后)。 || 2026-11-30 lane-a 复核完成(不重跑、不改脚本、不评价结果、不登情景;脚本 sha256 前 12 = 15ab5d2c573d、106 行,与卡上相同;复用 `s940_multi_asset.py` 415 行 53a0a52aec97)。产物 `docs/research/T-453_rule_check.md`。逐条:**(a)✓** 六只 ETF 只读 eodhd —— s944:59-60 只经 `eodhd:` 键取腿;继承来的 yfinance 接缝路径是死的(s940:262-266 的接缝结果落进 `B['extra']`,而 s944 只用 x1v/eq/gold/y/core);那份 eodhd = world50.py:155-159 `MULTI_ASSET` 六只 `price_source='eodhd'` + tradfi_history.py:71 每周 2015 起整段复权重取写 ohlcv_daily(source='eodhd')。库内实测(只读,逐页带 order=、每页 1000):六只 eodhd 各 **2994 行、2015-01-02 → 2026-11-27**,窗口 2019-07-22 → 2026-11-27 内各 **1850 行、缺 70 个工作日且六只完全一样** ⇒ 那 70 天是节假日不是缺行 ⇒ 六条臂同一本日历、窗口可比。库里另有的 yfinance 那份(TLT/TIP → 2026-10-09,EEM/SLV → 2026-06-18,EFA/IWM 一行没有)未被接。**(b)✓** 与 S-942 的 DUR4 逐字相同:legs3(s940:274↔s944:50)、base3/bounds3(:273↔:49)、base4 = {**base3,'dur':0.20}(:293↔:56)、bounds4 = {**bounds3,'dur':(0.10,0.30)}(:294↔:57)、核与权重(经 B.run_rb → FA.dynamic_mix_nav + FA.rb_weights,REB 21 / COST 20bp)、现金按 y(cash_ret=y,y = max(0,fed funds−0.30pp)/365)、共同日与 J0/END(:275-277↔:51-53)、状态与 report(:323/:327↔:64-65)全同 ⇒ 底 30/30/20/20、第四条腿边界 (0.10, 0.30)。**(c)✓** n1–n4 就是 S-942 那一版:取块 s940:333↔s944:39(ACWI 200 日线下的块、D+H 合起来)、n1 `luw_le`(:338↔:41)、n2 门槛 −0.02(:338↔:41)、n3 D 段 max_dd(:339↔:42)、n4 块超额均值 ≥ 0(:339↔:42)、合取 `tri_and`(:340↔:43,同一函数 s940:241-246,三值语义对登记 :36827)—— 差异只在打包(抽成 `judge()`),算式/方向/门槛/参照全同。**(d)✗** 台账表对、机器产物错:台账结果段(:36899-36911)SLV 行标「看过近亲」、只报三条的判定列是「—」;但 s944:67 复用同一个 `judge()` ⇒ `s944_results.json` 的 `report_only_same_ruler` 段给 EEM/EFA/IWM 写了 n1–n4 + `pass`(EEM `pass=false` = 判「不过」),stdout 同样打印(s944:104),且产物里**全没有** SLV 的近亲标记 ⇒ 登记声明「不判、不挑」的三条在产物里被写成了判定;补法(不动算式):产物给只报臂去掉 `pass`/n1–n4 或加 `judged:false`,给 SLV 加一个污染标记字段。**(e)✓** varies 没漏写:只列了真正被改的两条(第四条腿 S-944、现金收益 S-941),s940 的另两条(S-940 的 HOLD 基准、S-943 的权重算法 + 组合层杠杆)在这一族里没有被改;其余现行规则原样,生产配置的两条断言(s940:44-46)在 import 时执行、没被绕过;CI 要的四键与 S-编号都在。一条小的:`ruler` 引 DECISIONS 11-11 / 11-12(尺的现行出处是 RULEBOOK「尺」节),与 s940 同写法,不单挑。未做:没有复算结果表、没有登记情景(卡 acceptance ②)。另:`docs/research/s944_ma_fourth_leg.py` 与 `s944_results.json` 在主仓库工作区仍未跟踪 ⇒ CI 的 HOUSE_RULES 检查扫不到,入库后才会被扫;主仓库里 `tasks/T-453.json` 目前也未跟踪 —— 我把它提交进本分支,合并前请先把它从主仓库工作区移开,否则 merge 会拒绝覆盖。"
+}
