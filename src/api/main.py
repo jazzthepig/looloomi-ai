@@ -2381,6 +2381,43 @@ async def _mcap_deepen_loop():
         await _asyncio.sleep(300 if (r or {}).get("remaining") else 6 * 3600)
 
 
+async def _coin_mcap_deepen_loop():
+    """`cg_coin_mcap_daily` 往前补到 CoinGecko 的第一天(`src/data/market/coin_mcap_deepen.py`;Jazz 11-30「今天可以暴力拉取」)。
+    每币一次 CoinGecko 请求(走闸门、不进缓存)、只写现有第一天之前且接缝对得上的日子;每轮最多 12 分钟,有剩就 60 秒后再来,
+    做完每 6 小时看一次有没有新进表的浅币。做过的按版本记在 loop_attempt(detail.done)。闸门拒绝 ⇒ 这一轮停,不算做过。
+    判活:`select coin_id, min(d) from cg_coin_mcap_daily where coin_id in ('tether','usd-coin','bitcoin') group by 1`(应到 2015 前后);
+    `select detail->'remaining' from loop_attempt where loop_name = '_coin_mcap_deepen_loop' order by at desc limit 1`。"""
+    await _asyncio.sleep(_boot_delay(820))
+    while True:
+        r: dict = {}
+        try:
+            from src.data.market.coin_mcap_deepen import run_once as _cmd_run
+            r = await _cmd_run()
+            print(f"[COIN-MCAP-DEEPEN] {str({k: r.get(k) for k in ('ok', 'written', 'remaining', 'already_done', 'stopped', 'elapsed_s')})[:300]}")
+            _detail = {k: r.get(k) for k in ("v", "done", "written", "notes", "remaining", "already_done", "n_coins", "stopped", "elapsed_s", "reason")}
+            await _beat("_coin_mcap_deepen_loop", ok=bool(r.get("ok")), detail={k: r.get(k) for k in ("v", "written", "remaining", "already_done", "stopped")},
+                        error=None if r.get("ok") else str(r.get("stopped") or r.get("reason") or "某个币出错")[:200])
+            await _record_loop_attempt("_coin_mcap_deepen_loop", "ok" if r.get("ok") else "error",
+                                       reason=str(r.get("stopped") or r.get("reason") or "")[:400] or None, detail=_detail,
+                                       writer="src.api.main._coin_mcap_deepen_loop")
+        except Exception as _e:
+            print(f"[COIN-MCAP-DEEPEN] ⚠️  pass FAILED: {_e}")
+            await _beat("_coin_mcap_deepen_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _record_loop_attempt("_coin_mcap_deepen_loop", "error", reason=f"{type(_e).__name__}: {str(_e)[:300]}",
+                                       writer="src.api.main._coin_mcap_deepen_loop")
+            r = {}
+        if (r or {}).get("stopped"):
+            await _asyncio.sleep(900)                       # 闸门 / 上游拒绝:等 15 分钟再试,不追着打
+        else:
+            await _asyncio.sleep(60 if (r or {}).get("remaining") else 6 * 3600)
+
+
+@app.on_event("startup")
+async def _start_coin_mcap_deepen_loop():
+    _asyncio.create_task(_coin_mcap_deepen_loop())
+    print("[COIN-MCAP-DEEPEN] ✅ cg_coin_mcap_daily deepening scheduled (paced, checkpointed, gated)")
+
+
 async def _core_pit_loop():
     """S-700:按时点的 ① 回放臂 `cap_pit24`(`src/data/signals/core_pit.py`)→ core_variants_daily。库函数算,每天整条重算
     (数据补齐在跑,成员会变);前向行由 forward_lock 冻结。每 6 小时一轮,描述表(逐年对幸存者 ① 与 BTC)写进 loop_attempt.detail。

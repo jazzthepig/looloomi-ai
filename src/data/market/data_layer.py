@@ -4640,7 +4640,7 @@ async def get_cg_rwa_issuers() -> list[dict]:
     return [x for x in j if isinstance(x, dict) and x.get("id")] if isinstance(j, list) else []
 
 
-async def get_cg_market_chart_range(coin_id: str, from_ts: int, to_ts: int, interval: str = None) -> dict:
+async def get_cg_market_chart_range(coin_id: str, from_ts: int, to_ts: int, interval: str = None, cache: bool = True) -> dict:
     """
     CoinGecko Pro /coins/{id}/market_chart/range — prices in a precise unix timestamp window.
     Superior to the `days` endpoint for regime fitness computation: returns ONLY the data
@@ -4656,17 +4656,21 @@ async def get_cg_market_chart_range(coin_id: str, from_ts: int, to_ts: int, inte
 
     Returns: {prices: [[ts_ms, price]], volumes: [[ts_ms, vol]], granularity}
     TTL: 2h Redis (historical data doesn't change)
+
+    `cache=False`(2026-11-30,`coin_mcap_deepen`):不读也不写两层缓存。进程内 `_cache` 是**不淘汰**的 dict ——
+    几百个币 × 多年日线(每个 ~1–2 MB 的 Python 列表)一轮就能把容器内存吃满;一次性的深补本来也不会再读同一个窗口。
     """
     if not CG_API_KEY:
         return {"available": False, "reason": "no_pro_key"}
 
     key = f"cg_range_{coin_id}_{from_ts}_{to_ts}_{interval or 'auto'}"
-    cached = _cache_get(key, ttl=7200)
-    if cached:
-        return cached
-    r_cached = await _redis_get(key)
-    if r_cached:
-        return _cache_set(key, r_cached)
+    if cache:
+        cached = _cache_get(key, ttl=7200)
+        if cached:
+            return cached
+        r_cached = await _redis_get(key)
+        if r_cached:
+            return _cache_set(key, r_cached)
 
     client = _get_cg_client()
     try:
@@ -4692,6 +4696,8 @@ async def get_cg_market_chart_range(coin_id: str, from_ts: int, to_ts: int, inte
             "market_caps": raw.get("market_caps", []),
             "source":      "coingecko_pro",
         }
+        if not cache:
+            return result
         await _redis_set(key, result, ttl=7200)
         return _cache_set(key, result)
     except Exception as e:
