@@ -182,6 +182,10 @@ def test_project_x_is_its_own_book_and_only_releases_volatility(monkeypatch):
     monkeypatch.setattr(fb, "tom_inputs", inputs)
     monkeypatch.setattr(fb, "_get_all", db.get_all)
     monkeypatch.setattr(store, "supabase_upsert_table", db.upsert)
+
+    async def no_extra(cutoff):
+        return {"ok": True, "stub": True}
+    monkeypatch.setattr(fb, "_px_extra", no_extra)                                    # 组合臂与 ⓪ 票臂另测(test_project_x.py)
     assert asyncio.run(fb.run_project_x(fb.PX_START))["waiting"]
     r = asyncio.run(fb.run_project_x("2026-12-15"))
     assert r["ok"], r

@@ -426,8 +426,19 @@ async def run_tom_trader(cutoff: str) -> dict[str, Any]:
 
 
 async def run_project_x(cutoff: str) -> dict[str, Any]:
-    """Project X(Jazz 11-30):同一个核、同一组输入,只放开波动(`PX_ARMS`);book = project_x,`PX_START` 起只追加,写过的不改。"""
-    return await _trend_book(cutoff, PX_BOOK, PX_ARMS, PX_START, RULE_PX)
+    """Project X(Jazz 11-30):同一个核、同一组输入,只放开波动(`PX_ARMS`);book = project_x,`PX_START` 起只追加,写过的不改。
+    趋势臂写完之后再写组合臂 PX_T25_X1 与 ⓪ 票臂 PX_Z0(`project_x.run_extra`;Jazz 11-30「按顺序两个都加了」)。"""
+    trend = await _trend_book(cutoff, PX_BOOK, PX_ARMS, PX_START, RULE_PX)
+    try:
+        extra = await _px_extra(cutoff)
+    except Exception as e:  # noqa: BLE001 —— 另外两条臂写不进去不该拖垮趋势臂
+        extra = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
+    return {**trend, "ok": bool(trend.get("ok")) and bool(extra.get("ok")), "extra": extra}
+
+
+async def _px_extra(cutoff: str) -> dict[str, Any]:
+    from src.data.universe.project_x import run_extra
+    return await run_extra(cutoff)
 
 
 async def _trend_book(cutoff: str, book: str, arms: dict, start: str, rule: str) -> dict[str, Any]:
