@@ -80,18 +80,21 @@ class _W:
     why = None
 
 
-def _wire(monkeypatch, closes_fn):
+def _wire(monkeypatch, closes_fn, have=()):
     import src.api.store as store
     written, calls = [], []
 
     async def get_all(tail):
-        return []
+        assert f"book=eq.{fb.PX_BOOK}" in tail                                   # 只读本账
+        return list(have)
 
     async def basket(symbols, frm, cutoff, refresh=True):
         calls.append(refresh)
         return closes_fn(symbols), []
 
     async def upsert(table, rows, on_conflict):
+        assert on_conflict == {"forward_book_nav": "book,arm,d", "forward_book_holdings": "book,arm,as_of,key"}[table]
+        assert all(set(r) == set(fb.WRITES_COLUMNS[table]) for r in rows)       # 列 = 表的列,键 = 表的唯一约束
         written.extend((table, r) for r in rows)
         return _W()
     monkeypatch.setattr(fb, "_get_all", get_all)
@@ -128,3 +131,87 @@ def test_run_extra_writes_only_project_x_rows_and_stops_refetching_once_closed(m
     _, calls = _wire(monkeypatch, lambda syms: {s: _idx(path[:2]) for s in syms})
     asyncio.run(px.run_extra("2026-12-03"))
     assert calls == [False, True]                                                # 还开着 ⇒ 才去补
+
+
+# ── T-454 (e):登记里的规则逐条钉住(lane-b 复核指出这些只有实现、没有测试)────────────────
+
+def test_basket_is_s945s_equal_weight_daily_rebalanced_index_on_common_days():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("s945", ROOT / "docs" / "research" / "s945_semis_rebound.py")
+    s945 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(s945)
+    d = pd.bdate_range("2026-11-02", periods=8)
+    a = pd.Series([10, 11, 12, 11, 13, 14, 13, 15], index=d, dtype=float)
+    b = pd.Series([5, 5, 4, 6, 6, 7, 8, 8], index=d, dtype=float).drop(d[3])     # 一只缺一天 ⇒ 那天不进篮子
+    mine = px.basket_index({"A": a, "B": b})
+    ref, _ = s945.basket({"A": a, "B": b})
+    assert np.allclose(mine.to_numpy(), ref.to_numpy()) and list(mine.index) == list(ref.index) and d[3] not in mine.index
+    r = pd.DataFrame({"A": a, "B": b}).dropna().pct_change().iloc[1:].mean(axis=1)
+    assert np.allclose(mine.iloc[1:].to_numpy(), (1 + r).cumprod().to_numpy())
+
+
+def test_one_missing_name_means_wait_not_a_smaller_basket(monkeypatch):
+    written, _ = _wire(monkeypatch, lambda syms: {s: (pd.Series(dtype=float) if s == "INTC" else _idx([1.0, 1.1, 1.2])) for s in syms})
+    r = asyncio.run(px.run_extra("2026-12-03"))
+    assert r["tickets"][0]["state"] == "等数据" and r["tickets"][0]["missing"] == ["INTC"] and not written
+
+
+def test_no_ticket_days_earn_zero_and_a_later_ticket_sizes_from_the_nav_before_its_entry():
+    days = list(pd.bdate_range("2026-11-30", periods=8))
+    t1 = {"entry": "2026-12-01", "stop": -0.08, "target": 0.20, "horizon": 10, "risk": 0.05}
+    p1 = px.ticket_path(pd.Series([1.0, 1.0, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25], index=days), t1)   # 12-02 碰目标
+    t2 = {**t1, "entry": "2026-12-04", "risk": 0.08}                                                 # f = 1.0
+    p2 = px.ticket_path(pd.Series([1.0] * 5 + [1.1, 1.1, 1.1], index=days), t2)
+    nav = px.z0_nav([p1, p2], days, pd.Timestamp("2026-11-30"))
+    assert nav.iloc[0] == 1.0                                                  # 进场之前:现金收益 0
+    n0 = 1 + 0.625 * 0.25 - 2 * px.Z0_COST * 0.625                               # 第一张平仓后冻结的净值
+    assert abs(nav.loc[pd.Timestamp("2026-12-03")] - n0) < 1e-12
+    assert abs(nav.loc[pd.Timestamp("2026-12-07")] - (n0 + 1.0 * n0 * 0.10 - px.Z0_COST * n0)) < 1e-12   # 名义 = f × 进场前净值
+    assert abs(nav.loc[pd.Timestamp("2026-12-04")] - (n0 - px.Z0_COST * n0)) < 1e-12   # 第二张进场当天只付进场成本
+
+
+def test_target_touch_is_scored_in_the_ticket_status(monkeypatch):
+    _wire(monkeypatch, lambda syms: {s: _idx([1.0, 1.1, 1.21, 1.0]) for s in syms})
+    t = asyncio.run(px.run_extra("2026-12-03"))["tickets"][0]
+    assert t["state"] == "target" and t["touched_target"] is True and t["exit_d"] == "2026-12-02"
+
+
+def test_nothing_after_the_cutoff_is_seen_or_written(monkeypatch):
+    written, _ = _wire(monkeypatch, lambda syms: {s: _idx([1.0, 1.01, 1.02, 0.50]) for s in syms})   # 12-03 崩,cutoff 12-02 看不见
+    t = asyncio.run(px.run_extra("2026-12-02"))["tickets"][0]
+    assert t["state"] == "open"
+    assert max(r["d"] for tb, r in written if tb == "forward_book_nav") == "2026-12-02"
+
+
+def test_the_crypto_leg_is_this_books_px_core_x1_rows_through_the_production_kernel(monkeypatch):
+    days = pd.date_range("2026-11-30", "2026-12-10", freq="D")
+    have = [{"arm": "PX_CORE_X1", "d": d.date().isoformat(), "nav": 1 + 0.01 * i} for i, d in enumerate(days)]
+    have += [{"arm": "CORE_X1V", "d": d.date().isoformat(), "nav": 9.0} for d in days]          # 别的臂的行不许混进来
+    bd = days[days.weekday < 5]
+    eq = pd.Series(np.linspace(100, 104, len(bd)), index=bd)
+    gold = pd.Series(np.linspace(50, 49, len(bd)), index=bd)
+
+    async def legs(cutoff):
+        return {"equity": eq, "gold": gold}
+    monkeypatch.setattr(fb, "_flex_tradfi_legs", legs)
+    written, _ = _wire(monkeypatch, lambda syms: {s: pd.Series(dtype=float) for s in syms}, have=have)
+    asyncio.run(px.run_extra("2026-12-10"))
+    got = {r["d"]: r["nav"] for tb, r in written if tb == "forward_book_nav" and r["arm"] == px.FLEX_ARM}
+    crypto = pd.Series({d: 1 + 0.01 * i for i, d in enumerate(days)})
+    ref = px.flex_nav(crypto, eq, gold, pd.Timestamp(fb.PX_START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
+    assert got and all(abs(got[d.date().isoformat()] - v) < 1e-12 for d, v in ref.items())
+
+
+def test_a_failing_extra_arm_never_breaks_the_trend_arm(monkeypatch):
+    calls = []
+
+    async def trend(cutoff, book, arms, start, rule):
+        calls.append(book)
+        return {"ok": True, "written": 3}
+
+    async def boom(cutoff):
+        raise RuntimeError("upstream exploded")
+    monkeypatch.setattr(fb, "_trend_book", trend)
+    monkeypatch.setattr(fb, "_px_extra", boom)
+    r = asyncio.run(fb.run_project_x("2026-12-05"))
+    assert calls == [fb.PX_BOOK] and r["written"] == 3 and r["extra"]["ok"] is False and "RuntimeError" in r["extra"]["why"]
