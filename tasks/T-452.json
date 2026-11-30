@@ -1,0 +1,29 @@
+{
+  "id": "T-452",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-11-30",
+  "verified": null,
+  "title": "复核 S-940 – S-943(多资产:基线 / 代币化国债现金 / 久期腿 / 风险平价 + 杠杆)的设计 —— 只对规则与算式,不重算",
+  "source": "台账「S-940 – S-943 共用口径」、S-940 / S-941 / S-942 / S-943 预注册与「S-940 – S-943 结果(未复核)」(grep 标题);脚本 `docs/research/s940_multi_asset.py`(sha256 前 12 位 53a0a52aec97);生产 `src/data/universe/flex_alloc.py`(dynamic_mix_nav / rb_weights / BOUNDS / BASE_T25)、`src/data/signals/tom.py`、`src/data/universe/forward_books.py`(TOM_ARMS、flex 腿的取法);`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-452_rule_check.md",
+    "tasks/T-452.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-452_rule_check.md`,逐条答:(a) 核与权重:三条腿的臂是否原样调生产 `dynamic_mix_nav` / `rb_weights`;多于三条腿时 `legs_override` 覆盖 LEGS / BOUNDS 的方式(BOUNDS 原地改的理由:`clip_to_budget` 的默认参数绑着这个 dict)是否正确、是否一定还原(含 RP 的嵌套覆盖);(b) 加密腿:X1V 是否生产口径(cap_pit24 自 2019-01-01、BTC 资金费 × 365、2020 前默认 10%);LIVE_Y2 的「空仓部分计息」对齐是否与 `trade_returns` 的 g 前移一天一致;(c) 共用口径:窗口 J0 / 分段、现金 y 的算式、接缝规则(TLT / TIP / EEM 判不可用是否按登记)、LUW 右截断与同高点「不可评」、91 天块与状态定义;(d) S-942 n1 – n4 与 S-943 r1 – r4 的实现逐条对照预注册(行号 + 原文);RP 的缩放 k、加密 0.40 截断、利差 overlay 的近似;(e) HOUSE_RULES 的 varies 有没有漏写(比如常数 T25_K 对 RBv2 的那句观察是不是写成了判定)。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-452_rule_check.md;卡 in_review,推 lane-c/T-452。"
+  },
+  "prior_value": "多资产是 Jazz 11-30 定的主线;S-940 定下了多资产这一层的基准,后面每一条都对它判 —— 口径错一处,这条线就建在错的地方上。",
+  "notes": "2026-11-30T04:41:24Z Seth 开卡(S-940 – S-943 结果之后)。"
+}
