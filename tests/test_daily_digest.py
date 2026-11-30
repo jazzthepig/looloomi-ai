@@ -82,4 +82,15 @@ def test_digest_leads_with_the_daily_exposure_decision():
     assert exposure_lines([]) == []
     line = exposure_lines([{"d": "2026-11-02", "rule_exposure": 0.0, "probs": {"down": 0.13, "flat": 0.52, "up": 0.35},
                             "bucket": "down|TIGHTENING", "n_bucket": 70, "flag": None}])[0]
-    assert line.startswith("③ 决定 2026-11-02:敞口 0%") and "13%" in line and "⚑" not in line
+    assert line.startswith("③ 规则读数 2026-11-02(机械,不是决定):敞口 0%") and "13%" in line and "⚑" not in line
+
+
+def test_digest_carries_the_layer0_checklist_and_says_the_default_is_cis_select():
+    """Jazz 11-30:③ 默认持有 CIS select,动要 Jazz 签;清单(D1)每天放进简报 —— 系统交付盯盘清单与提醒(11-13)。"""
+    from src.data.ops.daily_digest import checklist_lines
+    assert "还没有首行" in checklist_lines([])[0]
+    rows = [{"as_of": "2026-12-13", "weight": 0.0, "note": "周线结构坏=True;稳定币30日=-0.01;主动买盘30日=0.48"},
+            {"as_of": "2026-12-06", "weight": 0.0, "note": ""}, {"as_of": "2026-11-29", "weight": 1.0, "note": ""}]
+    line = checklist_lines(rows)[0]
+    assert "防守(自 2026-12-06)" in line and "动要你签" in line and "CIS select" in line
+    assert "持有(自 2026-11-29)" in checklist_lines(rows[2:])[0]

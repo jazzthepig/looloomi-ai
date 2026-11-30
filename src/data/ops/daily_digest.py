@@ -59,6 +59,24 @@ def _exec_line(r: dict) -> str:
             + (f" 决策→回报 {lat:.1f}s" if lat is not None else ""))
 
 
+def checklist_lines(rows: list[dict]) -> list[str]:
+    """纯函数。⓪ 盯盘清单(Jazz 11-30:③ 默认持有 CIS select,动要 Jazz 签;清单 = S-928 D1,book `cis_default`)。
+    rows = `forward_book_holdings`(arm T25_CIS_CHK,key crypto_leg)按 as_of 降序;weight 0 = 清单说防守。没有行 ⇒ 说还没有,不猜。"""
+    if not rows:
+        return ["⓪ 盯盘清单:还没有首行(cis_default 自 2026-11-30 收盘起记)· ③ 默认持有 CIS select,动要你签"]
+    cur = rows[0]
+    defend = _f(cur.get("weight")) == 0.0
+    since = cur.get("as_of")
+    for r in rows[1:]:
+        if (_f(r.get("weight")) == 0.0) != defend:
+            break
+        since = r.get("as_of")
+    state = f"防守(自 {since})" if defend else f"持有(自 {since})"
+    note = str(cur.get("note") or "")[:90]
+    return [f"⓪ 盯盘清单 D1(周日 {cur.get('as_of')}):{state}" + (f" · {note}" if note else "")
+            + " · ③ 默认持有 CIS select,动要你签"]
+
+
 def exposure_lines(rows: list[dict]) -> list[str]:
     """纯函数。③ 每日决定(11-03):敞口 · 基率三档 · 分歧标记;没有行 ⇒ 空。"""
     if not rows:
@@ -66,7 +84,7 @@ def exposure_lines(rows: list[dict]) -> list[str]:
     r = rows[0]
     p = r.get("probs") or {}
     e = r.get("rule_exposure")
-    line = (f"③ 决定 {r.get('d')}:敞口 {'—' if e is None else f'{float(e):.0%}'} · 30 日基率 跌>10% {p.get('down', 0):.0%} / "
+    line = (f"③ 规则读数 {r.get('d')}(机械,不是决定):敞口 {'—' if e is None else f'{float(e):.0%}'} · 30 日基率 跌>10% {p.get('down', 0):.0%} / "
             f"±10% {p.get('flat', 0):.0%} / 涨>10% {p.get('up', 0):.0%}({r.get('bucket')}, n={r.get('n_bucket')})")
     if r.get("flag"):
         line += f" · ⚑ {r['flag']}"
@@ -239,12 +257,15 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     eq = _f(live[-1].get("equity_usd")) if live else None
     xd = await _try("exposure_decision_daily", _read_all("exposure_decision_daily", {
         "select": "d,rule_exposure,probs,bucket,n_bucket,flag", "order": "d.desc", "limit": "1"}))
+    ck = await _try("forward_book_holdings(cis_default)", _read_all("forward_book_holdings", {
+        "select": "as_of,weight,note", "book": "eq.cis_default", "arm": "eq.T25_CIS_CHK", "key": "eq.crypto_leg",
+        "order": "as_of.desc", "limit": "30"}))
     sc_entries = await _try("scenario_ledger", _read_all("scenario_ledger", {"select": "id,author,prob"}))
     sc_scores = await _try("scenario_scores", _read_all("scenario_scores", {"select": "id,outcome,brier", "outcome": "not.is.null"}))
     from src.api.loop_beat import build_sha
     text = compose(today, live, sorted(latest.values(), key=lambda r: r["sleeve"]), host, bad, n_risks, unreadable,
                    host_code=host_code, railway_code=build_sha() or None,
-                   decisions=exposure_lines(xd) + decision_lines(today, eq, leg_t, dep) + calibration_lines(sc_entries, sc_scores))
+                   decisions=checklist_lines(ck) + exposure_lines(xd) + decision_lines(today, eq, leg_t, dep) + calibration_lines(sc_entries, sc_scores))
     if not telegram_configured():
         return {"ok": False, "why": "TELEGRAM_BOT_TOKEN 未配", "text": text}
     sent_ok = await notify_telegram(text)
