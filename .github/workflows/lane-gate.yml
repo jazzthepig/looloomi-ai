@@ -49,6 +49,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt pytest mypy
+      # 11-30: the bundle-freshness guard measures CONTENT (builds into a temp dir, compares hashes) only when
+      # node_modules exist; without them it falls back to commit times, which stay red forever after a
+      # comment-only src commit (efc7c517) because the rebuilt bundle is byte-identical — nothing to commit.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Install dashboard dependencies (for the content check)
+        run: npm ci --prefix dashboard
       - name: Preflight (offline, credential-free)
         run: |
           set -o pipefail
