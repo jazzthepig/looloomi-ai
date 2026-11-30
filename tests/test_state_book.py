@@ -303,13 +303,31 @@ def test_load_inputs_reads_every_source_and_says_which_it_could_not(monkeypatch)
     }
     lead_rows = [{"d": (dt.date(2019, 1, 1) + dt.timedelta(days=i)).isoformat(), "value": float(np.sin(i / 30))} for i in range(2870)]
 
+    # T-428:S-642 的输入 —— 把 T-412 的 fixture 往后挪三年(2020-01-01 → 2023-01-01),
+    # 让它落在 S642_FROM(2025-01-01)之后,好让真的 `_s642_inputs` + `_s642_member` 在假库上跑一遍
+    import json
+    fx642 = json.loads((ROOT / "tests/fixtures/s642_fixture.json").read_text())
+    k642 = ("trade_date", "open", "high", "low", "close", "volume")
+    shift = dt.timedelta(days=1096)
+
+    def _sd(d) -> str:
+        return (dt.date.fromisoformat(str(d)[:10]) + shift).isoformat()
+    rows642 = []
+    for s_, rs in fx642["bars"].items():
+        for r in rs:
+            row = dict(zip(k642, r))
+            row["symbol"] = s_
+            row["trade_date"] = _sd(row["trade_date"])
+            rows642.append(row)
+    gate642 = [{"d": _sd(d), "ret": r} for d, r in fx642["gate"]]
+
     async def get_all(tail):
         name = tail.split("?")[0]
         if name == "state_daily" and "style_rel_majors_30d" in tail:
             return lead_rows
         if name == "ohlcv_daily" and "source=eq.binance_hist" in tail:      # T-428:S-642 的日线
             return rows642
-        if name == "style_index_pit_daily" and "weighting=eq.cap" in tail:  # T-428:S-642 的闸门
+        if name == "style_index_pit_daily" and "style=eq.majors" in tail:  # T-428:S-642 的闸门
             return gate642
         return [dict(r) for r in tables.get(name, [])]
     gate = pd.Series(np.arange(len(days)) % 50 < 20, index=days)          # 开 20 天、关 30 天地轮
@@ -386,12 +404,13 @@ def test_s642_member_reproduces_the_research_family_curve_day_by_day() -> None:
     seg = fx["meta"]["segment"]
     m = sb._s642_member(bars, gate_rows, fx["meta"]["signal_to"],
                         d_from=fx["meta"]["signal_from"], known_to=seg[1])
-    exp = {d: v for d, v in fx["expected"]}
+    exp = {dt.date.fromisoformat(d): float(v) for d, v in fx["expected"]}   # fixture 的键是字符串,nav 的键是 date
+    seg0 = dt.date.fromisoformat(seg[0])
     assert m["nav"], "没算出净值"
     assert set(exp) <= set(m["nav"]), f"缺 {len(set(exp) - set(m['nav']))} 天"
     worst = max(abs(m["nav"][d] - v) / max(1.0, abs(v)) for d, v in exp.items())
     assert worst <= 1e-9, f"逐日净值最大相对差 {worst:.3e}"
-    assert abs(m["nav"][seg[0]] - exp[seg[0]]) <= 1e-9, "段首净值也要一样"
+    assert abs(m["nav"][seg0] - exp[seg0]) <= 1e-9, "段首净值也要一样"
     assert m["rets"] and max(m["rets"]) == dt.date.fromisoformat(seg[1]), "收益序列到段末"
 
 
