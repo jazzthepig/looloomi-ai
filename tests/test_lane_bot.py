@@ -332,13 +332,22 @@ def test_a_context_overflow_round_does_not_go_into_sync():
     assert not lb.context_overflow("")
 
 
-def test_landing_guard_forces_a_landing_before_context_overflow(tmp_path):
+def test_landing_guard_forces_a_landing_before_context_overflow(tmp_path, monkeypatch):
     """S-705:11-02 三个 lane 的定时轮次全部「Prompt is too long」、零交付。钩子按转录量上下文:
     软阈值只放行降落工具(改卡 / task_board / preflight / git add-commit-push / mv 产物),硬阈值全拦;
-    Read 不带 limit 的长文件拦;python3 不截断输出的命令补 tail。"""
+    Read 不带 limit 的长文件拦;python3 不截断输出的命令补 tail。
+
+    11-30(§Seth-1130a):这里查的是**默认**阈值。lane 会话里 lane_bot 按 lanes.json 的 ctx_tokens 设了
+    LANE_CTX_HARD / SOFT(lane-c = 150k × 0.95 = 142,500),模块常量读环境变量 ⇒ 在 lane 里跑 preflight 会假红。
+    先清掉这两个变量、重载模块,再断言默认值。"""
+    import importlib
     import json
-    from scripts.lane_bot.guard_main_dir import (HARD_CHARS, SOFT_CHARS, landing_verdict, read_too_long,
-                                                 transcript_chars, truncated_command)
+    monkeypatch.delenv("LANE_CTX_HARD", raising=False)
+    monkeypatch.delenv("LANE_CTX_SOFT", raising=False)
+    import scripts.lane_bot.guard_main_dir as _gmd
+    _gmd = importlib.reload(_gmd)
+    HARD_CHARS, SOFT_CHARS, landing_verdict = _gmd.HARD_CHARS, _gmd.SOFT_CHARS, _gmd.landing_verdict
+    read_too_long, transcript_chars, truncated_command = _gmd.read_too_long, _gmd.transcript_chars, _gmd.truncated_command
     assert SOFT_CHARS < HARD_CHARS <= 115_000          # 85 轮实测(估算 token):lane-a / b 最早在 115k 溢出
     assert landing_verdict("Read", {"file_path": "x"}, SOFT_CHARS - 1) is None
     soft = SOFT_CHARS
