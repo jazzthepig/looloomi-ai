@@ -30,6 +30,8 @@ HOUSE_RULES = {
                "现金收益": "S-941:截断后的现金按 fed funds − 0.30pp 计息"},
 }
 JUDGED = ("TLT", "TIP", "SLV")
+#: T-453 (d):判了但不是盲样的臂(台账 S-944:S-942 的只报里看过白银现货 XAGUSD 作第四条腿)
+SEEN_KIN = {"SLV": "看过近亲:S-942 只报里看过 XAGUSD 作第四条腿的全窗口结果"}
 REPORT_ONLY = ("EEM", "EFA", "IWM")
 OUT = "docs/research/s944_results.json"
 
@@ -64,12 +66,13 @@ def run(j: dict) -> dict:
     state_at = B.states(S["core"], S["eq"])
     rep = B.report(arms, "LIVE_Y", state_at, j0, B.SPLIT, end)
     judges = {s: judge(rep, s) for s in JUDGED}
-    only = {s: judge(rep, s) for s in REPORT_ONLY}
+    # T-453 (d):只报臂照同一把尺报 n1 – n4,但不下判定(登记:不判、不挑)⇒ 没有 pass,标 judged=False
+    only = {s: {**{k: v for k, v in judge(rep, s).items() if k != "pass"}, "judged": False} for s in REPORT_ONLY}
 
     def strip(r):
         return {a: {t: {k: v for k, v in x.items() if k != "_blocks"} for t, x in rr.items()} for a, rr in r.items()}
     return {"window": {"j0": str(j0.date()), "end": str(end.date())}, "report": strip(rep), "judge": judges,
-            "report_only_same_ruler": only, "mean_fourth_leg_weight": wts}
+            "report_only_same_ruler": only, "seen_kin": dict(SEEN_KIN), "mean_fourth_leg_weight": wts}
 
 
 def selftest() -> None:
@@ -87,6 +90,8 @@ def selftest() -> None:
     out = run(j)
     assert set(out["judge"]) == set(JUDGED) and set(out["report_only_same_ruler"]) == set(REPORT_ONLY)
     assert all(set(v) >= {"n1", "n2", "n3", "n4", "pass"} for v in out["judge"].values())
+    assert all("pass" not in v and v["judged"] is False for v in out["report_only_same_ruler"].values())
+    assert set(out["seen_kin"]) <= set(JUDGED)
     assert FA.LEGS == ("crypto", "equity", "gold")
     print("SELFTEST OK", json.dumps({s: out["judge"][s]["pass"] for s in JUDGED}))
 

@@ -497,7 +497,7 @@
    "n4": true,
    "n4_mean": 0.00185,
    "n4_blocks": 6,
-   "pass": false
+   "judged": false
   },
   "EFA": {
    "n1": true,
@@ -506,7 +506,7 @@
    "n4": true,
    "n4_mean": 0.00457,
    "n4_blocks": 6,
-   "pass": false
+   "judged": false
   },
   "IWM": {
    "n1": false,
@@ -515,8 +515,11 @@
    "n4": true,
    "n4_mean": 0.00639,
    "n4_blocks": 6,
-   "pass": false
+   "judged": false
   }
+ },
+ "seen_kin": {
+  "SLV": "看过近亲:S-942 只报里看过 XAGUSD 作第四条腿的全窗口结果"
  },
  "mean_fourth_leg_weight": {
   "TLT": 0.253,
