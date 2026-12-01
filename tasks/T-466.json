@@ -1,0 +1,33 @@
+{
+  "id": "T-466",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "S-959 月频臂按 periods_per_year=12 重算:World50 U 对 P 的配对块自助 + 反转对照 —— 不改核、不调参",
+  "source": "台账「S-959 结果」与「S-959 复核补注」第 1 条(grep 标题);复核 `docs/research/T-465_rule_check.md`;脚本 `docs/research/s959_tilt_60d.py`(你自己的);成绩单 `src/data/evaluation/cycle_report.report(..., periods_per_year=12)`(月频块长 3 个月);面板私有 `~/Projects/looloomi-private/research_data/t099_panel.json`。",
+  "allowed_paths": [
+    "docs/research/s959_monthly_ppy12.py",
+    "docs/research/s959_monthly_ppy12_results.json",
+    "docs/research/S-959_monthly_addendum.md",
+    "docs/research/scenarios/lane-c-T-466.json",
+    "tasks/T-466.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "tests/",
+    "docs/research/s959_tilt_60d.py",
+    "docs/research/s959_results.json"
+  ],
+  "acceptance": {
+    "check": "① 新脚本 `docs/research/s959_monthly_ppy12.py`:import `s959_tilt_60d` 的 World50 三臂(P 生产 6/12 个月季调、U 1/2 个月月调、反转对照)原样,**核一字不改**;只把成绩单换成 `cycle_report.report(arms, base='P', hold=..., periods_per_year=12)` + `gate(rep,'U')`;HOUSE_RULES 照抄 s959(lookbacks 含被测基线 P 的 6/12 个月,申报进 `base_lookbacks`),`pytest tests/test_house_rules.py` 过。② 写 results JSON:U vs P 与 反转 vs U 的 log_diff、ci95、p、mean_block、有效块数(月数 / 块长)、underpowered;与日频块长那版并排(只报)。③ `S-959_monthly_addendum.md`:一张表 + 一句判;有效块数 < 8 照写「不可读」,不改块长、不换检验。④ 不重取数,不加变体;结果标「未复核」;卡 in_review,推 lane-c/T-466。",
+    "expect": "s959_monthly_ppy12.py + results JSON + addendum;test_house_rules 过;卡 in_review。"
+  },
+  "prior_value": "S-959 里「World50 分不开」与「1 个月腿是动量不是反转(p=0.012)」都用了日频块长,45 个月只有约 2 个有效块 ⇒ 两条已降为探索性;不重算,② 层换不换 ≤ 60 天就没有可读的证据。",
+  "notes": ""
+}
