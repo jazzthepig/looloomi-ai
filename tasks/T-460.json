@@ -1,0 +1,29 @@
+{
+  "id": "T-460",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "复核 S-954(R-v2 去掉两道 200 日线)与 S-955(World50 动量回看 6/12 → 1/2 个月)的设计、内核一致性、报数与标准 —— 不重算",
+  "source": "台账 S-954 预注册、补登记与「S-954 结果(未复核)」(grep 标题);脚本 `docs/research/s954_rv2_no200.py`(sha256 前 12 位 3dffdef7a771);结果 `docs/research/s954_results_perp.json`(以此为准)与 `s954_results.json`;生产内核 `migrations/2026-11-05_r_tickets_validated_universe.sql`(r_tickets_scan,永续序列与宇宙)、`migrations/2026-10-20_r_tickets_paper.sql`(逐日状态机原样);`src/data/evaluation/house_rules.py`(luw_le、RV2);`docs/DESIGN_KERNEL.md` 第 5 条;`docs/RULEBOOK.md`。 S-955:台账 S-955 预注册与「S-955 结果(未复核)」、「S-954 / S-955 合起来」;脚本 `docs/research/s955_world50_mom60.py`(sha256 前 12 位 8f61c90d8ce5);结果 `docs/research/s955_results.json`;回放核 `docs/research/t099_world50_replay.py`、`src/data/universe/world50.py`(momentum_values / momentum_scores)。",
+  "allowed_paths": [
+    "docs/research/T-460_rule_check.md",
+    "tasks/T-460.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-460_rule_check.md`,逐条答(行号 + 登记原文 / 生产 SQL 原文对照):(a) **标准**:问题 0 三问与 `HOUSE_RULES['rulings']` 是否如实;回放里「信号 = 开票」是否写明只为与生产同尺比、前向闸门是 ⓪;回本时间是否只用 `house_rules.luw_le`;(b) **内核一致性**:`ticket_path` / `book` 与 r_tickets_scan 的逐日顺序逐条对照 —— 先 SMA20 旗下一根开盘出、再挂单成交(stop ≤ 0 ⇒ void)、进场当根按止损价 / 之后跳空按开盘、立旗优先于 120 根到期、no_data 的天数口径(脚本 :NO_DATA_D + 1 与生产 `lb.d < v_d - 9`)、同名只一张(出场当天可再开)、blocked 不占位;SQL 段(在台账与本卡不贴,lane 读 `s954_rv2_candidates*.json` 的 source 字段与脚本 docstring)是否与生产窗口函数逐项同(sma20 / atr14 / adv30 / adv40p / hh40 / ll40 / dd365 / mindd120 / rn ≥ 220,永续版 dv = qv、c > 0、宇宙 = binance_hist 符号 ∩ coin 永续);(c) 只改了两处、没有别的变体(v3b 没跑);补登记是否在算永续那份之前、是否改了判据;(d) 报数:台账结果表每个数与两份 JSON 一致;ZEC +73R 那张的进出日;(e) 读法 1 – 2(「200 日线在 R-v2 里是红旗用法」「清单里把 R-v2 归错」「第 5 条措辞比裁定宽」)是否被数据支撑或过度;限制里是否漏写(例如 10 槽位、资金费未扣、单窗口)。(f) **S-955**:`momentum_values_60` 与 `world50.momentum_values` 是否只差回看(资格 ≥ 7 个月末、波动 ≤ 36 个月、z / 合成 / 截断同);monkeypatch `T.mom_weights` 是否只影响 EWxMom60 那一臂且跑完复原;主段切法与 ln 超额、回本时间(luw_le,月末日历天)是否与登记同;台账表每个数与 JSON 一致;读法「季度调仓里 1–2 个月动量接近短期反转」是否被数据支撑或过度。② 不重跑、不改脚本、不登情景。③ 最终回复只贴 (a) – (f) 各一行 ✓ / ✗ / △ + 一句。",
+    "expect": "T-460_rule_check.md;卡 in_review,推 lane-c/T-460。"
+  },
+  "prior_value": "S-954 / S-955 决定 Jazz 12-01「200 日线是红旗线、动量回看 ≤ 60 天」怎么落到 R-v2(真钱 pod)与 World50,以及 DESIGN_KERNEL 第 5 条怎么写;内核走错一步或报错一个数,改的方向就反了。",
+  "notes": ""
+}
