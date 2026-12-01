@@ -58,7 +58,8 @@ HOUSE_RULES = {
         "窗口": "S-957:① 有数据起到最新(multiplier_daily / core_u_replay);P 与 U 同一段、同一输入",
     },
     "lookbacks": {
-        "ma200_red_flag": (200, "reduce"),      # U:200 日线下的敞口上限 0.5(只减);P 里它还是进场的门
+        "ma200_red_flag": (200, "reduce"),      # U:200 日线下的敞口上限 0.5(只减不加)
+        "ma200_entry_gate": (200, "veto"),      # P(生产基线):200 日线挡在多头进场前 —— 线下不开新仓 = 挡,不是机会线
         "mom60_entry": (60, "enter"),            # U:60 日收益 > 0 替代 200 日线当进场挡
         "h20_entry": (20, "enter"),              # 破 20 日高(生产同)
         "h55_add": (55, "add"),                  # 55 日新高加仓(生产同)
@@ -313,5 +314,25 @@ if __name__ == "__main__":
                 print(f"  {k:5s} total={v['total']:+.4f} ln={v['ln']:+.4f} vsP={v['ln_vs_base']:+.4f} "
                       f"vsHOLD={v['ln_vs_hold']:+.4f} mdd={v['max_dd']:+.4f} uw={v['underwater']} luwP={v['luw_le_base']}")
         print("ab:", res["report"]["ab_cycle_vs_base"].get("U"))
+        # ── 报告用的紧凑块(只打印汇总,不打印整张数据表) ──
+        print("SEG", json.dumps([{ "f": s["from"], "t": s["to"],
+                                   "P_ln": round(s["arms"]["P"]["ln"], 4),
+                                   "U_ln": round(s["arms"]["U"]["ln"], 4),
+                                   "U_vsP": round(s["arms"]["U"]["ln_vs_base"], 4),
+                                   "U_vsHOLD": round(s["arms"]["U"]["ln_vs_hold"], 4),
+                                   "P_mdd": round(s["arms"]["P"]["max_dd"], 4),
+                                   "U_mdd": round(s["arms"]["U"]["max_dd"], 4)}
+                                  for s in res["report"]["segments"]], ensure_ascii=False))
+        print("EV_MORE", json.dumps(res["u_vs_p"]["more"], ensure_ascii=False, default=str))
+        print("EV_LESS", json.dumps(res["u_vs_p"]["less"], ensure_ascii=False, default=str))
+        print("RECON_FLAT", json.dumps({"gate": res["reconciliation_flat"]["gate_U"],
+                                        "whole_P_ln": res["reconciliation_flat"]["whole"]["P"]["ln"],
+                                        "whole_U_ln": res["reconciliation_flat"]["whole"]["U"]["ln"],
+                                        "cycle_P_ln": res["reconciliation_flat"]["cycle"]["P"]["ln"],
+                                        "cycle_U_ln": res["reconciliation_flat"]["cycle"]["U"]["ln"],
+                                        "cycle_U_vsP": res["reconciliation_flat"]["cycle"]["U"]["ln_vs_base"]},
+                                       ensure_ascii=False, default=str))
+        print("SENS_CAP_AFTER_VOL", json.dumps(res["sensitivity_cap_after_vol"], ensure_ascii=False, default=str))
+        print("SUMMARY", json.dumps(res["summary"], ensure_ascii=False, default=str))
     else:
         print(__doc__)
