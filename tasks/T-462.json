@@ -1,7 +1,7 @@
 {
   "id": "T-462",
   "owner": "lane-b",
-  "status": "open",
+  "status": "done",
   "created": "2026-12-01",
   "title": "S-958:③ 敞口族的 200 日线机会用法(mult_v1 / q_slow / R6 / flex 天气)换成 E60 —— 敞口 ∈ {0, 0.5, 1},60 日收益 × 稳定币 30 日,200 日线只减;同一张成绩单",
   "source": "台账 S-956 预注册表 S-958 行;生产 `src/data/signals/multiplier.py`(multiplier()、apply_multiplier、q_exposures / _majors_gate 的 q_slow、build_rows_tom)、`src/data/signals/state_arms.py`(r6_exposure)、`src/data/universe/flex_alloc.py`(weather_of)、`src/data/universe/cis_default.py`(chk_weekly / chk_position = D1 清单);① 净值 `multiplier_daily` arm `core_u_replay`;状态 `state_daily`(entity panel:dist_200、vol_pct_3y、stable_supply_30d、funding_7d_ann);成绩单 `src/data/evaluation/cycle_report.py`。",
@@ -9,6 +9,7 @@
     "docs/research/s958_exposure_e60.py",
     "docs/research/s958_results.json",
     "docs/research/S-958_report.md",
+    "docs/research/scenarios/lane-b-T-462.json",
     "tasks/T-462.json"
   ],
   "forbidden_paths": [
@@ -26,5 +27,10 @@
     "expect": "docs/research/s958_exposure_e60.py + docs/research/s958_results.json + docs/research/S-958_report.md;CI 的 test_house_rules 过;卡 in_review。"
   },
   "prior_value": "③ 层里 200 日线是「加」的理由(上方 ⇒ 1.3、上方不许减)—— 正是 Jazz 12-01 说的机会线用法,也是 0c 的门控加杠杆;E60 是按裁定写的唯一替代版。",
-  "notes": ""
+  "notes": "【12-02 §Seth-1201f ② + §Seth-1201g ③ · 重跑完成】判:**过**(gate pass=True;cycle_ln_vs_base=+0.168≥0;回本时间**不可评**=luw_le(U,P)=None,U 截断自 2024-12-16、P 截断自 2025-08-13)。窗口 2023-01-02→2026-11-30(1429 天),cycle_from 2023-01-01 ⇒ 当下周期=全窗口。全窗口:U ln +1.197(总 +2.309)、ln 对 P **+0.168**、对 HOLD +0.222、最大回撤 **-0.350**;P ln +1.029(回撤 -0.547);HOLD ln +0.974(回撤 -0.568)。**红旗改读 ① 自己的 200 日净值均线**(nav.rolling(200, min_periods=200).mean(),d 收盘定 d+1 生效;头 199 天读不到 ⇒ 不当成红旗);state 的 dist_200 降为只报不判的对照臂 **U_state200**(ln +0.942、对 P -0.087、回撤 -0.330)。**三个限定**:① A/B 分不开(log_diff +0.1675,ci95 [-0.633,+1.155],p_b_le_a=0.349,underpowered=True)⇒ 过门靠的是 ln 一条;② 回本时间腿无分辨力,且观察到的水下段 U **714 天**比 P 474 天长(U 减仓保回撤但离自己前高更远);③ 通过主要来自头两段 = 暖机效应(U 头 199 天读不到旗 ⇒ 全仓;U_state200 同期半仓)—— U−U_state200 全窗口 ln 差 +0.254,其中 +0.172 在 2023-01→2024-01,最后四段(2025-10→2026-11)两种读法逐位相同。敞口:U 1.0×857/0.5×339/0.0×233;U_state200 795/401/233;P 1.3×608/1.0×602/0.7×219。对照(只报不判):R6 ln +0.481(对 P -0.548;286 天空头;**生产那条 R6 作用在 BTC 上**,本表为同底仓可比作用在 ① 的净值上)、D1 ln +1.396(对 P **+0.367**,回撤 -0.406)、q_slow(2026-08-15→11-30,78 天,描述性)ln -0.011(对 P +0.068)。诊断:稳定币 30 日 0 天缺;资金费 1346/1429 天缺(兜底 10%/yr);r60 缺 60 天;own_ma200 暖机 199 天;旗不一致(state vs own)**64 天(4.5%)**(own 527 天旗/state 591 天);min_periods=1 与 200 的旗差 13 天;state mom_60 与自算 r60 符号不一致 34 天。HOUSE_RULES:lookbacks = r60_①(60,reduce)/stable30(30,reduce)/own_ma200_①(200,reduce);P 自己的长窗口(state dist_200 200 天「add」、vol_pct_3y 1095 天「risk_scale」)申报在 **base_lookbacks**(报不判,台账口径,§Seth-1201f ⑥)。产物:s958_exposure_e60.py + s958_results.json + S-958_report.md + docs/research/scenarios/lane-b-T-462.json(**整份按新读法重写,改用台账登记 schema:author/entries + variable/op/lo/hi/prob/horizon_d;上一版是自定义 schema,写不进台账**;5 条 = 3 条 state 自动 + 2 条 manual,基率取 panel state 的条件频率)。未复核。|| 旧记(上一版,红旗读 state dist_200):判:**不过**(gate pass=False;cycle_ln_vs_base=-0.087<0;回本时间不可评=luw_le(U,P)=None,U 截断自 2024-12-16、P 截断自 2025-08-13)。窗口 2023-01-02→2026-11-30(1429 天),cycle_from 2023-01-01 ⇒ 当下周期=全窗口。全窗口 ln:P +1.029 / U +0.942 / HOLD +0.974;总收益 P +1.799 / U +1.566 / HOLD +1.649;最大回撤 P -0.547 / **U -0.330** / HOLD -0.568;ln 对 P:U **-0.087**、对 HOLD:U -0.032(P +0.055)。E60 敞口分布 1.0×795、0.5×401、0.0×233;P 敞口 1.3×608、1.0×602、0.7×219。段内均敞口(段起/均):U 0.5/0.910、0.5/0.707、1.0/0.964、0.5/0.522、0.5/0.878、0.5/0.840、1.0/0.479、**0.0/0.267**、1.0/0.689;P 1.0/1.246、1.0/1.231、1.3/1.210、0.7/0.905、1.0/0.972、0.7/1.077、1.0/0.863、0.7/0.920、1.3/1.154。对照(只报不判):R6 ln +0.481(对 P -0.548、对 HOLD -0.493;286 天空头;**底仓用 ① 的净值**,生产那条作用在 BTC 上,待 @seth 裁定)、D1 ln +1.396(对 P +0.367、对 HOLD +0.422;337 天在现金)、q_slow 窗口 2026-08-15→2026-11-30(78 天,描述性)ln -0.011(对 P +0.068)。诊断:稳定币 30 日 0 天缺;资金费 1346/1429 天缺(HL 只有 2026-09-05 起,按生产兜底 10%/yr);r60 缺 60 天;state 的 dist_200 与 ① 自身 200 日线 **67 天(4.7%)不一致**(E60 用 state 的);state 的 mom_60 与自算 r60 **34 天(2.4%)符号不一致**(E60 用自算)。欠账:① P 与生产 `mult_v2_replay`(同规则+同 cap_a1_u 底仓)的逐日对账**没跑**,下一轮第一件事。产物:docs/research/s958_exposure_e60.py + s958_results.json + S-958_report.md + docs/research/scenarios/lane-b-T-462.json(4 条前向预期)。未复核。;【12-02 §Seth-1201f CHANGES】① **已修**:卡 allowed_paths 加 docs/research/scenarios/lane-b-T-462.json(CI check_pr_scope 的红去掉,同一分支改卡)。② **未修 —— 下一轮第一件事**:U 的红旗读错了序列。卡写「① 在 200 日线下再 × 0.5」,脚本 `e60_exposure(..., dist_200)` 用的是 state_daily 的 dist_200;要改成 **① 自己的 200 日线**(d 收盘定、d+1 生效),state 那一版降为只报不判(按卡修读法,不是调参数)。本轮上下文守卫(约 93k)拦下读脚本与重跑 ⇒ 改动与重跑都没做,**上面那些数字仍是旧读法(用 state dist_200)的结果**,改完必须重跑一次(取数在 Mac 数据根 research/s956_data/,不用重取)。③ 报告里补一句「生产 R6 作用在 BTC」,同一次改。④ 与 mult_v2_replay 的逐日对账按 Seth 免了,不做;上面原「欠账」那条作废。⑤ 判不过照写,台账由 Seth 记。⑥ 顺带:按 T-465 合入的那条规则,被测基线自己的长窗口(P 的 200 日线 / 3 年波动分位)要申报进 HOUSE_RULES['base_lookbacks'](报不判)。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-01T23:42:13Z",
+    "value": "合并 lane-b/T-462@53c239e9(范围:脚本 / 结果 / 报告 / 情景 / 卡)。Seth 核 results JSON:gate pass=True,周期 = 全窗口 2023-01-02 → 2026-11-30,ln U +1.197 / P +1.029(+0.168)/ HOLD +0.974;最大回撤 U −0.350 / P −0.547;回本不可评(U 自 2024-12-16、P 自 2025-08-13 截断);对照 D1 清单 ln +1.396(对 P +0.367)、U_state200 −0.087、R6 −0.548。数字层未独立重跑(脚本读库,沙箱无凭据)。判语照收「过」,但读法:① 门的读数主要来自暖机(① 200 日线头 199 天读不到 ⇒ 不当红旗;U 对 U_state200 的 +0.254 里 +0.172 在 2023 年)② 比 E60 更好的是已经是 ③ 默认的 D1 清单 ⇒ E60 不进名册;mult_v1 / q_slow 拿 200 日线当「加 / 不许减」—— 违反裁定与 0c,提议退为记录(交 Jazz)。复核卡 T-467(lane-c)。"
+  }
 }

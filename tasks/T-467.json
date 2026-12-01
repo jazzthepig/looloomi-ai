@@ -1,0 +1,29 @@
+{
+  "id": "T-467",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "复核 S-958(③ 敞口族 E60:60 日收益 × 稳定币 30 日,① 自己的 200 日线只减;对 mult_v1 / q_slow / R6 / D1)的设计、生产同构、报数与标准 —— 不重算",
+  "source": "台账「S-956 — 整体升级」分工表 S-958 行与「S-958」标题;lane-b 交付 `docs/research/s958_exposure_e60.py`、`docs/research/s958_results.json`、`docs/research/S-958_report.md`、`docs/research/scenarios/lane-b-T-462.json`;生产 `src/data/signals/multiplier.py`(multiplier / apply_multiplier / q_exposures / _majors_gate)、`src/data/signals/state_arms.py`(r6_exposure)、`src/data/universe/cis_default.py`(chk_weekly / chk_position);成绩单 `src/data/evaluation/cycle_report.py`;MINIMAX_SYNC §Seth-1201f / §Seth-1201g / §B-auto-1201-2330。",
+  "allowed_paths": [
+    "docs/research/T-467_rule_check.md",
+    "tasks/T-467.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-467_rule_check.md`,逐条答(行号对照):(a) **标准**:问题 0、rulings、lookbacks 与 base_lookbacks 申报是否如实;敞口 ≤ 1(没有门控加杠杆);门是否就是 `cycle_report.gate`;(b) **生产同构**:P 是否直接调生产 `multiplier()`、d 收盘定 d+1 生效、成本 / 资金费同 apply_multiplier;R6 / q_slow / D1 对照是否调生产函数、作用对象写明(R6 生产作用在 BTC,本表作用在 ①);(c) **U 的实现与登记逐字对照**:60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;① 自己的 200 日线下 × 0.5;**暖机 199 天「读不到 ⇒ 不当红旗」对门的贡献有多大**(报告说 +0.172 / +0.254 在 2023 年)—— 这条读法与登记有没有冲突;(d) 报数:报告每个数与 JSON 一致;(e) 读法(「过门」「D1 比 U 好」「U 像熊市减仓」)是否被数据支撑或过度;限制有没有漏。② 不重跑、不改脚本、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ / △ + 一句。",
+    "expect": "T-467_rule_check.md;卡 in_review,推 lane-c/T-467。"
+  },
+  "prior_value": "S-958 决定 ③ 层 200 日线「加」的用法(mult_v1 / q_slow)退不退、E60 进不进名册;暖机读法一处不对,「过门」就不成立。",
+  "notes": ""
+}
