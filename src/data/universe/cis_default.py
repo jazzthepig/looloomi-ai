@@ -8,6 +8,8 @@ book = `cis_default`,两条臂(都从 START 收盘起,只追加、写过不改):
 - **T25_CIS**:多资产固定 T25(加密 30 / ACWI 30 / XAUUSD 20 / 现金 20),加密腿 = CIS select(`cis_tilt_daily` 的 `cis_a1_u_replay`:
   ① 权重 × exp(0.5·z_CIS),单币 ≤ 40%)—— 没有 ⓪ 时的默认。
 - **T25_CIS_CHK**:同上,加密腿按 D1 清单在场 / 现金 —— 「照清单做」的基率,与 Jazz 实际的 ⓪ 判断并排记分。
+- **T25_CIS_Z0**:同上,加密腿按 Jazz 的 ⓪(`regime_calls`,他对加密的情绪 / 状态判断):off / flat ⇒ 现金,on 或没有判断 ⇒ 持有
+  (Jazz 11-30 问「crypto 的情绪判断不是 regime_call 的话是什么」—— 就是它;此前它只管票,这一臂把它接到加密腿上,纸面记分)。
   D1(`s928_bear_playbook.weekly_states` 的 D1 原样,对象换成 CIS 腿的净值):周日收盘周线结构坏(< 10 周均线 且 < 4 周前)
   **且** 稳定币 30 日供应 ≤ 0 ⇒ 下周一起防守;结构修好且(稳定币转正 或 主动买盘 ≥ 0.5)才回。读数 = `state_daily`(entity panel),7 天内最新。
   每个周日一行 `forward_book_holdings`(key = crypto_leg,weight = 0 / 1,note = 当周读数)—— 这就是给 Jazz 的盯盘清单。
@@ -24,13 +26,17 @@ WRITES_TABLES = ("forward_book_nav", "forward_book_holdings")
 BOOK = "cis_default"
 START = "2026-11-30"
 CIS_ARM = "cis_a1_u_replay"
-ARM_HOLD, ARM_CHK = "T25_CIS", "T25_CIS_CHK"
+ARM_HOLD, ARM_CHK, ARM_Z0 = "T25_CIS", "T25_CIS_CHK", "T25_CIS_Z0"
+#: Jazz 的 ⓪(`regime_calls`)作用到加密腿的纸面口径:off / flat ⇒ 现金;on 或没有生效的判断 ⇒ 持有 CIS select。
+Z0_OUT_STATES = ("off", "flat")
 SWITCH = 0.001
 HIST_FROM = "2023-01-01"
 RULE_HOLD = ("cis_default_v1:Jazz 11-30「没有主观选择前按 CIS select」;固定 T25(加密 30 / ACWI 30 / XAUUSD 20 / 现金 20),"
              "加密腿 = cis_tilt_daily.cis_a1_u_replay;核 flex_alloc.dynamic_mix_nav,21 个共同日调仓,20bp;自 START 收盘")
 RULE_CHK = ("cis_default_chk_v1:同 T25_CIS,加密腿按 S-928 D1 清单(周日:周线结构坏 且 稳定币 30 日 ≤ 0 ⇒ 下周一起现金;"
             "结构修好且(稳定币 > 0 或 主动买盘 ≥ 0.5)才回),进出 10bp;⓪ 的替身,与 Jazz 的判断并排记分")
+RULE_Z0 = ("cis_default_z0_v1:同 T25_CIS,加密腿按 Jazz 的 ⓪(regime_calls,governing_call 同一规则):"
+           "管 d 的判断是 off / flat ⇒ d+1 起现金,on 或没有生效的判断 ⇒ 持有;进出 10bp —— Jazz 的情绪判断作用到加密腿的记分")
 
 
 # ── 纯函数 ──────────────────────────────────────────────────────────────────
@@ -73,6 +79,22 @@ def chk_position(index: "Any", weekly: dict) -> "Any":
     return pd.Series(out, index=index)
 
 
+def call_position(index: "Any", calls: list[dict]) -> "Any":
+    """第 t 天的在场 = 管 t−1 那天的 Jazz 判断(`regime_call.governing_call`):off / flat ⇒ 0,其余(含没有判断)⇒ 1。"""
+    import pandas as pd
+    from src.data.execution.regime_call import governing_call
+    out = []
+    for d in index:
+        c = governing_call(calls, (d - pd.Timedelta(days=1)).date())
+        out.append(0.0 if (c and c.get("state") in Z0_OUT_STATES) else 1.0)
+    return pd.Series(out, index=index)
+
+
+async def _calls() -> list[dict]:
+    from src.data.execution.regime_call import read_calls
+    return await read_calls()
+
+
 def leg_nav(close: "Any", pos: "Any") -> "Any":
     r = close.pct_change().fillna(0.0)
     p = pos.reindex(close.index).fillna(1.0)
@@ -107,10 +129,15 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
     chk = leg_nav(cis, chk_position(cis.index, wk))
     tf = await fb._flex_tradfi_legs(cutoff)
     notes, rows = [], []
+    legs = [(ARM_HOLD, cis, RULE_HOLD), (ARM_CHK, chk, RULE_CHK)]
+    try:
+        legs.append((ARM_Z0, leg_nav(cis, call_position(cis.index, await _calls())), RULE_Z0))
+    except Exception as e:  # noqa: BLE001 —— 读不到 Jazz 的判断 ⇒ 这一臂这一轮不写(不把「读不到」记成「持有」)
+        notes.append(f"{ARM_Z0}: regime_calls 读不到({type(e).__name__}),这一轮不写")
     if tf["equity"].empty or tf["gold"].empty:
         notes.append("股 / 金腿还没有前向数据")
     else:
-        for arm, leg, rule in ((ARM_HOLD, cis, RULE_HOLD), (ARM_CHK, chk, RULE_CHK)):
+        for arm, leg, rule in legs:
             nav = px.flex_nav(leg, tf["equity"], tf["gold"], pd.Timestamp(START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
             rows += px.append_rows(BOOK, arm, nav, last.get(arm), START, rule, cutoff)
     holds = [{"book": BOOK, "arm": ARM_CHK, "as_of": d.date().isoformat(), "key": "crypto_leg",

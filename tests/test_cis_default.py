@@ -87,8 +87,12 @@ def _wire(monkeypatch, cis, feats, eq, gold):
         assert all(set(r) == set(fb.WRITES_COLUMNS[table]) and r["book"] == cd.BOOK for r in rows)
         written.extend((table, r) for r in rows)
         return _W()
+    async def calls():
+        return [{"id": 1, "at": "2026-12-03T08:00:00+00:00", "state": "off", "effective_d": "2026-12-03",
+                 "expires_at": "2026-12-08T00:00:00+00:00"}]
     monkeypatch.setattr(fb, "_get_all", get_all)
     monkeypatch.setattr(fb, "_flex_tradfi_legs", legs)
+    monkeypatch.setattr(cd, "_calls", calls)
     monkeypatch.setattr(store, "supabase_upsert_table", upsert)
     return written
 
@@ -116,5 +120,18 @@ def test_writes_both_arms_append_only_and_the_weekly_checklist(monkeypatch):
     c = close[close.index <= pd.Timestamp("2026-12-15")]
     ref = px.flex_nav(c, eq, gold, pd.Timestamp(cd.START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
     assert all(abs(nav[(cd.ARM_HOLD, d.date().isoformat())] - v) < 1e-12 for d, v in ref.items() if d <= pd.Timestamp("2026-12-15"))
+    z0 = {d: v for (a, d), v in nav.items() if a == cd.ARM_Z0}
+    hold = {d: v for (a, d), v in nav.items() if a == cd.ARM_HOLD}
+    assert z0["2026-12-03"] == hold["2026-12-03"] and z0["2026-12-07"] != hold["2026-12-07"]   # 12-03 的 off 从 12-04 起才作用到加密腿
     holds = [row for t, row in written if t == "forward_book_holdings"]
     assert holds and all(pd.Timestamp(h["as_of"]).weekday() == 6 and h["weight"] in (0.0, 1.0) and h["key"] == "crypto_leg" for h in holds)
+
+
+def test_jazz_call_governs_the_crypto_leg_from_the_next_day_and_expires():
+    idx = pd.date_range("2026-12-01", "2026-12-12", freq="D")
+    calls = [{"id": 1, "at": "2026-12-03T08:00:00+00:00", "state": "flat", "effective_d": "2026-12-03", "expires_at": "2026-12-08T00:00:00+00:00"},
+             {"id": 2, "at": "2026-12-10T08:00:00+00:00", "state": "on", "effective_d": "2026-12-10", "expires_at": "2026-12-20T00:00:00+00:00"}]
+    pos = cd.call_position(idx, calls)
+    out = [d.date().isoformat() for d in idx if pos.loc[d] == 0.0]
+    assert out == ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"]      # 12-03 判 ⇒ 12-04 起;12-07 那天管的判断到期在 12-08 00:00 前
+    assert (cd.call_position(idx, []) == 1.0).all()                             # 没有判断 ⇒ 系统默认 = 持有 CIS select
