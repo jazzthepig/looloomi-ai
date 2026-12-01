@@ -1,0 +1,37 @@
+{
+  "author": "lane-a",
+  "entries": [
+    {
+      "id": "T-461-1",
+      "scenario": "T-461 S-957 X1V 升级版",
+      "statement": "BTC 永续 8 小时资金费 30 日均值在 2026-12-20 仍为正(升级版 U 与生产 P 的收益差里,资金费照生产口径扣,这一项是共同的底噪)",
+      "variable": "state:funding_btc_30d",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.6,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-461-2",
+      "scenario": "T-461 S-957 X1V 升级版",
+      "statement": "S-957 的门判为「不过」:升级版 U 在当下周期(2023-01 起)对生产版 P 的 ln 超额 < 0,或回本时间不可评(不可评 ≠ 过)",
+      "variable": "manual",
+      "op": "between",
+      "lo": 0,
+      "hi": 1,
+      "prob": 0.58,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-461-3",
+      "scenario": "T-461 S-957 X1V 升级版",
+      "statement": "升级版 U 的最大回撤不比生产版 P 更深(登记的两处改动里,「200 日线线下敞口上限 0.5」是减仓,机械上应当让回撤更浅)",
+      "variable": "manual",
+      "op": "between",
+      "lo": 0,
+      "hi": 1,
+      "prob": 0.6,
+      "horizon_d": "2026-12-20"
+    }
+  ]
+}
