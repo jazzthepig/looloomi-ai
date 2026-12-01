@@ -2185,6 +2185,17 @@ async def _r_tickets_paper_loop():
             await _beat("_r_tickets_paper_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
             await _record_loop_attempt("_r_tickets_paper_loop", "error", reason=f"{type(_e).__name__}: {str(_e)[:300]}",
                                        writer="src.api.main._r_tickets_paper_loop")
+        # S-960(Jazz 12-01):v4 纸面前向 —— 去掉单币 200 日线、只留大币红旗;在生产那一轮之后,自己的 try,失败不碰生产
+        try:
+            from src.data.signals.r_tickets_paper import run_once_v4 as _rt4_run
+            r4 = await _rt4_run()
+            print(f"[R-TICKETS-V4] {r4['status']} · {str(r4.get('reason'))[:160]}")
+            await _record_loop_attempt("_r_tickets_v4_scan", r4["status"], reason=str(r4.get("reason"))[:400],
+                                       detail=r4.get("detail"), writer="src.api.main._r_tickets_paper_loop")
+        except Exception as _e4:
+            print(f"[R-TICKETS-V4] ⚠️  pass FAILED: {_e4}")
+            await _record_loop_attempt("_r_tickets_v4_scan", "error", reason=f"{type(_e4).__name__}: {str(_e4)[:300]}",
+                                       writer="src.api.main._r_tickets_paper_loop")
         # S-644:每小时的第 45 分 —— 第一次在 00:45 UTC(深盘 00:10、风格指数 00:30 之后),执行器取计划不再随部署漂移
         _now = _dt.datetime.now(_dt.timezone.utc)
         await _sleep_until_utc(_now.hour if _now.minute < 45 else (_now.hour + 1) % 24, 45)

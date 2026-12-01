@@ -22,7 +22,7 @@ class Book:
     name: str
     cause: str
     table: str
-    shape: str                 # 'plain' (mark_date, nav) | 'arms' (d, arm, nav) | 'hl' (d, nav jsonb)
+    shape: str                 # 'plain' (mark_date, nav) | 'arms' (d, arm, nav) | 'hl' (d, nav jsonb) | 'dnav' (d, nav 数值)
     arm: Optional[str] = None
     accounting: str = "own"    # 'shared_kernel' | 'own'
     benchmark: str = "core"   # 'arm:<名字>' | 'core'(① 本身:10-02 前 core_alpha α=1 回放,之后 core_cap 前向;S-482)
@@ -111,6 +111,14 @@ BOOKS: tuple[Book, ...] = (
     Book("two_layer_paper", "—", "两层(核心待换)",
          "R57:V5c 核心多数日子不触发,此时零仓位;换上新核心(配置项)即自动接上。实际净值 0.984–1.021,07-22 起有断档",
          "two_layer_paper_nav", "plain", status="retired_by_design", stamp="valuation_next_day"),
+    # S-960(Jazz 12-01「好的没问题」):R-v2 凸性单票进名册 —— 生产版(真钱票源的纸面钱曲线,S-638:f = 1%、最多 10 张)
+    # 与 v4(去掉单币 200 日线、只留大币 200 日线红旗)并排前向。「名册外的账不是组合的一部分」(DESIGN_KERNEL)。
+    Book("r_v2", "单票", "R-v2 凸性单票(真钱票源的纸面钱曲线;单币与大币 200 日线双挡)",
+         "深跌筑底后放量突破、2.5×ATR 止损、破 SMA20 出(S-610 / S-618 / S-638);10-19 起前向",
+         "r_money_daily", "dnav", benchmark="core", caveat="钱曲线按 binance_hist 收盘盯市;永续资金费未扣(SPINE 7g)"),
+    Book("r_v4", "单票", "R-v2 v4(去掉单币 200 日线,只留大币 200 日线红旗)",
+         "同 R-v2;200 日线是红旗线、不是机会线 —— 单币自己的 200 日线不再挡;12-01 起纸面前向,真钱不动",
+         "r_money_daily_v4", "dnav", benchmark="core", caveat="与 R-v2 的比法事先写死:≥ 20 张已平仓后,同段钱曲线与回本时间"),
 )
 
 
@@ -215,6 +223,11 @@ async def load_navs() -> tuple[dict[str, pd.Series], dict[str, pd.Series]]:
             pv = df.pivot_table(index="d", columns="arm", values="nav")
             navs[b.id] = pv.get(b.arm)
             bench[b.id] = pv.get(b.benchmark.split(":", 1)[1]) if b.benchmark.startswith("arm:") else core_bench
+        elif b.shape == "dnav":                    # S-960:(d, nav 数值) —— r_money_daily / r_money_daily_v4
+            s = pd.Series([float(r["nav"]) for r in rows if r.get("nav") is not None],
+                          index=pd.to_datetime([r["d"] for r in rows if r.get("nav") is not None]))
+            navs[b.id] = s[~s.index.duplicated(keep="last")].sort_index()
+            bench[b.id] = core_bench
         else:
             idx = pd.to_datetime([r["d"] for r in rows])
             navs[b.id] = pd.Series([float((r["nav"] or {}).get(b.arm, np.nan)) for r in rows], index=idx)

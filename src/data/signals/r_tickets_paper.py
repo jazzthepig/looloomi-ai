@@ -23,8 +23,12 @@ RULE_VERSION = "r_v2_k2.5_gate200"
 #: S-638:钱曲线的参数(f★ = 1%,盯市回撤 −35% 反推;最多同时 10 张)与前向起点(r_tickets_scan 处理的第一天)。
 MONEY_F, MONEY_CAP, MONEY_INCEPTION = 0.01, 10, "2026-10-19"
 MONEY_TABLE = "r_money_daily"
-#: 票与状态(r_tickets_paper / r_tickets_state)由 Postgres 内核自己写;这里只写钱曲线。
-WRITES_TABLES = ("r_money_daily",)
+#: S-960(Jazz 12-01「好的没问题」):v4 纸面前向 —— 同一个内核去掉单币 200 日线、只留大币 200 日线红旗。
+#: 函数 r_tickets_scan_v4 / r_tickets_nav_paper_v4,表 r_tickets_paper_v4 / r_tickets_state_v4 / r_money_daily_v4
+#: (migrations/2026-12-01_r_tickets_v4_paper.sql)。真钱的票源(r_tickets_scan → 执行器)不动。
+V4_RULE_VERSION, V4_INCEPTION, V4_MONEY_TABLE = "r_v4_k2.5_redflag200", "2026-12-01", "r_money_daily_v4"
+#: 票与状态(r_tickets_paper / r_tickets_state 及 _v4)由 Postgres 内核自己写;这里只写钱曲线。
+WRITES_TABLES = ("r_money_daily", "r_money_daily_v4")
 
 
 def target_day(now: Optional[datetime] = None) -> date:
@@ -51,8 +55,8 @@ def interpret(res: Any) -> tuple[str, str, dict]:
     return "error", f"r_tickets_scan 返回 ok = {res.get('ok')!r}", detail
 
 
-def money_rows(curve: Any) -> list[dict]:
-    """纯函数。r_tickets_nav_paper 返回的逐日行 → r_money_daily 行(nav = 权益,ret = 相邻两天之比 − 1)。"""
+def money_rows(curve: Any, inception: str = MONEY_INCEPTION, rule_version: str = RULE_VERSION) -> list[dict]:
+    """纯函数。r_tickets_nav_paper(_v4)返回的逐日行 → r_money_daily(_v4)行(nav = 权益,ret = 相邻两天之比 − 1)。"""
     out: list[dict] = []
     prev: Optional[float] = None
     for r in sorted((c for c in (curve or []) if isinstance(c, dict) and c.get("d") and c.get("equity") is not None),
@@ -61,8 +65,8 @@ def money_rows(curve: Any) -> list[dict]:
         out.append({"d": str(r["d"])[:10], "nav": round(eq, 8), "ret": round(eq / prev - 1, 10) if prev else 0.0,
                     "realized": r.get("realized"), "unrealized": r.get("unrealized"), "open_n": r.get("open_n"),
                     "gross": r.get("gross"), "taken": r.get("taken"), "skipped": r.get("skipped"),
-                    "closed": r.get("closed"), "f": MONEY_F, "cap": MONEY_CAP, "inception": MONEY_INCEPTION,
-                    "rule_version": RULE_VERSION})
+                    "closed": r.get("closed"), "f": MONEY_F, "cap": MONEY_CAP, "inception": inception,
+                    "rule_version": rule_version})
         prev = eq
     return out
 
@@ -93,4 +97,34 @@ async def run_once(now: Optional[datetime] = None) -> dict[str, Any]:
     money = await write_money()
     if not money.get("ok") and status != "error":
         status, reason = "error", f"{reason};钱曲线没写进 {MONEY_TABLE}:{money.get('why')}"
+    return {"status": status, "reason": reason, "detail": {"p_to": p_to.isoformat(), **detail, "money": money}}
+
+
+# ── S-960:v4 纸面前向(只删单币 200 日线;RPC 名写成字面量,schema_manifest 才看得见)──────────────────
+
+async def write_money_v4() -> dict[str, Any]:
+    from src.api.store import supabase_rpc_write
+    from src.data.accounting.forward_lock import write_locked
+    r = await supabase_rpc_write("r_tickets_nav_paper_v4", {"p_f": MONEY_F, "p_cap": MONEY_CAP}, timeout=60.0)
+    if not r.ok:
+        return {"ok": False, "why": f"r_tickets_nav_paper_v4 调用失败:{r.why}"[:300]}
+    rows = money_rows(r.value, inception=V4_INCEPTION, rule_version=V4_RULE_VERSION)
+    if not rows:
+        return {"ok": False, "why": "r_tickets_nav_paper_v4 没有返回任何一天(r_tickets_state_v4 读不到?)"}
+    w = await write_locked(V4_MONEY_TABLE, rows, key=None, on_conflict="d")
+    return {**w, "last_d": rows[-1]["d"], "nav": rows[-1]["nav"], "open_n": rows[-1]["open_n"]}
+
+
+async def run_once_v4(now: Optional[datetime] = None) -> dict[str, Any]:
+    """与 run_once 同一个日程、同一个口径,推进 v4。判活:`select last_d from r_tickets_state_v4` ≥ 前天;
+    `loop_attempt` 里 `_r_tickets_v4_scan`。v4 失败不影响生产那一轮(调用方各自 try)。"""
+    from src.api.store import supabase_rpc_write
+    p_to = target_day(now)
+    r = await supabase_rpc_write("r_tickets_scan_v4", {"p_to": p_to.isoformat()}, timeout=120.0)
+    if not r.ok:
+        return {"status": "error", "reason": f"r_tickets_scan_v4 调用失败:{r.why}"[:400], "detail": {"p_to": p_to.isoformat()}}
+    status, reason, detail = interpret(r.value)
+    money = await write_money_v4()
+    if not money.get("ok") and status != "error":
+        status, reason = "error", f"{reason};钱曲线没写进 {V4_MONEY_TABLE}:{money.get('why')}"
     return {"status": status, "reason": reason, "detail": {"p_to": p_to.isoformat(), **detail, "money": money}}

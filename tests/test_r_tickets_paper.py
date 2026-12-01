@@ -168,3 +168,49 @@ def test_money_table_migration_exists_and_is_lane_readable():
     sql = (ROOT / "migrations" / "2026-10-20_r_money_daily.sql").read_text(encoding="utf-8")
     assert "create table if not exists public.r_money_daily" in sql and "inception    date not null" in sql
     assert "create policy lane_read on public.r_money_daily for select to anon" in sql
+
+
+# ── S-960:v4 纸面前向(去掉单币 200 日线、只留大币红旗)───────────────────────────────────────────
+
+def test_v4_runner_uses_its_own_kernel_tables_and_never_the_production_ones(monkeypatch):
+    from src.api import store
+    from src.api.store_result import StoreResult
+    from src.data.accounting import forward_lock
+    calls, locked = [], []
+
+    async def rpc(fn, payload=None, *, timeout=None):
+        calls.append((fn, payload))
+        if fn == "r_tickets_scan_v4":
+            return StoreResult.ok_(value={"ok": True, "last_done": payload["p_to"], "open_now": 0})
+        return StoreResult.ok_(value=[{"d": "2026-12-01", "equity": 1.0, "open_n": 0}])
+
+    async def lock(table, rows, *, key, on_conflict, **kw):
+        locked.append((table, rows[0]["inception"], rows[0]["rule_version"]))
+        return {"ok": True, "written": len(rows)}
+
+    monkeypatch.setattr(store, "supabase_rpc_write", rpc)
+    monkeypatch.setattr(forward_lock, "write_locked", lock)
+    out = asyncio.run(rt.run_once_v4(datetime(2026, 12, 2, 3, 0, tzinfo=timezone.utc)))
+    assert calls == [("r_tickets_scan_v4", {"p_to": "2026-12-01"}), ("r_tickets_nav_paper_v4", {"p_f": 0.01, "p_cap": 10})]
+    assert locked == [("r_money_daily_v4", "2026-12-01", "r_v4_k2.5_redflag200")]
+    assert out["status"] == "ok"
+    assert "r_money_daily_v4" in rt.WRITES_TABLES and rt.RULE_VERSION == "r_v2_k2.5_gate200"   # 生产版口径不变
+
+
+def test_v4_migration_only_drops_the_coin_200d_line_and_keeps_the_large_cap_red_flag():
+    sql = (ROOT / "migrations" / "2026-12-01_r_tickets_v4_paper.sql").read_text(encoding="utf-8")
+    fn = sql.split("create or replace function public.r_tickets_scan_v4", 1)[1].split("$fn$;", 1)[0]
+    body = fn.split("-- v4:", 1)[1].split("\n", 1)[1]                                  # 跳过那行注释本身
+    assert "c > sma200" not in body and "sma200," not in fn                             # 单币 200 日线去掉
+    assert "style = 'majors'" in fn and "'blocked'" in fn                                   # 大币红旗原样:挡、记 blocked
+    assert "r_tickets_paper " not in fn.replace("r_tickets_paper_v4", "") and "r_tickets_state " not in fn.replace("r_tickets_state_v4", "")
+    assert "hashtext('r_tickets_scan_v4')" in fn and "c > hh40 and dv >= 2 * adv40p" in fn
+    assert "revoke all on function public.r_tickets_scan_v4(date, date) from public, anon, authenticated" in sql
+    assert "create policy lane_read on public.r_money_daily_v4 for select to anon" in sql
+
+
+def test_main_runs_v4_after_production_in_its_own_try():
+    src = (ROOT / "src" / "api" / "main.py").read_text(encoding="utf-8")
+    body = src.split("async def _r_tickets_paper_loop", 1)[1].split("@app.on_event", 1)[0]
+    i_prod, i_v4 = body.index("run_once as _rt_run"), body.index("run_once_v4 as _rt4_run")
+    assert i_prod < i_v4 and body.count('"_r_tickets_v4_scan"') >= 2, "v4 在生产之后、自己的 try、两条路都记 loop_attempt"
