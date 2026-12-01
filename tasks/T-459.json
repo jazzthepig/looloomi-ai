@@ -1,0 +1,29 @@
+{
+  "id": "T-459",
+  "owner": "lane-b",
+  "status": "in_review",
+  "created": "2026-12-01",
+  "title": "复核 S-950(③ 默认该是哪一条加密腿:持有 ① / CIS select / 资金费倾斜;D1 清单加上去)的设计、报数与标准 —— 不重算",
+  "source": "台账 S-950 预注册与「S-950 结果(未复核)」(grep 标题);脚本 `docs/research/s950_default_sim.py`(sha256 前 12 位 840802fb5a5d);结果 `docs/research/s950_results.json`;生产 `src/data/universe/cis_default.py`(chk_weekly / chk_position / leg_nav)、`src/data/universe/flex_alloc.py`(dynamic_mix_nav)、`src/data/allocation/allocator.py`(evidence / cs_halfwidth / MIN_DAYS)、`src/data/evaluation/house_rules.py`(luw_le);`docs/RULEBOOK.md`。",
+  "allowed_paths": [
+    "docs/research/T-459_rule_check.md",
+    "tasks/T-459.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-459_rule_check.md`,逐条答(行号 + 登记原文对照):(a) **标准**:`HOUSE_RULES['rulings']` 是否如实;*_CHK 臂是否只在周日两样齐(周线结构坏 且 稳定币 30 日 ≤ 0)时离场、下周一起生效,没有价格一到就动的路径;回本时间是否只用 `house_rules.luw_le`;(b) 账户:是否与生产 `cis_default` 同写法(固定 T25、dynamic_mix_nav、21 日、20bp、现金 0、股 / 金持有);三条加密腿是否读对表与臂(core_u_replay / cis_a1_u_replay / fund_a1_u_replay);清单是否用在各条腿自己的净值上、日历日周日判;(c) q1 / q2 / q3 的实现逐条对照预注册(含三值、q1 的方向、q3 的 0.02 容差);L3 预览是否就是生产 `evidence()` 的口径(前向臂对 ① 的日超额、MIN_DAYS、mu_lo_cs);(d) 报数:台账结果段每个数与 JSON 一致;「更正:l3-v3 每天判、12-05 不是判定日」是否与 `allocator.py` 文档(l3-v3 / S-514)一致;(e) varies 有没有漏写或虚报(例如 core_u_replay 从 2023-01-02 才有 ⇒ 清单前 10 周是持有)。② 不重跑、不改脚本、不评价结果、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ + 一句。",
+    "expect": "T-459_rule_check.md;卡 in_review,推 lane-b/T-459。"
+  },
+  "prior_value": "S-950 回答 Jazz 的问题「CIS select 没过 L3 时默认是否回到持有 ①」;口径或报数错一处,默认就选错了。",
+  "notes": "2026-12-01 lane-b 复核完(不重跑/不改脚本/不评价结果/不登情景)。产物 docs/research/T-459_rule_check.md。(a) 标准 ✓ —— rulings 四条如实且与代码相符(脚本 :37-40);清单只在周日两样齐进场、退出=结构修好且(稳定币>0 或 主动买盘≥0.5)、周日读数下周一生效、无价格触发路径(cis_default.py:57-84,脚本 :92-108 直接调生产函数);回本时间只用 house_rules.luw_le(脚本 :28/:119/:126,本地 luw() 与 s940_multi_asset.py:171-182 逐行相同)。(b) 账户 ✓ —— 同生产(cis_default.py:153 → project_x.py:109-114 → flex_alloc.dynamic_mix_nav + BASE_T25);21 日 / 20bp / 现金 0 / 股金持有全对上;CORE=multiplier_daily.core_u_replay、CIS=cis_tilt_daily.cis_a1_u_replay(与生产同臂)、FUND=fund_a1_u_replay(△脚本没写表名,实为 cis_tilt_daily);三臂在库各 1429 行、均自 2023-01-02 起;清单用在各腿自己的净值上、日历日周日判。(c) ✓ —— q1/q2/q3 与登记逐项对应(含三值、方向、0.02 容差、对 CORE 与 CIS 各判一次);L3 预览 = 生产 evidence()(日超额 / MIN_DAYS=20 / mu_lo_cs>0),用生产函数从库里复算与 JSON 逐位相同(cis n=48 mu=+4.27% 下界 −15.24%;fund n=34 mu=+7.51% 下界 −19.39%);△两处口径偏差:①预览前向止于 11-29(库里到 11-30),生产今天读数 n=49/35、mu=+3.8%/+6.6%、下界 −15.3%/−19.5%,判定同为不放;②预览基准是 core_u_replay,生产 ① 是 core_cap_daily/cap_a1_u,但 10-12→11-30 两者累计同为 −27.805%(逐位相同),基准等价。(d) 报数 ✓ —— 台账结果段每个数与 JSON 一致(年化/回撤/回本 410@10-06、408@10-08、CHK 23.4/−14.1 等;分段 ln;D 段回本 197 对 127;判定三值;L3 48/+4.3/−15.2、34/+7.5/−19.4;防守 5 段逐段相同);「更正:l3-v3 每天判、12-05 不是判定日」与 allocator.py:10-12/:25/:30/:50/:60 一致,过时出处确为 cis_tilt.py:22 的 l3-v2。(e) varies △ —— 四条都带 S-编号且与登记一致、无虚报;漏写 4 项:①CHK 臂「进出 10bp 成本」②清单 10 周热身(chk_weekly j<9 不判 ⇒ 三臂同起 2023-01-02,2023-01-08…03-05 不判,清单前约 10 周 = 持有腿,首段防守 2023-06-04)③退出防守的另一半条件 ④L3 预览的前向窗口/基准/截止日(≠ 账户窗口 11-20)。未做完:三条回放腿的账户级数字未逐位复算(数据 s950_data.json 私有且不在仓库,本卡不重跑登记的模拟);未逐字比 s928_bear_playbook.py 的 D1 原文(脚本用的是生产 cis_default.chk_weekly)。"
+}
