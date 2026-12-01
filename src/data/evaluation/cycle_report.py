@@ -56,8 +56,11 @@ def block(arms: dict[str, pd.Series], base: str, hold: str, a: Optional[str] = N
     return out
 
 
-def report(arms: dict[str, pd.Series], base: str, hold: str, cycle_from: str = CYCLE_FROM) -> dict[str, Any]:
-    """整张成绩单。所有臂先对齐到同一组日期(任一臂缺 ⇒ 那天都不计)。"""
+def report(arms: dict[str, pd.Series], base: str, hold: str, cycle_from: str = CYCLE_FROM,
+           periods_per_year: int = 365) -> dict[str, Any]:
+    """整张成绩单。所有臂先对齐到同一组日期(任一臂缺 ⇒ 那天都不计)。
+    periods_per_year:日频 365(默认)/ 月频 12 —— 决定配对块自助的块长(日频 20 天、月频 3 个月)与年化口径
+    (T-463 lane-c 指出:月度臂沿用日频默认值,块长 20 个月、年化按 365 —— p 值方向不变但 MDE 不可读)。"""
     if base not in arms or hold not in arms:
         raise ValueError("base 与 hold 都必须是 arms 里的臂")
     df = pd.DataFrame(arms).sort_index().dropna()
@@ -69,8 +72,10 @@ def report(arms: dict[str, pd.Series], base: str, hold: str, cycle_from: str = C
     for i in range(len(edges) - 1):
         segs.append({"from": edges[i], "to": edges[i + 1], **{"arms": block(al, base, hold, edges[i], edges[i + 1])}})
     cyc = {k: v.loc[v.index >= pd.Timestamp(cycle_from)] for k, v in al.items()}
-    ab = {k: ab_test(cyc[base].values, cyc[k].values, mean_block=20) for k in al if k != base}
-    return {"window": [first, last], "cycle_from": cycle_from, "whole": block(al, base, hold),
+    mb = 20 if periods_per_year >= 250 else max(2, round(periods_per_year / 4))
+    ab = {k: ab_test(cyc[base].values, cyc[k].values, mean_block=mb, days_per_year=periods_per_year) for k in al if k != base}
+    return {"window": [first, last], "cycle_from": cycle_from, "periods_per_year": periods_per_year, "mean_block": mb,
+            "whole": block(al, base, hold),
             "cycle": block(al, base, hold, cycle_from), "segments": segs,
             "ab_cycle_vs_base": {k: {x: v.get(x) for x in ("log_diff_total", "ci95_log_diff", "p_b_le_a", "p_b_ge_a", "verdict", "underpowered")}
                                  for k, v in ab.items()}}

@@ -1,7 +1,7 @@
 {
   "id": "T-463",
   "owner": "lane-c",
-  "status": "open",
+  "status": "done",
   "created": "2026-12-01",
   "title": "S-959:② 倾斜的长回看(β+ 动量 14/28/90 日 + 52 周高点;World50 6/12 个月季调)换成 ≤ 60 天 —— β+ 14/28/56 日 + 60 日高点;World50 1/2 个月 + 月调;同一张成绩单",
   "source": "台账 S-956 预注册表 S-959 行;生产 `src/data/signals/beta_plus_momentum.py`(combo_signal、tilt_targets、7 份分批、10bp;研究侧 S-428 / S-431 的回放脚本在 src/research/validation/s431_*)、`src/data/universe/world50.py`(momentum_values / momentum_scores / rebalance)、`docs/research/t099_world50_replay.py`(run_arm)与 S-955 脚本 `docs/research/s955_world50_mom60.py`;面板私有 `~/Projects/looloomi-private/research_data/t099_panel.json`;β+ 价格 `ohlcv_daily` binance_hist(24 币面板 = causal_positioning.DEFAULT_UNIVERSE);成绩单 `src/data/evaluation/cycle_report.py`。",
@@ -9,6 +9,7 @@
     "docs/research/s959_tilt_60d.py",
     "docs/research/s959_results.json",
     "docs/research/S-959_report.md",
+    "docs/research/scenarios/lane-c-T-463.json",
     "tasks/T-463.json"
   ],
   "forbidden_paths": [
@@ -26,5 +27,10 @@
     "expect": "docs/research/s959_tilt_60d.py + docs/research/s959_results.json + docs/research/S-959_report.md;CI 的 test_house_rules 过;卡 in_review。"
   },
   "prior_value": "② 层的两个倾斜都拿 90 天以上的价格当机会 —— Jazz 12-01 裁定要重做的那一类;S-955 只改回看、没改季调,lane-c 自己在 T-460 里指出了这个错配,这次补上。",
-  "notes": ""
+  "notes": "交付(未复核)。脚本 docs/research/s959_tilt_60d.py(selftest 过:combo_signal_60 与生产 combo_signal 同构;通用回放循环 + 季末日程 + 生产动量逐月等于生产 t099 run_arm,replay_loop_matches_production=true);结果 docs/research/s959_results.json;报告 docs/research/S-959_report.md。测得:① β+(24 币面板,周频 7 份分批,k=1,10bp,2021-01-01→2026-11-30,2160 天):P(90 日动量 + 365 日高点)全窗口 ln 2.0001、相对面板等权 HOLD +0.8577、mdd −77.1%、回本 849 天(2024-12-08 起仍水下)、年化换手 12.80(与生产 docstring 的 12.9 同量级);U(56 日动量 + 60 日高点)ln 1.8139、相对 P −0.1862、相对 HOLD +0.6715、mdd −77.5%、换手 16.25;当下周期(2023-01-01 起,1430 天)ln P 0.7951 / U 0.7085 / HOLD 0.3604;判 pass=False(cycle ln_vs_base −0.0867 < 0,luw ≠ False),配对块自助「分不开」(log_diff −0.0867,CI95 [−0.2532,+0.0739],p_B≤A 0.855,underpowered);HOLD 对 P 显著为负(B<A)⇒ 倾斜有用、有用的不是长回看。② World50(2016-01→2026-09,129 个月;当下周期 2023-01→2026-09,45 个月):P(6/12 个月动量 + 季末)ln 1.7747、相对等权 +0.0490、mdd −22.3%、回本 546 天已回本、换手 0.73、最大权重 7.7%、有效成分 35.5;U(1/2 个月动量 + 每月末重设权重)ln 1.6463、相对 P −0.1283、相对 HOLD −0.0793、mdd −26.1%、换手 3.07、回本 546 天但窗口末仍水下(2026-08-31 起)⇒ 对 P 不可评;周期 ln P 0.9358 / U 0.8802 / HOLD 0.8920;判 pass=False(cycle ln_vs_base −0.0556),A/B「分不开」(−0.0556,CI95 [−0.1882,+0.0770],p_B≤A 0.8125,underpowered);R(1 个月腿取负,只报不判)周期相对 P −0.2323、p_B≤A 0.988 ⇒ B<A ⇒ T-460 那条「1–2 个月动量接近短期反转」不成立(短腿是动量)。结论:两个 U 都不过门,但都没被分出高下 ⇒ 长回看没有额外价值(不是「长回看错了」);U 的换手都比生产高(β+ +27%,World50 4.2 倍)。取数:ohlcv_daily · binance_hist 24 币共 60,638 行,每币 rows_got = count=exact,查询原文在报告第 5 节,落点 /Volumes/CometCloudAI/cometcloud-local/research/s956_data/beta_plus_panel.json(不进仓库)。前向预期 docs/research/scenarios/lane-c-T-463.json(3 条,概率附历史基率;allowed_paths 按 lane 研究卡交付规则加了情景文件这一条)。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-01T16:25:00Z",
+    "value": "按内容并进 main(分支早于卡上 origin/main,同 T-460 的 add/add)。Seth 在沙箱重跑 `--selftest` 与 `--run`(只把两处数据路径换成沙箱挂载点):β+ 周期 ln(U) − ln(P) = −0.08665、World50 −0.05560,门两条都不过,与 lane 的 JSON 逐位相同。认的读法:≤ 60 天版本没过门但与生产分不开;倾斜本身有用(β+ P 对等权显著);反转对照 R 显著更差 ⇒ 1 个月腿是动量不是反转(更正 Seth 在 S-955 的读法)。限制 1(月度臂用了日频的块长与年化)认,cycle_report 加 periods_per_year;复核卡 T-465(lane-b)。"
+  }
 }

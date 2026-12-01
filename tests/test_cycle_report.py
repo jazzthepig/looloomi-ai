@@ -45,6 +45,17 @@ def test_gate_is_the_preregistered_formula():
     assert C.is_finite_report(rep)
 
 
+def test_monthly_series_get_monthly_blocks():
+    """T-463:月度臂不能沿用日频的块长(20)与年化(365)。"""
+    idx = pd.DatetimeIndex([pd.Timestamp(y, m, 1) + pd.offsets.MonthEnd(0) for y in range(2016, 2027) for m in range(1, 13)])
+    idx = idx[idx <= "2026-09-30"]
+    rng = np.random.default_rng(12)
+    h = pd.Series(rng.normal(0.01, 0.04, len(idx)), index=idx)
+    rep = C.report({"P": h * 0.9, "U": h, "HOLD": h}, base="P", hold="HOLD", periods_per_year=12)
+    assert rep["mean_block"] == 3 and rep["periods_per_year"] == 12
+    assert C.report(_arms(), base="P", hold="HOLD")["mean_block"] == 20
+
+
 def test_report_refuses_missing_base_or_hold():
     arms = _arms()
     try:
