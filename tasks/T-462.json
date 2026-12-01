@@ -1,0 +1,30 @@
+{
+  "id": "T-462",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "S-958:③ 敞口族的 200 日线机会用法(mult_v1 / q_slow / R6 / flex 天气)换成 E60 —— 敞口 ∈ {0, 0.5, 1},60 日收益 × 稳定币 30 日,200 日线只减;同一张成绩单",
+  "source": "台账 S-956 预注册表 S-958 行;生产 `src/data/signals/multiplier.py`(multiplier()、apply_multiplier、q_exposures / _majors_gate 的 q_slow、build_rows_tom)、`src/data/signals/state_arms.py`(r6_exposure)、`src/data/universe/flex_alloc.py`(weather_of)、`src/data/universe/cis_default.py`(chk_weekly / chk_position = D1 清单);① 净值 `multiplier_daily` arm `core_u_replay`;状态 `state_daily`(entity panel:dist_200、vol_pct_3y、stable_supply_30d、funding_7d_ann);成绩单 `src/data/evaluation/cycle_report.py`。",
+  "allowed_paths": [
+    "docs/research/s958_exposure_e60.py",
+    "docs/research/s958_results.json",
+    "docs/research/S-958_report.md",
+    "tasks/T-462.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "**共同口径(S-956 预注册,台账 grep「S-956 — 整体升级」)**:① 脚本开头 `HOUSE_RULES`(layer / ruler / uses 含 \"CYCLE\" / rulings 四条 / varies 带 S-编号 / **lookbacks 逐个窗口 (天数, 作用)**),`python3 -m pytest tests/test_house_rules.py` 必须过 —— > 60 天的窗口只能是 veto / reduce / warn / risk_scale / data_gate / describe;② 成绩单只用 `src/data/evaluation/cycle_report.report(arms, base=生产版, hold=持有①)` 与 `cycle_report.gate(rep, 升级版)`,回本时间只经它(内部是 house_rules.underwater + luw_le),**不自己写尺**;③ 数据只读 lane 可读的表(src/api/lane_read_allowlist.json),**取数的查询原文写进报告**;拉下来的数据放 `/Volumes/CometCloudAI/cometcloud-local/research/s956_data/`,不进仓库;永续一律扣资金费;④ 只跑登记的那一个升级版(加登记里写明「只报不判」的对照),**不搜窗口、不调参数、不加变体**;结果判不过就写清差在哪,不重跑;⑤ 不改 src/ 的生产代码(升级版写在脚本里,复用生产函数的地方 import 生产函数)。 ① 写 `docs/research/s958_exposure_e60.py`:臂 P = mult_v1(生产 `multiplier()`,d 收盘定、d+1 生效,作用在 ① 上,成本 / 资金费同 apply_multiplier)、U = **E60**(d 收盘:① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0,否则 1;① 在 200 日线下再 × 0.5;d+1 生效;换敞口 10bp;敞口 ≤ 1,不加杠杆)、HOLD = 持有 ①;只报不判的对照:q_slow、R6(`r6_exposure`,−0.3 空头照生产)、D1 清单(`chk_weekly` + `chk_position`)。② `cycle_report.report(arms, base='P', hold='HOLD')` + `gate(rep, 'U')`,写 `docs/research/s958_results.json`。③ `docs/research/S-958_report.md`:表、判、E60 在 S-951 每个事件段里的敞口路径(段起点敞口、段内平均敞口)、查询原文;标「未复核」。④ 卡置 in_review,推 lane-b/T-462。",
+    "expect": "docs/research/s958_exposure_e60.py + docs/research/s958_results.json + docs/research/S-958_report.md;CI 的 test_house_rules 过;卡 in_review。"
+  },
+  "prior_value": "③ 层里 200 日线是「加」的理由(上方 ⇒ 1.3、上方不许减)—— 正是 Jazz 12-01 说的机会线用法,也是 0c 的门控加杠杆;E60 是按裁定写的唯一替代版。",
+  "notes": ""
+}

@@ -1,0 +1,30 @@
+{
+  "id": "T-463",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "S-959:② 倾斜的长回看(β+ 动量 14/28/90 日 + 52 周高点;World50 6/12 个月季调)换成 ≤ 60 天 —— β+ 14/28/56 日 + 60 日高点;World50 1/2 个月 + 月调;同一张成绩单",
+  "source": "台账 S-956 预注册表 S-959 行;生产 `src/data/signals/beta_plus_momentum.py`(combo_signal、tilt_targets、7 份分批、10bp;研究侧 S-428 / S-431 的回放脚本在 src/research/validation/s431_*)、`src/data/universe/world50.py`(momentum_values / momentum_scores / rebalance)、`docs/research/t099_world50_replay.py`(run_arm)与 S-955 脚本 `docs/research/s955_world50_mom60.py`;面板私有 `~/Projects/looloomi-private/research_data/t099_panel.json`;β+ 价格 `ohlcv_daily` binance_hist(24 币面板 = causal_positioning.DEFAULT_UNIVERSE);成绩单 `src/data/evaluation/cycle_report.py`。",
+  "allowed_paths": [
+    "docs/research/s959_tilt_60d.py",
+    "docs/research/s959_results.json",
+    "docs/research/S-959_report.md",
+    "tasks/T-463.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "**共同口径(S-956 预注册,台账 grep「S-956 — 整体升级」)**:① 脚本开头 `HOUSE_RULES`(layer / ruler / uses 含 \"CYCLE\" / rulings 四条 / varies 带 S-编号 / **lookbacks 逐个窗口 (天数, 作用)**),`python3 -m pytest tests/test_house_rules.py` 必须过 —— > 60 天的窗口只能是 veto / reduce / warn / risk_scale / data_gate / describe;② 成绩单只用 `src/data/evaluation/cycle_report.report(arms, base=生产版, hold=持有①)` 与 `cycle_report.gate(rep, 升级版)`,回本时间只经它(内部是 house_rules.underwater + luw_le),**不自己写尺**;③ 数据只读 lane 可读的表(src/api/lane_read_allowlist.json),**取数的查询原文写进报告**;拉下来的数据放 `/Volumes/CometCloudAI/cometcloud-local/research/s956_data/`,不进仓库;永续一律扣资金费;④ 只跑登记的那一个升级版(加登记里写明「只报不判」的对照),**不搜窗口、不调参数、不加变体**;结果判不过就写清差在哪,不重跑;⑤ 不改 src/ 的生产代码(升级版写在脚本里,复用生产函数的地方 import 生产函数)。 ① 写 `docs/research/s959_tilt_60d.py`,两部分:(β+)P = 生产 combo_signal(周频 7 份分批、k = 1、10bp),U = 同一个核只把 90 日换 56 日、52 周高点(365 天)换 60 日高点,HOLD = 面板等权持有(同日程同成本)—— 日收益进 `cycle_report.report(arms, base='P', hold='HOLD')`;(World50)P = 现行(6 / 12 个月、季调)、U = 1 / 2 个月 + **每月末**重设权重(其余同 S-955:波动尺度、资格、选成分、成本)、HOLD = 等权 EW;另报反转对照 R = 1 个月动量取负(只报不判);月收益序列转成月末日期的 pd.Series 进 `cycle_report.report`。两部分各 `gate(rep, 'U')`,写 `docs/research/s959_results.json`。② `docs/research/S-959_report.md`:两张表、两个判、年化换手、查询原文;标「未复核」。③ 卡置 in_review,推 lane-c/T-463。",
+    "expect": "docs/research/s959_tilt_60d.py + docs/research/s959_results.json + docs/research/S-959_report.md;CI 的 test_house_rules 过;卡 in_review。"
+  },
+  "prior_value": "② 层的两个倾斜都拿 90 天以上的价格当机会 —— Jazz 12-01 裁定要重做的那一类;S-955 只改回看、没改季调,lane-c 自己在 T-460 里指出了这个错配,这次补上。",
+  "notes": ""
+}

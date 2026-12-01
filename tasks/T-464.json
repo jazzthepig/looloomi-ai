@@ -1,0 +1,29 @@
+{
+  "id": "T-464",
+  "owner": "lane-a",
+  "status": "open",
+  "created": "2026-12-01",
+  "title": "复核 S-956(R-v2 单票的 200 日线换角色,3 × 2 格,全历史、扣资金费、账户口径)的设计、内核一致性、报数与标准 —— 不重算",
+  "source": "台账「S-956 — 整体升级」预注册与「S-956 结果(未复核)」(grep 标题);脚本 `docs/research/s956_rv2_cycle.py`;结果 `docs/research/s956_results.json`;取数原文私有 `~/Projects/looloomi-private/research_data/s956_candidates.sql`(sha 4a0addb0e067)与 `.json`;单票核 `docs/research/s954_rv2_no200.py`(ticket_path,T-460 已对过);成绩单 `src/data/evaluation/cycle_report.py`;尺 `src/data/evaluation/house_rules.py`(underwater、luw_le、CYCLE、RV2);生产内核 `migrations/2026-11-05_r_tickets_validated_universe.sql`。",
+  "allowed_paths": [
+    "docs/research/T-464_rule_check.md",
+    "tasks/T-464.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-464_rule_check.md`,逐条答(行号 + 登记原文 / SQL 原文对照):(a) **标准**:问题 0、rulings、**lookbacks 申报是否如实**(每个窗口的天数与作用,> 60 天的是否只做 veto / data_gate);门是否就是 `cycle_report.gate`;(b) **取数**:s956_candidates.sql 与生产窗口函数逐项同(sma20 / sma200 / atr14 / adv30 / adv40p / hh40 / ll40 / dd365 / mindd120 / rn ≥ 220 / qv / c > 0 / 宇宙);r60 与大币 m60 的算式;截断规则(止损触及 / 立旗后下一根 / 121 根)不会截掉出场那根;资金费 = binance_perp 8h 平均 × 次数;(c) **账户**:10 槽位先到先得、0.75% 风险、80% 名义上限、进出各 0.2%、逐日按收盘记账、资金费只扣持有到收盘的那几根 —— 逐行对 `account()`;HOLD 用大币指数替身是否写明;(d) 报数:台账结果表每个数与 JSON 一致;(e) 读法 1 – 5 是否被数据支撑或过度(尤其 2「单币 200 日线几乎没有边际价值」与 5「不是登记的 U,不能直接用」);限制有没有漏。② 不重跑、不改脚本、不登情景。③ 最终回复只贴 (a) – (e) 各一行 ✓ / ✗ / △ + 一句。",
+    "expect": "T-464_rule_check.md;卡 in_review,推 lane-a/T-464。"
+  },
+  "prior_value": "S-956 决定真钱 R-v2 的两道 200 日线留哪一道;读错一处,改的方向就反了。",
+  "notes": ""
+}
