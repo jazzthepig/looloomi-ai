@@ -9,8 +9,10 @@
 生产版 P = 生产 `multiplier()`(mult_v1 规则:200 日线上 + 平静 ⇒ 1.3;下行 + 不平静 ⇒ 0.7;其余 1.0),d 收盘定、d+1 生效,
     作用在 ①(cap_a1_u,`multiplier_daily` arm `core_u_replay`)上,成本 / 资金费同生产 `apply_multiplier`。
 升级版 U = **E60**:敞口 ∈ {0, 0.5, 1} —— d 收盘:① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1;① 在 200 日线(红旗)下再 × 0.5(只减);
-    d+1 生效;换敞口 10bp;敞口 ≤ 1。
-对照(只报不判):q_slow(ⓠ q 的慢闸)、R6(三态敞口,−0.3 空头照生产)、D1 清单(S-928 周线结构 + 稳定币 30 日)。
+    d+1 生效;换敞口 10bp;敞口 ≤ 1。**红旗读 ① 自己的 200 日净值均线**(nav.rolling(200, min_periods=200).mean(),
+    d 收盘定、d+1 生效;窗未满 200 天 ⇒ 读不到 ⇒ 不当成红旗(同生产 `multiplier()`「读不到状态 ⇒ 不当成信号」的读法))。
+对照(只报不判):q_slow(ⓠ q 的慢闸)、R6(三态敞口,−0.3 空头照生产)、D1 清单(S-928 周线结构 + 稳定币 30 日)、
+    U_state200(上一版的读法 —— 红旗读 state 的 dist_200;只报不判,是读法对照不是候选)。
 尺:同一张成绩单 `cycle_report.report(arms, base='P', hold='HOLD')` + `gate(rep, 'U')`;回本时间只经 house_rules(不自己写尺)。
 
 用法(仓库根目录):python3 docs/research/s958_exposure_e60.py
@@ -46,14 +48,23 @@ HOUSE_RULES = {
     },
     "varies": {
         "③ 敞口规则": "S-958:E60 —— 敞口 ∈ {0, 0.5, 1}(① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1;200 日线(红旗)下再 × 0.5);换掉生产 mult_v1 的 0.7/1.0/1.3",
+        "U 的红旗读法": "S-958(§Seth-1201f 第 2 条 · 修读法不是调参数):红旗读 **① 自己的 200 日净值均线**(nav.rolling(200, min_periods=200).mean()),"
+                        "d 收盘定、d+1 生效;state 的 dist_200 降为只报不判的对照臂 U_state200",
         "P 的长窗口(只读)": "S-956:P = 生产 mult_v1 原样(200 日线上 ⇒ 1.3、3 年分位定平静)—— 那是登记要换掉的违规版;本脚本不新增 > 60 天的机会用窗口",
     },
     "lookbacks": {
         "r60_①": (60, "reduce"),
         "stable30": (30, "reduce"),
-        "dist_200": (200, "reduce"),
-        "vol_pct_3y_只在P里": (1095, "describe"),
+        "own_ma200_①": (200, "reduce"),
     },
+    "base_lookbacks": {
+        "base_p_dist_200": (200, "add"),
+        "base_p_vol_pct_3y": (1095, "risk_scale"),
+    },
+    "base_lookbacks_note": "报不判:被测基线 P 自己的长窗口(state 的 dist_200 200 天当机会线 ⇒ 1.3「add」;3 年波动分位 1095 天定平静「risk_scale」)"
+                            "申报在 base_lookbacks,不进 lookbacks 的 CI 咬合(T-465 §需要@seth 第 4 条:这不等于 P 没问题 —— "
+                            "P 本人仍在周期裁定的违规类里,只是这次不判);state 的 dist_200 在本脚本里只出现在只报不判的对照臂 "
+                            "U_state200(读法对照,不是候选)",
 }
 assert CYCLE["lookback_max_d"] == 60
 
@@ -88,15 +99,18 @@ async def pull(name: str) -> list[dict]:
 
 # ── E60(登记的那一个升级版;只此一处新写规则)──────────────────────────────
 
-def e60_exposure(r60: pd.Series, stable30: pd.Series, dist_200: pd.Series) -> pd.Series:
+def e60_exposure(r60: pd.Series, stable30: pd.Series, red: pd.Series) -> pd.Series:
     """E60:d 收盘定的敞口 ∈ {0, 0.5, 1}。读不到状态 ⇒ 不当成信号(同生产 `multiplier()` 的读法)。
 
-    ① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1。① 在 200 日线(红旗)下再 × 0.5(只减)。
+    ① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1。红旗只减(× 0.5)。
+    `red` 由调用方按**读法**给(TRUE = 在 200 日线下):
+      - 判定版:① 自己的 200 日净值均线(nav < nav.rolling(200, min_periods=200).mean());
+      - 只报不判的对照 U_state200:state 的 dist_200 < 0。
     """
     drain = (r60.notna() & (r60 < 0) & stable30.notna() & (stable30 <= 0))
     base = pd.Series(np.where(drain, 0.0, 1.0), index=r60.index, dtype=float)
-    red = dist_200.notna() & (dist_200 < 0)
-    return (base * np.where(red, 0.5, 1.0)).astype(float)
+    flag = red.reindex(r60.index).fillna(False).astype(bool)
+    return (base * np.where(flag, 0.5, 1.0)).astype(float)
 
 
 def main() -> None:
@@ -134,16 +148,27 @@ def main() -> None:
     # ① 的 60 日收益(用我们持有的这条 ① 的净值;日历日)
     r60 = (nav / nav.shift(60) - 1.0)
 
+    # ① 自己的 200 日净值均线(红旗;d 收盘定、d+1 生效;窗未满 200 天 ⇒ 读不到 ⇒ 不当成红旗)
+    own_ma200 = nav.rolling(200, min_periods=200).mean()
+    red_own = (nav < own_ma200) & own_ma200.notna()
+
     # P = 生产 mult_v1 规则作用在 ① 上
     m_prod_at = pd.Series({d: MUL.multiplier(st["dist_200"].get(d, np.nan), st["vol_pct_3y"].get(d, np.nan))
                            for d in days}, dtype=float)
     m_prod = m_prod_at.shift(1, freq="D")
     p_ret = MUL.apply_multiplier(core_ret, m_prod, funding)["ret"]
 
-    # U = E60
-    m_u_at = e60_exposure(r60.reindex(days), stable30.reindex(days, method="ffill"), dist_200.reindex(days, method="ffill"))
+    # U = E60(红旗读 ① 自己的 200 日线)
+    m_u_at = e60_exposure(r60.reindex(days), stable30.reindex(days, method="ffill"), red_own.reindex(days))
     m_u = m_u_at.shift(1, freq="D")
     u_ret = MUL.apply_multiplier(core_ret, m_u, funding, lo=0.0, hi=1.0)["ret"]
+
+    # 只报不判的对照 U_state200:同一套 E60,红旗改读 state 的 dist_200(上一版的读法 —— 读法对照,不是候选)
+    dist200_ff = dist_200.reindex(days, method="ffill")
+    red_state = (dist200_ff < 0) & dist200_ff.notna()
+    m_u_state_at = e60_exposure(r60.reindex(days), stable30.reindex(days, method="ffill"), red_state)
+    m_u_state = m_u_state_at.shift(1, freq="D")
+    u_state_ret = MUL.apply_multiplier(core_ret, m_u_state, funding, lo=0.0, hi=1.0)["ret"]
 
     # 对照(只报不判)
     # q_slow:ⓠ 的 q(mark_date ≤ d 的最近一条)+ majors 200 日线闸门(m = max(q, 1) 当 majors 在线上)
@@ -172,12 +197,13 @@ def main() -> None:
     # ── 成绩单(同一张)──
     rep = CR.report({"P": p_ret, "U": u_ret, "HOLD": hold}, base="P", hold="HOLD")
     gate = CR.gate(rep, "U")
-    rep_ctrl = CR.report({"P": p_ret, "U": u_ret, "HOLD": hold, "R6": r6_ret, "D1": d1_ret}, base="P", hold="HOLD")
+    rep_ctrl = CR.report({"P": p_ret, "U": u_ret, "HOLD": hold, "R6": r6_ret, "D1": d1_ret,
+                          "U_state200": u_state_ret}, base="P", hold="HOLD")
     rep_q = CR.report({"P": p_ret.loc[q_seg.index], "U": u_ret.loc[q_seg.index], "HOLD": hold.loc[q_seg.index],
                         "q_slow": q_ret}, base="P", hold="HOLD")
 
     # 事件段里的敞口路径
-    m_eff = {"P": m_prod.reindex(days), "U": m_u.reindex(days)}
+    m_eff = {"P": m_prod.reindex(days), "U": m_u.reindex(days), "U_state200": m_u_state.reindex(days)}
     seg_path = []
     for seg in rep["segments"]:
         a, b = pd.Timestamp(seg["from"]), pd.Timestamp(seg["to"])
@@ -190,19 +216,24 @@ def main() -> None:
         seg_path.append(row)
 
     # 诊断:两条 60 日读法、两套 200 日读法、缺失覆盖
-    own_ma200 = nav.rolling(200, min_periods=1).mean()
-    own_red = nav < own_ma200
-    state_red = dist_200.reindex(days, method="ffill") < 0
-    both = own_red.notna() & state_red.notna()
+    own_ma200_min1 = nav.rolling(200, min_periods=1).mean()      # 诊断用:min_periods=1 与 200 的旗差几天
+    red_own_min1 = (nav < own_ma200_min1) & own_ma200_min1.notna()
+    state_avail = dist200_ff.notna()
     diag = {
         "days_total": int(len(days)),
         "stable30_missing_days": int(stable30.reindex(days, method="ffill").isna().sum()),
         "funding_missing_days": int(funding.reindex(days, method="ffill").isna().sum()),
         "r60_missing_days": int(r60.isna().sum()),
-        "state_red_vs_own200ma_disagree_days": int((own_red.reindex(days) != state_red)[both].sum()),
+        "own_ma200_warmup_days_no_flag": int(own_ma200.isna().sum()),
+        "state_dist200_missing_days": int((~state_avail).sum()),
+        "red_flag_days_own200ma": int(red_own.sum()),
+        "red_flag_days_state_dist200": int(red_state.sum()),
+        "state_red_vs_own200ma_disagree_days": int((red_own != red_state)[state_avail].sum()),
+        "own200ma_min1_vs_min200_flag_disagree_days": int((red_own_min1 != red_own).sum()),
         "mom60_state_vs_own_r60_sign_disagree_days": int((np.sign(mom60_state.reindex(days, method="ffill"))
                                                             != np.sign(r60))[mom60_state.reindex(days, method="ffill").notna() & r60.notna()].sum()),
         "u_exposure_counts": {str(k): int(v) for k, v in m_u_at.value_counts().items()},
+        "u_state200_exposure_counts": {str(k): int(v) for k, v in m_u_state_at.value_counts().items()},
         "p_exposure_counts": {str(k): int(v) for k, v in m_prod_at.value_counts().items()},
         "r6_days_short": int((r6_pos < 0).sum()),
         "d1_days_in_cash": int((d1_pos == 0).sum()),
@@ -220,11 +251,17 @@ def main() -> None:
                                       "inception_id": "eq.c2_q_v1", "void_reason": "is.null", "order": "mark_date.asc"}}},
                  "rows": {"core_u_replay": len(core_rows), "state": len(state_rows), "q": len(q_rows)}},
         "arms": {"P": "生产 mult_v1 规则(multiplier())作用在 ①(cap_a1_u)上,敞口 0.7–1.3,d 收盘定 d+1 生效",
-                 "U": "E60:敞口 ∈ {0, 0.5, 1}(① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1;200 日线下 × 0.5)",
+                 "U": "E60:敞口 ∈ {0, 0.5, 1}(① 的 60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1;"
+                      "① 在**自己的 200 日净值均线**下 × 0.5)",
                  "HOLD": "持有 ①(core_u_replay)",
                  "q_slow": "ⓠ 的 q + majors 200 日线慢闸(只报不判)",
-                 "R6": "生产三态敞口 r6_exposure(−0.3 空头;只报不判)",
-                 "D1": "S-928 D1 清单 chk_weekly + chk_position(只报不判)"},
+                 "R6": "生产三态敞口 r6_exposure(−0.3 空头;只报不判)—— 本脚本把它作用在 ① 的净值上;"
+                        "**生产那条作用在 BTC 上**(老读法),两者不是同一条序列",
+                 "D1": "S-928 D1 清单 chk_weekly + chk_position(只报不判)",
+                 "U_state200": "上一版的 E60 读法:红旗读 state 的 dist_200(只报不判 —— 读法对照,不是候选)"},
+        "red_flag_reading": "U 的红旗读 ① 自己的 200 日净值均线(nav.rolling(200, min_periods=200).mean()),d 收盘定、d+1 生效;"
+                             "窗未满 200 天 ⇒ 读不到 ⇒ 不当成红旗(同生产 multiplier()「读不到状态 ⇒ 不当成信号」);"
+                             "state 的 dist_200 只出现在只报不判的对照臂 U_state200",
         "report_main": rep, "gate_U": gate, "report_controls": rep_ctrl, "report_q_slow": rep_q,
         "exposure_path": seg_path, "diagnostics": diag,
     }
@@ -241,7 +278,7 @@ def main() -> None:
                   f"uw={v['underwater']['days']}d censored={v['underwater']['censored_from']}")
     print("[门 gate(rep,'U')]", gate)
     print("[对照 只报不判] 全窗口 ln_vs_P / ln_vs_HOLD / maxDD:")
-    for k in ("R6", "D1"):
+    for k in ("R6", "D1", "U_state200"):
         v = rep_ctrl["whole"][k]
         print(f"  {k:6s} ln={v['ln']:+.3f} ln_vs_P={v['ln_vs_base']:+.3f} ln_vs_HOLD={v['ln_vs_hold']:+.3f} maxDD={v['max_dd']:+.3f}")
     v = rep_q["whole"].get("q_slow")
@@ -251,7 +288,8 @@ def main() -> None:
     print("[敞口路径]")
     for row in seg_path:
         print(f"  {row['from']} → {row['to']}: U 起={row['U']['start_exposure']} 均={row['U']['mean_exposure']:.3f} | "
-              f"P 起={row['P']['start_exposure']} 均={row['P']['mean_exposure']:.3f}")
+              f"P 起={row['P']['start_exposure']} 均={row['P']['mean_exposure']:.3f} | "
+              f"U_state200 起={row['U_state200']['start_exposure']} 均={row['U_state200']['mean_exposure']:.3f}")
     print("wrote", OUT_JSON)
 
 
