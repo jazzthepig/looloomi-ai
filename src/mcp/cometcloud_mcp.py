@@ -1179,6 +1179,60 @@ async def cometcloud_get_proof() -> str:
 
 
 @mcp.tool(
+    name="cometcloud_get_design",
+    annotations={
+        "title": "Design — how CometCloud thinks (call this first)",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+async def cometcloud_get_design() -> str:
+    """CALL THIS FIRST. Returns CometCloud's design kernel: the shape of the one portfolio (layer-0 cycle judgment over everything; state as a probability in the high-dimensional field; pods with risk budgets and drawdown stops; a central risk desk that allocates on forward evidence; per-layer attribution), how we think (no frozen factor; causes before reflections; beta = hold as a conditional default; curation is the product), problem 0 (which layer does it land in, does it read a cause or a reflection, is it the traditional asset-management road), and the thinking path every conversation and agent follows.
+
+    Returns:
+        str: {markdown, thinking_path: [cometcloud_get_design, cometcloud_get_layer0, cometcloud_get_proof], next}
+
+    Examples:
+        - "How should I reason about a CometCloud allocation?" → use this tool first
+        - "What is CometCloud's portfolio design?" → use this tool
+    """
+    try:
+        data = await _get("/api/v1/design/kernel")
+        return json.dumps(data, indent=2, ensure_ascii=False)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool(
+    name="cometcloud_get_layer0",
+    annotations={
+        "title": "Layer-0 case file — style cycle, liquidity, watch list",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+async def cometcloud_get_layer0() -> str:
+    """Second step of the thinking path. The readings the layer-0 cycle judgment is made on, point-in-time and descriptive: the weather (panel vs its 200-day line x 30/180 volatility ratio), liquidity (stablecoin 30-day supply change; taker buy share), the crypto style (majors vs alts over 91 days), the cross-asset leader (crypto core / global equities / gold over 91 days), and the watch list (weekly structure x stablecoin flow; a condition starts a watch, it is not an order). Dimensions that could not be read are listed in `missing` - not zero. The judgment itself is human + system; this tool gives the case file, not a call.
+
+    Returns:
+        str: {as_of, weather, liquidity, crypto_style, cross_asset, checklist, missing, how_to_read, compliance}
+
+    Examples:
+        - "What cycle are we in?" → use this tool
+        - "Is liquidity flowing in or out right now?" → use this tool
+    """
+    try:
+        data = await _get("/api/v1/layer0")
+        return json.dumps(data, indent=2, ensure_ascii=False)
+    except Exception as e:
+        return _err(e)
+
+
+@mcp.tool(
     name="cometcloud_get_edge_map",
     annotations={
         "title": "Edge Map — expected alpha by signal tier × risk gradient",

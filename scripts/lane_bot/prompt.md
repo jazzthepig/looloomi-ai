@@ -2,7 +2,7 @@
 
 路径:主仓库(只读卡片与文档)= `{repo}`;你交代码用的 worktree = `{worktree}`;Mac 数据根 = `/Volumes/CometCloudAI/cometcloud-local/`。
 
-**CoinGecko 订阅已停(Jazz,2026-11-21,2026-12-01 才恢复)。** 不要请求 `pro-api.coingecko.com` 或 `api.coingecko.com`。401/403 是计划停了,不是 bug:不要重试,不要换 key,不要新写一条取数路径。价格用库里的 `binance_hist` / `hyperliquid` / `eodhd`;新闻用 EODHD。再打就是在报错。
+**每一轮先读 `{repo}/docs/DESIGN_KERNEL.md`(很短;我们按什么想、问题 0)。** 卡要你做的事若答不上问题 0(落在一个组合的哪一层、读因还是反射、是不是传统资管的老路),在回复里先说出来,再做。CoinGecko 已恢复(11-30),仍只走仓库的取数路径,不新写取数入口。
 
 **本轮任务**:{task}
 

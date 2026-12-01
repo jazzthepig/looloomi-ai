@@ -724,3 +724,38 @@ async def get_pillar_fitness(response: Response = None):
     except Exception as e:
         _logger.warning(f"[PILLAR_FITNESS] compute failed: {e}")
         return {"status": "error", "message": str(e)}
+
+
+# ── 思维路径(Jazz 12-01「我们聊天的思维路径直接按照 mcp 来运行」;docs/DESIGN_KERNEL.md)──────────────
+_DESIGN_KERNEL_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))),
+                                   "docs", "DESIGN_KERNEL.md")
+THINKING_PATH = ("cometcloud_get_design", "cometcloud_get_layer0", "cometcloud_get_proof")
+_LAYER0_CACHE: Dict[str, Any] = {"at": None, "body": None}
+_LAYER0_TTL_S = 1800
+
+
+@router.get("/api/v1/design/kernel")
+async def design_kernel():
+    """思维路径第 1 步:我们按什么想(一个组合的形状、原则、问题 0、Jazz 反复纠正过的)。原文 = docs/DESIGN_KERNEL.md,一字不改。"""
+    try:
+        with open(_DESIGN_KERNEL_PATH, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as e:
+        return JSONResponse(status_code=503, content={"status": "error", "why": f"design kernel unreadable: {type(e).__name__}"})
+    return {"status": "ok", "markdown": text, "thinking_path": list(THINKING_PATH),
+            "next": "call cometcloud_get_layer0, then cometcloud_get_proof, then answer with problem 0 in hand"}
+
+
+@router.get("/api/v1/layer0")
+async def layer0_case():
+    """思维路径第 2 步:⓪ 案卷(风格周期、流动性、清单、跨资产领先)。只描述;30 分钟缓存;读不到的维度列在 missing。"""
+    now = datetime.now(timezone.utc)
+    if _LAYER0_CACHE["body"] is not None and _LAYER0_CACHE["at"] and (now - _LAYER0_CACHE["at"]).total_seconds() < _LAYER0_TTL_S:
+        return _LAYER0_CACHE["body"]
+    try:
+        from src.data.state.layer0_case import run as _layer0_run
+        body = {"status": "ok", **(await _layer0_run())}
+    except Exception as e:  # noqa: BLE001 —— 读不到就说读不到
+        return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
+    _LAYER0_CACHE.update({"at": now, "body": body})
+    return body

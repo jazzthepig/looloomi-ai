@@ -1,6 +1,6 @@
 # CLAUDE.md — CometCloud AI / Looloomi
 
-> **⭐ SESSION START: read `docs/DECISIONS.md` (Jazz's rulings + why) → `MEMORY.md` → `PROJECT_STATE.md` → `tasks/BOARD.md`. Inherited verdicts are hypotheses.
+> **⭐ SESSION START = the thinking path (Jazz 12-01): MCP `cometcloud_get_design` (= `docs/DESIGN_KERNEL.md`) → `cometcloud_get_layer0` → `cometcloud_get_proof`; then `docs/DECISIONS.md` → `MEMORY.md` → `PROJECT_STATE.md` (BOARD via task-audit). Inherited verdicts are hypotheses.
 > Update PROJECT_STATE LAST.** Never trust memory of what's committed — run
 > `git --no-optional-locks status --porcelain` / `git rev-list origin/main..HEAD` before
 > describing any "pending push". **The `--no-optional-locks` is not optional** (rule 4): plain
@@ -35,10 +35,9 @@ MEMORY.md once pushed the cost next door (PROJECT_STATE hit 315k): **a cap with 
 redirects attention away from what it misses.**
 
 **Before judging a lane's work:** `python3 scripts/lane_bot/lane_bot.py --status` + `grep -n "§.-auto" MINIMAX_SYNC.md`
-(10-07: an interactive review missed C's v2, 80 lines below the v1 it critiqued).
 
 **A lane can only judge what it can see.** When another lane gets our data wrong, ask what it could
-READ before asking it to be more careful — S-276 was an interface gap, not a discipline failure.
+READ before asking it to be more careful (S-276).
 
 ## Who I'm working with
 

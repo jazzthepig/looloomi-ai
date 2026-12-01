@@ -1,0 +1,121 @@
+"""⓪ 案卷(Jazz 12-01「我们聊天的思维路径直接按照 mcp 来运行」):⓪ 周期判断之前,系统交给人与 agent 的同一份读数。
+思维路径的第 2 步(`docs/DESIGN_KERNEL.md`),由 `GET /api/v1/layer0` 与 MCP `cometcloud_get_layer0` 提供。
+
+**只描述,不下结论、不进规则、不动钱。** 每个维度写明读数、它是哪一天的、读不到就说读不到(不是 0)。
+维度(口径与 S-952 的风格周期同,按时点):
+- 天气:面板距 200 日线 × 30/180 波动比 → `flex_alloc.weather_of`(up_cold / up_hot / down_cold / down_hot)
+- 流动性:稳定币 30 日供应变化(> 0 流入)· 主动买盘 30 日占比
+- 加密内部风格:大币(PIT 风格指数 majors,市值加权)对山寨(top_l1、second_l1_l2 平均)近 91 天收益差
+- 跨资产领先:① / 全球股票 / 黄金 近 91 天收益最高者
+- 盯盘清单(S-928 D1,纸面 book `cis_default` 的最新周日行)
+Jazz 自己的 ⓪ 判断不在这份公开读数里(内部接口另给)。
+"""
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Optional
+
+LOOK_D = 91
+MAX_AGE_D = 10
+
+
+def ret_over(rows: list[tuple[str, float]], asof: str, look: int = LOOK_D) -> Optional[float]:
+    """纯函数。rows = [(d, level)] 升序;asof 当天(或之前最近)对 look 天前(或之前最近)的收益;两头缺一头 ⇒ None。"""
+    a = dt.date.fromisoformat(asof)
+    past = (a - dt.timedelta(days=look)).isoformat()
+    now_v = next((v for d, v in reversed(rows) if d <= asof), None)
+    then_v = next((v for d, v in reversed(rows) if d <= past), None)
+    if now_v is None or then_v is None or then_v == 0:
+        return None
+    return float(now_v) / float(then_v) - 1.0
+
+
+def latest(rows: list[dict], key: str = "value") -> tuple[Optional[float], Optional[str]]:
+    if not rows:
+        return None, None
+    r = max(rows, key=lambda x: x["d"])
+    v = r.get(key)
+    return (None if v is None else float(v)), r["d"]
+
+
+def stale(d: Optional[str], today: dt.date) -> bool:
+    return d is None or (today - dt.date.fromisoformat(d)).days > MAX_AGE_D
+
+
+def case_file(state: dict[str, list[dict]], styles: dict[str, list[tuple[str, float]]],
+              legs: dict[str, list[tuple[str, float]]], checklist: list[dict], today: dt.date) -> dict[str, Any]:
+    """纯函数:把读到的行拼成案卷。"""
+    from src.data.universe.flex_alloc import weather_of
+    out: dict[str, Any] = {"as_of": today.isoformat(), "missing": []}
+    dist, d1 = latest(state.get("dist_200", []))
+    vr, d2 = latest(state.get("vratio_30_180", []))
+    w = weather_of(dist, vr) if not (stale(d1, today) or stale(d2, today)) else None
+    out["weather"] = {"state": w, "dist_200": dist, "vratio_30_180": vr, "d": d1}
+    st, d3 = latest(state.get("stable_supply_30d", []))
+    tk, d4 = latest(state.get("taker_buy_share_30d", []))
+    out["liquidity"] = {"state": None if st is None or stale(d3, today) else ("inflow" if st > 0 else "outflow"),
+                        "stable_supply_30d": st, "taker_buy_share_30d": tk, "d": d3}
+    asof = max((r[0] for rows in styles.values() for r in rows), default=None)
+    if asof:
+        maj = ret_over(styles.get("majors", []), asof)
+        alts = [x for x in (ret_over(styles.get(k, []), asof) for k in ("top_l1", "second_l1_l2")) if x is not None]
+        alt = sum(alts) / len(alts) if alts else None
+        out["crypto_style"] = {"state": None if maj is None or alt is None else ("majors_lead" if maj > alt else "alts_lead"),
+                               "majors_91d": maj, "alts_91d": alt, "d": asof}
+    else:
+        out["crypto_style"] = {"state": None}
+    asof2 = min((rows[-1][0] for rows in legs.values() if rows), default=None)
+    if asof2:
+        rr = {k: ret_over(v, asof2) for k, v in legs.items()}
+        ok = {k: v for k, v in rr.items() if v is not None}
+        out["cross_asset"] = {"leader": max(ok, key=ok.get) if len(ok) == len(legs) else None, "ret_91d": rr, "d": asof2}
+    else:
+        out["cross_asset"] = {"leader": None}
+    if checklist:
+        cur = checklist[0]
+        defend = float(cur.get("weight") or 0) == 0.0
+        since = cur["as_of"]
+        for r in checklist[1:]:
+            if (float(r.get("weight") or 0) == 0.0) != defend:
+                break
+            since = r["as_of"]
+        out["checklist"] = {"state": "defend" if defend else "hold", "since": since, "as_of": cur["as_of"], "readings": cur.get("note")}
+    else:
+        out["checklist"] = {"state": None, "note": "纸面 book cis_default 还没有首行(自 2026-11-30 收盘起记)"}
+    for k in ("weather", "liquidity", "crypto_style", "cross_asset", "checklist"):
+        st_ = out[k].get("state", out[k].get("leader"))
+        if st_ is None:
+            out["missing"].append(k)
+    return out
+
+
+async def run(today: Optional[dt.date] = None) -> dict[str, Any]:
+    from src.data.style.header import _read_all
+    today = today or dt.datetime.now(dt.timezone.utc).date()
+    since = (today - dt.timedelta(days=LOOK_D + 15)).isoformat()
+    srows = await _read_all("state_daily", {"select": "d,feature,value", "entity": "eq.panel",
+                                            "feature": "in.(dist_200,vratio_30_180,stable_supply_30d,taker_buy_share_30d)",
+                                            "d": f"gte.{(today - dt.timedelta(days=20)).isoformat()}", "order": "d.asc"})
+    state: dict[str, list[dict]] = {}
+    for r in srows:
+        state.setdefault(r["feature"], []).append(r)
+    sty = await _read_all("style_index_pit_daily", {"select": "d,style,level", "weighting": "eq.cap", "dimension": "eq.tier",
+                                                     "style": "in.(majors,top_l1,second_l1_l2)", "d": f"gte.{since}", "order": "d.asc"})
+    styles: dict[str, list[tuple[str, float]]] = {}
+    for r in sty:
+        if r.get("level") is not None:
+            styles.setdefault(r["style"], []).append((r["d"], float(r["level"])))
+    core = await _read_all("multiplier_daily", {"select": "d,nav", "arm": "eq.core_u_replay", "d": f"gte.{since}", "order": "d.asc"})
+    legs = {"crypto_core": [(r["d"], float(r["nav"])) for r in core if r.get("nav")]}
+    for sym, k in (("ACWI", "global_equities"), ("XAUUSD", "gold")):
+        rows = await _read_all("ohlcv_daily", {"select": "trade_date,close", "source": "eq.eodhd", "symbol": f"eq.{sym}",
+                                               "trade_date": f"gte.{since}", "order": "trade_date.asc"})
+        legs[k] = [(r["trade_date"], float(r["close"])) for r in rows if r.get("close")]
+    ck = await _read_all("forward_book_holdings", {"select": "as_of,weight,note", "book": "eq.cis_default",
+                                                   "arm": "eq.RB_CORE_CHK", "key": "eq.crypto_leg", "order": "as_of.desc", "limit": "12"})
+    out = case_file(state, styles, legs, ck, today)
+    out["how_to_read"] = ("⓪ 的案卷:系统交付读数,判断是人的。weather = 面板相对 200 日线 × 波动比;liquidity = 稳定币 30 日供应流入 / 流出;"
+                          "crypto_style = 大币 vs 山寨近 91 天;cross_asset = 加密核心 / 全球股票 / 黄金近 91 天谁领先;"
+                          "checklist = 周线结构 × 稳定币的盯盘清单(条件成立 = 开始盯,不是下单)。读不到的维度列在 missing,不是 0。")
+    out["compliance"] = "Positioning language only; descriptive readings, not investment advice."
+    return out
