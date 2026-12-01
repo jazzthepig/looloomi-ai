@@ -1,0 +1,48 @@
+{
+  "card": "T-462",
+  "ledger": "S-958",
+  "title": "E60(③ 敞口族换 200 日线机会用法)的前向预期:只量敞口路径,不量收益",
+  "as_of": "2026-12-02",
+  "data_cut": "2026-11-30",
+  "horizon": {
+    "from": "2026-12-01",
+    "to": "2027-03-01",
+    "n_calendar_days": 90
+  },
+  "resolution": "到期用同一套读法重算(state_daily 的 dist_200 / stable_supply_30d + multiplier_daily arm core_u_replay 的 nav);每条命中=1、不命中=0;按 Brier 结算。命题只描述敞口路径,不含任何收益承诺。",
+  "propositions": [
+    {
+      "id": "E60-1",
+      "statement": "未来 90 个日历日(2026-12-01 → 2027-03-01)E60 的日均敞口 ≤ 0.85",
+      "probability": 0.55,
+      "check": "对 90 天逐日算 E60 敞口(d 收盘定、d+1 生效):① 的 60 日收益 = nav(d)/nav(d-60)-1(nav = multiplier_daily arm core_u_replay);稳定币 30 日 = state_daily.stable_supply_30d(entity=panel,d);200 日线 = state_daily.dist_200(d)。敞口 = (0 若 r60<0 且 stable30≤0,否则 1)×(0.5 若 dist_200<0,否则 1)。取 90 天平均(生效敞口 = d 的判断作用在 d+1)。命中 = 平均 ≤ 0.85。",
+      "base_rate": "回放全窗口(2023-01-02 → 2026-11-30,1429 天)E60 的日均敞口 = 0.684;最近一段(2026-08-19 → 2026-11-30)均 0.689、前一段(2026-02-05 → 2026-08-19)均 0.267。",
+      "source": "docs/research/s958_results.json:diagnostics.u_exposure_counts / exposure_path"
+    },
+    {
+      "id": "E60-2",
+      "statement": "未来 90 天里 E60 出现敞口 = 0 的天数 ≥ 3",
+      "probability": 0.55,
+      "check": "同 E60-1 的逐日敞口;数 90 天里敞口恰为 0 的天数。命中 = 该天数 ≥ 3。",
+      "base_rate": "回放 1429 天里敞口 0 有 233 天(16.3%);最近 90 天窗口附近(2026-02-05 → 2026-08-19)有一段均值 0.267。",
+      "source": "docs/research/s958_results.json:diagnostics.u_exposure_counts"
+    },
+    {
+      "id": "E60-3",
+      "statement": "未来 90 天里 E60 的日均敞口 ≤ 生产 mult_v1(P)的日均敞口(即 E60 仍比生产版保守)",
+      "probability": 0.75,
+      "check": "P 的敞口逐日按生产 `src.data.signals.multiplier.multiplier(dist_200, vol_pct_3y)` 算(d 收盘定、d+1 生效),与 E60 用同一天同一 ①;90 天平均后比 E60 ≤ P。命中 = E60 均值 ≤ P 均值。",
+      "base_rate": "回放 1429 天:E60 均 0.684 对 P 均 1.058(1.3 × 608 + 1.0 × 602 + 0.7 × 219)/1429;九个事件段里 E60 的段内均值有七段低于 P。",
+      "source": "docs/research/s958_results.json:diagnostics.p_exposure_counts / exposure_path"
+    },
+    {
+      "id": "E60-4",
+      "statement": "未来 90 天里 ① 在 200 日线以下(state_daily.dist_200 < 0)的天数 ≥ 15",
+      "probability": 0.45,
+      "check": "读 state_daily(entity=panel, feature=dist_200) 2026-12-01 → 2027-03-01 的逐日值,数 < 0 的天数。命中 = ≥ 15。",
+      "base_rate": "回放窗口内 dist_200 < 0 的比例约 401/1429 ≈ 28%(E60 敞口 0.5 的天数);90 天 × 28% ≈ 25 天。",
+      "source": "docs/research/s958_results.json:diagnostics.u_exposure_counts(0.5 的天数)"
+    }
+  ],
+  "note": "概率是本 lane 的先验,到期按 Brier 结算;命题只描述敞口路径(机制),不预测收益。本轮结果未复核 —— 复核前这些概率的基线可能随 S-958 的判定改动。"
+}

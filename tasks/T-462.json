@@ -1,7 +1,7 @@
 {
   "id": "T-462",
   "owner": "lane-b",
-  "status": "open",
+  "status": "in_review",
   "created": "2026-12-01",
   "title": "S-958:③ 敞口族的 200 日线机会用法(mult_v1 / q_slow / R6 / flex 天气)换成 E60 —— 敞口 ∈ {0, 0.5, 1},60 日收益 × 稳定币 30 日,200 日线只减;同一张成绩单",
   "source": "台账 S-956 预注册表 S-958 行;生产 `src/data/signals/multiplier.py`(multiplier()、apply_multiplier、q_exposures / _majors_gate 的 q_slow、build_rows_tom)、`src/data/signals/state_arms.py`(r6_exposure)、`src/data/universe/flex_alloc.py`(weather_of)、`src/data/universe/cis_default.py`(chk_weekly / chk_position = D1 清单);① 净值 `multiplier_daily` arm `core_u_replay`;状态 `state_daily`(entity panel:dist_200、vol_pct_3y、stable_supply_30d、funding_7d_ann);成绩单 `src/data/evaluation/cycle_report.py`。",
@@ -26,5 +26,5 @@
     "expect": "docs/research/s958_exposure_e60.py + docs/research/s958_results.json + docs/research/S-958_report.md;CI 的 test_house_rules 过;卡 in_review。"
   },
   "prior_value": "③ 层里 200 日线是「加」的理由(上方 ⇒ 1.3、上方不许减)—— 正是 Jazz 12-01 说的机会线用法,也是 0c 的门控加杠杆;E60 是按裁定写的唯一替代版。",
-  "notes": ""
+  "notes": "判:**不过**(gate pass=False;cycle_ln_vs_base=-0.087<0;回本时间不可评=luw_le(U,P)=None,U 截断自 2024-12-16、P 截断自 2025-08-13)。窗口 2023-01-02→2026-11-30(1429 天),cycle_from 2023-01-01 ⇒ 当下周期=全窗口。全窗口 ln:P +1.029 / U +0.942 / HOLD +0.974;总收益 P +1.799 / U +1.566 / HOLD +1.649;最大回撤 P -0.547 / **U -0.330** / HOLD -0.568;ln 对 P:U **-0.087**、对 HOLD:U -0.032(P +0.055)。E60 敞口分布 1.0×795、0.5×401、0.0×233;P 敞口 1.3×608、1.0×602、0.7×219。段内均敞口(段起/均):U 0.5/0.910、0.5/0.707、1.0/0.964、0.5/0.522、0.5/0.878、0.5/0.840、1.0/0.479、**0.0/0.267**、1.0/0.689;P 1.0/1.246、1.0/1.231、1.3/1.210、0.7/0.905、1.0/0.972、0.7/1.077、1.0/0.863、0.7/0.920、1.3/1.154。对照(只报不判):R6 ln +0.481(对 P -0.548、对 HOLD -0.493;286 天空头;**底仓用 ① 的净值**,生产那条作用在 BTC 上,待 @seth 裁定)、D1 ln +1.396(对 P +0.367、对 HOLD +0.422;337 天在现金)、q_slow 窗口 2026-08-15→2026-11-30(78 天,描述性)ln -0.011(对 P +0.068)。诊断:稳定币 30 日 0 天缺;资金费 1346/1429 天缺(HL 只有 2026-09-05 起,按生产兜底 10%/yr);r60 缺 60 天;state 的 dist_200 与 ① 自身 200 日线 **67 天(4.7%)不一致**(E60 用 state 的);state 的 mom_60 与自算 r60 **34 天(2.4%)符号不一致**(E60 用自算)。欠账:① P 与生产 `mult_v2_replay`(同规则+同 cap_a1_u 底仓)的逐日对账**没跑**,下一轮第一件事。产物:docs/research/s958_exposure_e60.py + s958_results.json + S-958_report.md + docs/research/scenarios/lane-b-T-462.json(4 条前向预期)。未复核。"
 }
