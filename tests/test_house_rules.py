@@ -91,6 +91,8 @@ def _new_scripts() -> list[Path]:
 #: Jazz:「也是傻瓜交易吧?应该也满足不了我们自己的标准」。第 3 问以前只写在文档里,所以被跳过了;现在 CI 查。
 RULINGS = ("① 只做多现货", "条件 = 盯不是单", "空单是票、要 ⓪ 签名", "不提前止盈")
 RULINGS_FROM = 948
+#: 12-01:回本时间的比较只此一份(`house_rules.luw_le`);s950 起的研究脚本必须用它。
+LUW_FROM = 950
 
 
 def _problems(p: Path) -> list[str]:
@@ -108,6 +110,10 @@ def _problems(p: Path) -> list[str]:
     if no_ref:
         out.append(f"{p.name}:varies 里这几条没写 S-编号:{no_ref}")
     m = re.match(r"s(\d+)_", p.name)
+    if m and int(m.group(1)) >= LUW_FROM:
+        src = p.read_text(encoding="utf-8")
+        if re.search(r"def\s+luw_le\b", src) or (re.search(r"\bluw_le\(", src) and not re.search(r"house_rules\b[^\n]*\bluw_le\b|\bH\.luw_le\(", src)):
+            out.append(f"{p.name}:回本时间的比较要用 `house_rules.luw_le`(唯一实现,RULEBOOK「尺」),不要自己写或借别的脚本的")
     if m and int(m.group(1)) >= RULINGS_FROM:
         r = d.get("rulings")
         unanswered = [k for k in RULINGS if not isinstance(r, dict) or not str(r.get(k, "")).strip()]
@@ -146,3 +152,30 @@ def test_the_declaration_check_bites():
         p.write_text('HOUSE_RULES = {"layer": "③", "ruler": "账户回本时间", "uses": ["T370"], "varies": {"管法": "无编号"}}\n', encoding="utf-8")
         d = _declaration(p)
         assert d and not re.search(r"S-\d+", d["varies"]["管法"])
+
+
+def test_recovery_time_ruler_reads_censored_spells_as_lower_bounds():
+    """回本时间的比较(12-01 统一):窗口末还在水下 ⇒ 天数是下界;判不了就说不可评,不猜。"""
+    done = lambda n: {"days": n, "censored_from": None}            # noqa: E731
+    open_ = lambda n, p="2025-10-06": {"days": n, "censored_from": p}  # noqa: E731
+    assert H.luw_le(done(200), done(300)) is True and H.luw_le(done(300), done(200)) is False
+    assert H.luw_le(done(200), open_(300)) is True                  # b 只会更长
+    assert H.luw_le(done(300), open_(200)) is None                  # b 还没回本,谁长未定
+    assert H.luw_le(open_(300), done(200)) is False                 # a 已经比 b 长,而且还在涨
+    assert H.luw_le(open_(100), done(200)) is None                  # S-940 的写法会判 True —— 偏乐观
+    assert H.luw_le(open_(846, "2021-09-06"), open_(846, "2021-09-06")) is None   # 同一高点截断(S-946 w2)
+    assert H.luw_le(open_(500, "2021-11-08"), open_(400, "2022-01-01")) is None
+
+
+def test_new_scripts_must_use_the_one_recovery_time_ruler():
+    import tempfile
+    head = 'HOUSE_RULES = {"layer": "③", "ruler": "回本时间", "uses": ["EXPOSURE"], "rulings": ' + repr({k: "没碰到" for k in RULINGS}) + ', "varies": {"x": "S-949"}}\n'
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "s950_x.py"
+        p.write_text(head + "import s940_multi_asset as B\nj = B.luw_le(a, b)\n", encoding="utf-8")
+        assert any("luw_le" in x for x in _problems(p))
+        p.write_text(head + "from src.data.evaluation.house_rules import EXPOSURE, luw_le\nj = luw_le(a, b)\n", encoding="utf-8")
+        assert _problems(p) == []
+        old = Path(td) / "s949_x.py"
+        old.write_text(head + "import s940_multi_asset as B\nj = B.luw_le(a, b)\n", encoding="utf-8")
+        assert not any("luw_le" in x for x in _problems(old))   # 不追溯

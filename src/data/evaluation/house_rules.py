@@ -34,3 +34,23 @@ EXPOSURE = {"allowed": (-0.3, 1.3), "production": (0.0, 1.0)}
 PORTFOLIO = {"leverage_max": 5}
 
 RULE_SETS = {"T370": T370, "RV2": RV2, "EXPOSURE": EXPOSURE, "PORTFOLIO": PORTFOLIO}
+
+
+def luw_le(a: dict, b: dict):
+    """尺:a 的回本时间 ≤ b 的?三值(True / False / None = 不可评)。**唯一实现**,s950 起的研究脚本 import 这一个(CI 查)。
+
+    a、b = {"days": 最长水下天数, "censored_from": 窗口末仍在水下时那段的起点(高点日),否则 None}。
+    窗口末仍在水下 ⇒ 天数只是**下界**(真值 ≥ days)。按区间判:
+    - a 已回本:a.days ≤ b.days ⇒ True(b 的真值只会更长);a.days > b.days ⇒ b 已回本则 False,b 还在水下则不可评;
+    - a 还在水下:b 已回本且 a.days > b.days ⇒ False;其余 ⇒ 不可评(谁先回本未定,含两边从同一高点截断)。
+    三值合取里不可评 ≠ 过。12-01 Seth 定(DECISIONS 11-15「尺交 Seth」):S-940 一族把「同一高点截断」判不可评、
+    T-447 判 ✗,两种读法并存(T-451 / T-455);S-940 的写法另在两处偏乐观(a 还在水下但天数较少 ⇒ 判 True)。
+    重算 S-942 – S-949 的所有判据:没有一条判语变(台账「回本时间的读法统一」)。"""
+    a_open, b_open = bool(a.get("censored_from")), bool(b.get("censored_from"))
+    if not a_open:
+        if a["days"] <= b["days"]:
+            return True
+        return None if b_open else False
+    if not b_open and a["days"] > b["days"]:
+        return False
+    return None
