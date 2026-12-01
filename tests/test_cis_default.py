@@ -77,6 +77,9 @@ def _wire(monkeypatch, cis, feats, eq, gold):
             return [{"d": d.date().isoformat(), "nav": float(v)} for d, v in cis.items()]
         if tail.startswith("state_daily"):
             return feats
+        if tail.startswith("multiplier_daily"):
+            assert f"arm=eq.{cd.CORE_ARM}" in tail
+            return [{"d": d.date().isoformat(), "nav": float(v) * 1.01} for d, v in cis.items()]
         raise AssertionError(tail)
 
     async def legs(cutoff):
@@ -120,6 +123,7 @@ def test_writes_both_arms_append_only_and_the_weekly_checklist(monkeypatch):
     c = close[close.index <= pd.Timestamp("2026-12-15")]
     ref = px.flex_nav(c, eq, gold, pd.Timestamp(cd.START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
     assert all(abs(nav[(cd.ARM_HOLD, d.date().isoformat())] - v) < 1e-12 for d, v in ref.items() if d <= pd.Timestamp("2026-12-15"))
+    assert {a for a, _ in nav} == {cd.ARM_HOLD, cd.ARM_CHK, cd.ARM_Z0, cd.ARM_CORE}         # 基准臂(持有 ①)也在
     z0 = {d: v for (a, d), v in nav.items() if a == cd.ARM_Z0}
     hold = {d: v for (a, d), v in nav.items() if a == cd.ARM_HOLD}
     assert z0["2026-12-03"] == hold["2026-12-03"] and z0["2026-12-07"] != hold["2026-12-07"]   # 12-03 的 off 从 12-04 起才作用到加密腿
