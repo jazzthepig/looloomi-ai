@@ -231,8 +231,11 @@ def run(path: str) -> dict:
     gate_flat = CR.gate(rep_flat, "U")
 
     # 对账二:登记没写红旗上限与波动率缩放的先后 —— 两种次序都出,只报不判
-    g_U_after, _ = kernel(nav, BEAR, EXIT_MODE, VOL, SHORT_SIZE, entry="mom60", redflag_cap=None)
-    below = nav < nav.rolling(MA_N).mean()
+    # 边界与主臂一致:用核自己的 ma(t ≥ WARM)。nav.rolling(MA_N) 会把 t=199 那根预热也算成"线下的日子",
+    # 而核从 t=WARM 才开始决策(预热敞口 = 1.0,生产约定) —— 两个臂用同一条边界。
+    g_U_after, diag_after = kernel(nav, BEAR, EXIT_MODE, VOL, SHORT_SIZE, entry="mom60", redflag_cap=None)
+    dd_a = diag_after.set_index("d")
+    below = (dd_a["x"] < dd_a["ma"]).reindex(g_U_after.index).fillna(False)
     g_U_after = g_U_after.where(~below, g_U_after.clip(upper=RED_FLAG_CAP))
     r_U_after = trade_returns(nav, g_U_after, fund)
     rep_after = CR.report({"P": arms["P"], "U": r_U_after.reindex(idx).fillna(0.0), "HOLD": arms["HOLD"]},
@@ -257,7 +260,7 @@ def run(path: str) -> dict:
     more3, less3 = [ex(s) for s in pick(more, "max")], [ex(s) for s in pick(less, "max")]
 
     # 敞口与触发的汇总(说明两处改动各自在做什么)
-    below_s = nav < nav.rolling(MA_N).mean()
+    below_s = (du["x"] < du["ma"]).reindex(idx).fillna(False)   # 同一条边界:核自己的 ma(t ≥ WARM)
     summary = {
         "days": int(len(idx)), "window": [idx[0].date().isoformat(), idx[-1].date().isoformat()],
         "days_below_ma200": int(below_s.reindex(idx).fillna(False).sum()),
@@ -293,10 +296,22 @@ def selftest() -> None:
     assert float(g_u.max()) <= 1.3 + 1e-9 and float(g_u.min()) >= 0.0
     # 60 日收益的算法:x / x[t−60] − 1
     assert abs(d["m60"].iloc[0] - (s.iloc[WARM] / s.iloc[WARM - MOM_N] - 1)) < 1e-12
-    # 登记的约束:200 日线(红旗)线下的敞口 ≤ 0.5,只减不加
-    below = s < s.rolling(MA_N).mean()
-    g_below = g_u[below.reindex(g_u.index).fillna(False)]
+    # 登记的约束:200 日线(红旗)线下的敞口 ≤ 0.5,只减不加。
+    # 红旗判据必须用**核自己的** ma(d["ma"],t ≥ WARM),不能用 s.rolling(MA_N):
+    # rolling(200) 从 t=199 就有值,而核从 t=WARM=200 才开始决策 —— t=199 那一天核根本没管
+    # (敞口按生产约定 = 1.0,HOUSE_RULES.lookbacks.warm200)。用 rolling 会把这一天错算成"核没压住"。
+    dd = d.set_index("d")
+    below = dd["x"] < dd["ma"]
+    g_below = g_u.reindex(dd.index)[below]
     assert len(g_below) > 0 and (g_below <= RED_FLAG_CAP + 1e-9).all(), "红旗线下敞口应当 ≤ 0.5"
+    # 预热段(前 200 根)按生产约定恒为 1.0,两臂一致 —— 明确写出来,别靠"没检查"蒙过去
+    assert np.allclose(g_u.iloc[:WARM].to_numpy(), 1.0), "预热段敞口应当按生产约定 = 1.0"
+    # 上限要真的咬到,否则上面那条约束是空的;且只减不加(不减之后又加回去)
+    g_unc = kernel(s, "rally", "l20", True, 0.0, entry="mom60", redflag_cap=None)[0].reindex(dd.index)
+    assert int(((dd["x"] < dd["ma"]) & (g_unc > RED_FLAG_CAP + 1e-9)).sum()) > 0, "红旗上限应当真的咬到"
+    assert (g_u.reindex(dd.index) <= g_unc + 1e-9).all(), "红旗上限只减不加"
+    # 缩放顺序:vol_scale ≤ 1(见 tom.vol_scale),所以「先压上限、后缩放」与反过来等价;
+    # 上面断言的是缩放之后的净值 g_u,两条顺序都被盖住。
     print("selftest ok")
 
 
