@@ -1,0 +1,796 @@
+{
+ "card": "T-461",
+ "claim": "S-957",
+ "reviewed": false,
+ "data_sha12": "59bc960d7ab7",
+ "queries": {
+  "core_nav": "multiplier_daily?select=d,nav&arm=eq.core_u_replay&order=d.asc",
+  "btc_funding": "funding_history?select=funding_time,funding_rate&venue=eq.binance_perp&symbol=eq.BTC&order=funding_time.asc"
+ },
+ "window": [
+  "2023-01-03",
+  "2026-11-30"
+ ],
+ "gate_U": {
+  "cycle_ln_vs_base_ge_0": false,
+  "cycle_luw_not_false": true,
+  "pass": false,
+  "whole_ln_vs_base": -0.006364993558681142,
+  "cycle_ln_vs_hold": 0.20946476896052912
+ },
+ "report": {
+  "window": [
+   "2023-01-03",
+   "2026-11-30"
+  ],
+  "cycle_from": "2023-01-01",
+  "whole": {
+   "P": {
+    "days": 1428,
+    "total": 2.290606212692775,
+    "ln": 1.1910718069807789,
+    "ln_vs_base": 0.0,
+    "ln_vs_hold": 0.21582976251921027,
+    "max_dd": -0.40801723648590993,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "U": {
+    "days": 1428,
+    "total": 2.2697280405470956,
+    "ln": 1.1847068134220977,
+    "ln_vs_base": -0.006364993558681142,
+    "ln_vs_hold": 0.20946476896052912,
+    "max_dd": -0.3932735669205776,
+    "underwater": {
+     "days": 496,
+     "censored_from": "2025-07-22"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "HOLD": {
+    "days": 1428,
+    "total": 1.6518089889889902,
+    "ln": 0.9752420444615686,
+    "ln_vs_base": -0.21582976251921027,
+    "ln_vs_hold": 0.0,
+    "max_dd": -0.5679003178930472,
+    "underwater": {
+     "days": 420,
+     "censored_from": "2025-10-06"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   }
+  },
+  "cycle": {
+   "P": {
+    "days": 1428,
+    "total": 2.290606212692775,
+    "ln": 1.1910718069807789,
+    "ln_vs_base": 0.0,
+    "ln_vs_hold": 0.21582976251921027,
+    "max_dd": -0.40801723648590993,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "U": {
+    "days": 1428,
+    "total": 2.2697280405470956,
+    "ln": 1.1847068134220977,
+    "ln_vs_base": -0.006364993558681142,
+    "ln_vs_hold": 0.20946476896052912,
+    "max_dd": -0.3932735669205776,
+    "underwater": {
+     "days": 496,
+     "censored_from": "2025-07-22"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "HOLD": {
+    "days": 1428,
+    "total": 1.6518089889889902,
+    "ln": 0.9752420444615686,
+    "ln_vs_base": -0.21582976251921027,
+    "ln_vs_hold": 0.0,
+    "max_dd": -0.5679003178930472,
+    "underwater": {
+     "days": 420,
+     "censored_from": "2025-10-06"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   }
+  },
+  "segments": [
+   {
+    "from": "2023-01-03",
+    "to": "2023-03-10",
+    "arms": {
+     "P": {
+      "days": 67,
+      "total": 0.18546254254254246,
+      "ln": 0.17013302968719557,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.18326783188826046,
+      "underwater": {
+       "days": 18,
+       "censored_from": "2023-02-20"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 67,
+      "total": 0.18546254254254246,
+      "ln": 0.17013302968719557,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.18326783188826046,
+      "underwater": {
+       "days": 18,
+       "censored_from": "2023-02-20"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 67,
+      "total": 0.18546254254254246,
+      "ln": 0.17013302968719557,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.18326783188826046,
+      "underwater": {
+       "days": 18,
+       "censored_from": "2023-02-20"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2023-03-10",
+    "to": "2024-01-11",
+    "arms": {
+     "P": {
+      "days": 308,
+      "total": 1.1904350816683977,
+      "ln": 0.7841001915251405,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.06361731619415023,
+      "max_dd": -0.2062424509590175,
+      "underwater": {
+       "days": 188,
+       "censored_from": null
+      },
+      "luw_le_base": true,
+      "luw_le_hold": true
+     },
+     "U": {
+      "days": 308,
+      "total": 1.1923241957373993,
+      "ln": 0.7849622576649512,
+      "ln_vs_base": 0.0008620661398106577,
+      "ln_vs_hold": 0.06447938233396089,
+      "max_dd": -0.2062424509590175,
+      "underwater": {
+       "days": 188,
+       "censored_from": null
+      },
+      "luw_le_base": true,
+      "luw_le_hold": true
+     },
+     "HOLD": {
+      "days": 308,
+      "total": 1.055425485313676,
+      "ln": 0.7204828753309903,
+      "ln_vs_base": -0.06361731619415023,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.22366386306833286,
+      "underwater": {
+       "days": 190,
+       "censored_from": null
+      },
+      "luw_le_base": false,
+      "luw_le_hold": true
+     }
+    }
+   },
+   {
+    "from": "2024-01-11",
+    "to": "2024-08-05",
+    "arms": {
+     "P": {
+      "days": 208,
+      "total": 0.1603075739042621,
+      "ln": 0.14868511988971297,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.07230303172123068,
+      "max_dd": -0.2560997243644719,
+      "underwater": {
+       "days": 145,
+       "censored_from": "2024-03-13"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 208,
+      "total": 0.16184555186715266,
+      "ln": 0.1500097338186566,
+      "ln_vs_base": 0.0013246139289436187,
+      "ln_vs_hold": 0.0736276456501743,
+      "max_dd": -0.25511369078488755,
+      "underwater": {
+       "days": 145,
+       "censored_from": "2024-03-13"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 208,
+      "total": 0.07937491176074873,
+      "ln": 0.0763820881684823,
+      "ln_vs_base": -0.07230303172123068,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.31099002953007704,
+      "underwater": {
+       "days": 145,
+       "censored_from": "2024-03-13"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2024-08-05",
+    "to": "2024-11-05",
+    "arms": {
+     "P": {
+      "days": 93,
+      "total": -0.022521692657696657,
+      "ln": -0.022779179346045602,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": -0.1474434846965187,
+      "max_dd": -0.08414705281353918,
+      "underwater": {
+       "days": 33,
+       "censored_from": "2024-10-29"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 93,
+      "total": -0.04639058094137383,
+      "ln": -0.047501105351306874,
+      "ln_vs_base": -0.024721926005261272,
+      "ln_vs_hold": -0.17216541070178,
+      "max_dd": -0.08414705281353929,
+      "underwater": {
+       "days": 66,
+       "censored_from": "2024-10-29"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 93,
+      "total": 0.13276812503462643,
+      "ln": 0.1246643053504731,
+      "ln_vs_base": 0.1474434846965187,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.1688124409106948,
+      "underwater": {
+       "days": 33,
+       "censored_from": "2024-10-29"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2024-11-05",
+    "to": "2025-04-02",
+    "arms": {
+     "P": {
+      "days": 149,
+      "total": 0.3108772057103759,
+      "ln": 0.27069653579550407,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.12674775071151817,
+      "max_dd": -0.21731451052591944,
+      "underwater": {
+       "days": 107,
+       "censored_from": "2024-12-16"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 149,
+      "total": 0.3108772057103759,
+      "ln": 0.27069653579550407,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.12674775071151817,
+      "max_dd": -0.21731451052591944,
+      "underwater": {
+       "days": 107,
+       "censored_from": "2024-12-16"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 149,
+      "total": 0.1548249627468743,
+      "ln": 0.1439487850839859,
+      "ln_vs_base": -0.12674775071151817,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.3259114801063083,
+      "underwater": {
+       "days": 107,
+       "censored_from": "2024-12-16"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2025-04-02",
+    "to": "2025-10-10",
+    "arms": {
+     "P": {
+      "days": 192,
+      "total": -0.157232703947235,
+      "ln": -0.17106440172909912,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": -0.4984503547011482,
+      "max_dd": -0.31558868408792473,
+      "underwater": {
+       "days": 80,
+       "censored_from": "2025-07-22"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 192,
+      "total": -0.11111429915585469,
+      "ln": -0.11778662221315198,
+      "ln_vs_base": 0.05327777951594714,
+      "ln_vs_hold": -0.44517257518520104,
+      "max_dd": -0.3155886840879245,
+      "underwater": {
+       "days": 80,
+       "censored_from": "2025-07-22"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 192,
+      "total": 0.3873368206341168,
+      "ln": 0.3273859529720491,
+      "ln_vs_base": 0.4984503547011482,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.12450122562903454,
+      "underwater": {
+       "days": 53,
+       "censored_from": "2025-10-06"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2025-10-10",
+    "to": "2026-02-05",
+    "arms": {
+     "P": {
+      "days": 119,
+      "total": -0.13337476453699848,
+      "ln": -0.1431486500183784,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.5741740833939041,
+      "max_dd": -0.049567852879060625,
+      "underwater": {
+       "days": 119,
+       "censored_from": "2025-10-09"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 119,
+      "total": -0.14396216348049484,
+      "ln": -0.1554407022757765,
+      "ln_vs_base": -0.0122920522573981,
+      "ln_vs_hold": 0.561882031136506,
+      "max_dd": -0.06117910523881587,
+      "underwater": {
+       "days": 119,
+       "censored_from": "2025-10-09"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 119,
+      "total": -0.5119428324700175,
+      "ln": -0.7173227334122825,
+      "ln_vs_base": -0.5741740833939041,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.4862641614177198,
+      "underwater": {
+       "days": 119,
+       "censored_from": "2025-10-09"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2026-02-05",
+    "to": "2026-08-19",
+    "arms": {
+     "P": {
+      "days": 196,
+      "total": -0.03568334200034984,
+      "ln": -0.0363355549083255,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.022383692110160856,
+      "max_dd": -0.07288429234686056,
+      "underwater": {
+       "days": 168,
+       "censored_from": "2026-03-04"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 196,
+      "total": -0.059318841829878455,
+      "ln": -0.06115102978904875,
+      "ln_vs_base": -0.024815474880723255,
+      "ln_vs_hold": -0.002431782770562399,
+      "max_dd": -0.07288429234686056,
+      "underwater": {
+       "days": 168,
+       "censored_from": "2026-03-04"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 196,
+      "total": -0.057028525950161835,
+      "ln": -0.058719247018486354,
+      "ln_vs_base": -0.022383692110160856,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.28835475557078816,
+      "underwater": {
+       "days": 101,
+       "censored_from": "2026-05-10"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   },
+   {
+    "from": "2026-08-19",
+    "to": "2026-11-30",
+    "arms": {
+     "P": {
+      "days": 104,
+      "total": 0.10305548137365039,
+      "ln": 0.09808403943576177,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.18530685472102743,
+      "max_dd": -0.07252602177345113,
+      "underwater": {
+       "days": 57,
+       "censored_from": "2026-10-04"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "U": {
+      "days": 104,
+      "total": 0.10305548137365039,
+      "ln": 0.09808403943576177,
+      "ln_vs_base": 0.0,
+      "ln_vs_hold": 0.18530685472102743,
+      "max_dd": -0.07252602177345113,
+      "underwater": {
+       "days": 57,
+       "censored_from": "2026-10-04"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     },
+     "HOLD": {
+      "days": 104,
+      "total": -0.08352713128212419,
+      "ln": -0.08722281528526565,
+      "ln_vs_base": -0.18530685472102743,
+      "ln_vs_hold": 0.0,
+      "max_dd": -0.3389112744834527,
+      "underwater": {
+       "days": 70,
+       "censored_from": "2026-09-21"
+      },
+      "luw_le_base": null,
+      "luw_le_hold": null
+     }
+    }
+   }
+  ],
+  "ab_cycle_vs_base": {
+   "U": {
+    "log_diff_total": -0.006364993558681305,
+    "ci95_log_diff": [
+     -0.11239633806309227,
+     0.13171635117147867
+    ],
+    "p_b_le_a": 0.5685,
+    "p_b_ge_a": 0.4315,
+    "verdict": "分不开",
+    "underpowered": true
+   },
+   "HOLD": {
+    "log_diff_total": -0.21582976251920982,
+    "ci95_log_diff": [
+     -1.5618625217346973,
+     1.056832972365822
+    ],
+    "p_b_le_a": 0.631,
+    "p_b_ge_a": 0.369,
+    "verdict": "分不开",
+    "underpowered": true
+   }
+  }
+ },
+ "summary": {
+  "days": 1428,
+  "window": [
+   "2023-01-03",
+   "2026-11-30"
+  ],
+  "days_below_ma200": 527,
+  "mean_g_P": 0.4897487448433928,
+  "mean_g_U": 0.49602448447908054,
+  "days_U_gt_P": 41,
+  "days_U_lt_P": 5,
+  "days_equal": 1382,
+  "sum_delta_g": 8.961756199762085,
+  "spells_total": 8,
+  "spells_U_more": 5,
+  "spells_U_less": 3
+ },
+ "u_vs_p": {
+  "more": [
+   {
+    "from": "2025-05-04",
+    "to": "2025-05-29",
+    "days": 26,
+    "sum_delta_g": 4.1668,
+    "max_delta_g": 0.5,
+    "g_P": 0.0,
+    "g_U": 0.5,
+    "reason": "① 收盘 4.0963;200 日线 4.2496(线下);60 日收益 -1.23%;20 日高 4.2097;生产在 flat、升级版在 long;升级版的进场挡更早放行",
+    "fwd30_ret": 0.13884874805425462,
+    "fwd30_days": 30,
+    "fwd30_to": "2025-06-03"
+   },
+   {
+    "from": "2026-05-15",
+    "to": "2026-05-21",
+    "days": 7,
+    "sum_delta_g": 3.5,
+    "max_delta_g": 0.5,
+    "g_P": 0.0,
+    "g_U": 0.5,
+    "reason": "① 收盘 3.5226;200 日线 3.7708(线下);60 日收益 +2.91%;20 日高 3.6667;生产在 flat、升级版在 long;升级版的进场挡更早放行",
+    "fwd30_ret": -0.17433755472620915,
+    "fwd30_days": 30,
+    "fwd30_to": "2026-06-14"
+   },
+   {
+    "from": "2026-01-20",
+    "to": "2026-01-24",
+    "days": 5,
+    "sum_delta_g": 2.5,
+    "max_delta_g": 0.5,
+    "g_P": 0.0,
+    "g_U": 0.5,
+    "reason": "① 收盘 4.1037;200 日线 4.9862(线下);60 日收益 +3.41%;20 日高 4.5423;生产在 flat、升级版在 long;升级版的进场挡更早放行",
+    "fwd30_ret": -0.2590698490035104,
+    "fwd30_days": 30,
+    "fwd30_to": "2026-02-19"
+   }
+  ],
+  "less": [
+   {
+    "from": "2024-05-15",
+    "to": "2024-05-17",
+    "days": 3,
+    "sum_delta_g": -1.2119,
+    "max_delta_g": 0.0,
+    "g_P": 0.8175876491961908,
+    "g_U": 0.4087938245980954,
+    "reason": "① 收盘 3.3016;200 日线 2.6716(线上);60 日收益 -4.15%;20 日高 3.2709;生产在 long、升级版在 rally;进场挡把生产放行的那次挡下(60 日收益 ≤ 0)",
+    "fwd30_ret": 0.01533142301898116,
+    "fwd30_days": 30,
+    "fwd30_to": "2024-06-14"
+   },
+   {
+    "from": "2024-08-02",
+    "to": "2024-08-02",
+    "days": 1,
+    "sum_delta_g": -0.4397,
+    "max_delta_g": 0.0,
+    "g_P": 0.879498200292316,
+    "g_U": 0.439749100146158,
+    "reason": "① 收盘 3.0715;200 日线 3.1565(线下);60 日收益 -13.50%;20 日高 3.4787;升级版被红旗上限压到 0.5",
+    "fwd30_ret": -0.09357676535893045,
+    "fwd30_days": 30,
+    "fwd30_to": "2024-09-01"
+   },
+   {
+    "from": "2024-10-25",
+    "to": "2024-10-25",
+    "days": 1,
+    "sum_delta_g": -0.6,
+    "max_delta_g": 0.0,
+    "g_P": 1.1,
+    "g_U": 0.5,
+    "reason": "① 收盘 3.1576;200 日线 3.1628(线下);60 日收益 +2.91%;20 日高 3.3264;升级版被红旗上限压到 0.5",
+    "fwd30_ret": 0.49504852264470034,
+    "fwd30_days": 30,
+    "fwd30_to": "2024-11-24"
+   }
+  ]
+ },
+ "reconciliation_flat": {
+  "gate_U": {
+   "cycle_ln_vs_base_ge_0": false,
+   "cycle_luw_not_false": true,
+   "pass": false,
+   "whole_ln_vs_base": -0.04893915234497914,
+   "cycle_ln_vs_hold": 0.2244224792646159
+  },
+  "cycle": {
+   "P": {
+    "days": 1428,
+    "total": 2.4854727090839757,
+    "ln": 1.2486036760711636,
+    "ln_vs_base": 0.0,
+    "ln_vs_hold": 0.27336163160959503,
+    "max_dd": -0.3655653015051217,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "U": {
+    "days": 1428,
+    "total": 2.319003289091957,
+    "ln": 1.1996645237261845,
+    "ln_vs_base": -0.04893915234497914,
+    "ln_vs_hold": 0.2244224792646159,
+    "max_dd": -0.378658525251965,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "HOLD": {
+    "days": 1428,
+    "total": 1.6518089889889902,
+    "ln": 0.9752420444615686,
+    "ln_vs_base": -0.27336163160959503,
+    "ln_vs_hold": 0.0,
+    "max_dd": -0.5679003178930472,
+    "underwater": {
+     "days": 420,
+     "censored_from": "2025-10-06"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   }
+  },
+  "whole": {
+   "P": {
+    "days": 1428,
+    "total": 2.4854727090839757,
+    "ln": 1.2486036760711636,
+    "ln_vs_base": 0.0,
+    "ln_vs_hold": 0.27336163160959503,
+    "max_dd": -0.3655653015051217,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "U": {
+    "days": 1428,
+    "total": 2.319003289091957,
+    "ln": 1.1996645237261845,
+    "ln_vs_base": -0.04893915234497914,
+    "ln_vs_hold": 0.2244224792646159,
+    "max_dd": -0.378658525251965,
+    "underwater": {
+     "days": 714,
+     "censored_from": "2024-12-16"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   },
+   "HOLD": {
+    "days": 1428,
+    "total": 1.6518089889889902,
+    "ln": 0.9752420444615686,
+    "ln_vs_base": -0.27336163160959503,
+    "ln_vs_hold": 0.0,
+    "max_dd": -0.5679003178930472,
+    "underwater": {
+     "days": 420,
+     "censored_from": "2025-10-06"
+    },
+    "luw_le_base": null,
+    "luw_le_hold": null
+   }
+  }
+ },
+ "sensitivity_cap_after_vol": {
+  "gate_U": {
+   "cycle_ln_vs_base_ge_0": false,
+   "cycle_luw_not_false": true,
+   "pass": false,
+   "whole_ln_vs_base": -0.0212003348372114,
+   "cycle_ln_vs_hold": 0.19462942768199887
+  },
+  "cycle": {
+   "days": 1428,
+   "total": 2.221578549332799,
+   "ln": 1.1698714721435675,
+   "ln_vs_base": -0.0212003348372114,
+   "ln_vs_hold": 0.19462942768199887,
+   "max_dd": -0.39327356692057724,
+   "underwater": {
+    "days": 496,
+    "censored_from": "2025-07-22"
+   },
+   "luw_le_base": null,
+   "luw_le_hold": null
+  }
+ },
+ "note_bear": "生产 forward_books.TOM_ARMS['CORE_X1V'] 的熊市档是 'rally'(代码);台账「S-957 补正」与卡上写 'flat'。门判 'rally'(生产),'flat' 只报不判。"
+}
