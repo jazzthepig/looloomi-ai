@@ -15,7 +15,7 @@
    "ln_excess_vs_EW": 0.0,
    "underwater": {
     "days": 150,
-    "censored_from": null
+    "censored_from": "2026-08-31"
    },
    "per_year": {
     "2023": 0.3277,
@@ -55,7 +55,7 @@
    "ln_excess_vs_EW": -0.183,
    "underwater": {
     "days": 242,
-    "censored_from": null
+    "censored_from": "2026-05-31"
    },
    "per_year": {
     "2023": 0.3255,
@@ -97,7 +97,7 @@
    "ln_excess_vs_EW": 0.0,
    "underwater": {
     "days": 546,
-    "censored_from": null
+    "censored_from": "2026-08-31"
    },
    "per_year": {
     "2016": 0.1517,
@@ -151,7 +151,7 @@
    "ln_excess_vs_EW": -0.2589,
    "underwater": {
     "days": 607,
-    "censored_from": null
+    "censored_from": "2026-05-31"
    },
    "per_year": {
     "2016": 0.1012,
@@ -169,16 +169,16 @@
   }
  },
  "luw_main": {
-  "Mom60_le_EW": false,
+  "Mom60_le_EW": null,
   "Mom60_le_Mom612": false
  },
  "luw_full": {
-  "Mom60_le_EW": false,
+  "Mom60_le_EW": null,
   "Mom60_le_Mom612": false
  },
  "gate": {
   "ln_excess_pos": false,
-  "luw_not_false": false,
+  "luw_not_false": true,
   "pass": false
  },
  "ab_Mom60_vs_EW_full": {

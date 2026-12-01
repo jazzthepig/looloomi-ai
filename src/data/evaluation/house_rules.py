@@ -33,7 +33,30 @@ RV2 = {
 EXPOSURE = {"allowed": (-0.3, 1.3), "production": (0.0, 1.0)}
 PORTFOLIO = {"leverage_max": 5}
 
-RULE_SETS = {"T370": T370, "RV2": RV2, "EXPOSURE": EXPOSURE, "PORTFOLIO": PORTFOLIO}
+#: 周期口径(Jazz 12-01「200 日线是 red flag 线而不是机会线 …… 在 crypto 和 AI 主导的周期我认为最长就看 60 日」)。
+#: 回看 > lookback_max_d 的窗口只许做 CYCLE_LONG_OK 里的事(挡新风险、减、提示、风险尺度、数据门、描述),
+#: 不许触发进场 / 加仓 / 倾斜 / 拦着不减。周期换了由 Jazz 改这里(与 RULEBOOK 同一次提交)。s956 起的研究脚本在
+#: HOUSE_RULES["lookbacks"] 里逐个申报窗口 {名字: (天数, 作用)},CI 查。
+CYCLE = {"lookback_max_d": 60, "red_flag_ma_d": 200}
+CYCLE_LONG_OK = ("veto", "reduce", "warn", "risk_scale", "data_gate", "describe")
+CYCLE_SHORT_ACTIONS = ("enter", "add", "tilt", "exit", "hold") + CYCLE_LONG_OK
+
+RULE_SETS = {"T370": T370, "RV2": RV2, "EXPOSURE": EXPOSURE, "PORTFOLIO": PORTFOLIO, "CYCLE": CYCLE}
+
+
+def lookback_problems(lookbacks: dict) -> list[str]:
+    """纯函数:申报的回看窗口有没有违反周期口径。lookbacks = {名字: (天数, 作用)}。"""
+    out = []
+    for name, v in (lookbacks or {}).items():
+        if not (isinstance(v, (tuple, list)) and len(v) == 2 and isinstance(v[0], (int, float)) and isinstance(v[1], str)):
+            out.append(f"{name}:要写成 (天数, 作用)")
+            continue
+        days, act = v
+        if act not in CYCLE_SHORT_ACTIONS:
+            out.append(f"{name}:作用「{act}」不认识(可选 {CYCLE_SHORT_ACTIONS})")
+        elif days > CYCLE["lookback_max_d"] and act not in CYCLE_LONG_OK:
+            out.append(f"{name}:{days} 天 > {CYCLE['lookback_max_d']} 天的窗口只能做 {CYCLE_LONG_OK},不能「{act}」(200 日线是红旗线,不是机会线)")
+    return out
 
 
 def luw_le(a: dict, b: dict):
@@ -54,3 +77,29 @@ def luw_le(a: dict, b: dict):
     if not b_open and a["days"] > b["days"]:
         return False
     return None
+
+
+def underwater(points, end=None) -> dict:
+    """尺的另一半:一条水平序列的最长水下天数,输出正好是 `luw_le` 要的形状。**唯一实现**,s956 起研究脚本用这一个(CI 查)。
+
+    points = [(日期 ISO 字符串, 水平)] 升序,第一个点是起点(起点即第一个高点);水平可以是净值也可以是累计 R(只比大小)。
+    end = 窗口末日期(默认最后一个点)。水下一段 = 从高点日到第一次回到 ≥ 高点的那天(日历天)。
+    **窗口末还在水下 ⇒ censored_from = 那一段的高点日**(不论它比已回本的最长段长还是短 —— 天数只是下界);
+    days = max(已回本各段, 末段到 end 的天数)。T-460 查出 s954 / s955 各写的一份在「末段较短」时漏标截断,所以收进这里。"""
+    import datetime as _dt
+    if not points:
+        return {"days": 0, "censored_from": None}
+    pts = [(str(d)[:10], float(v)) for d, v in points]
+    peak_d, peak, worst, open_from = pts[0][0], pts[0][1], 0, None
+    for d, v in pts[1:]:
+        if v >= peak - 1e-12:
+            if open_from is not None:
+                worst = max(worst, (_dt.date.fromisoformat(d) - _dt.date.fromisoformat(open_from)).days)
+                open_from = None
+            peak, peak_d = v, d
+        elif open_from is None:
+            open_from = peak_d
+    if open_from is None:
+        return {"days": worst, "censored_from": None}
+    e = str(end or pts[-1][0])[:10]
+    return {"days": max(worst, (_dt.date.fromisoformat(e) - _dt.date.fromisoformat(open_from)).days), "censored_from": open_from}

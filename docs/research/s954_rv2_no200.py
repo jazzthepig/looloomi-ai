@@ -26,6 +26,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 from src.data.evaluation.house_rules import RV2, luw_le  # noqa: E402
+from src.data.evaluation.house_rules import underwater as H_underwater  # noqa: E402
 
 #: 研究前三问(docs/RULEBOOK.md 问题 0 + 三问;CI 查 rulings;回本时间只用 house_rules.luw_le)
 HOUSE_RULES = {
@@ -135,22 +136,14 @@ def stats(ts: list[dict]) -> dict:
 
 
 def underwater(ts: list[dict], start: str, end: str) -> dict:
-    """累计 R 曲线(按出场日记账)的最长水下天数;窗口末仍在水下 ⇒ censored_from = 那段的高点日。"""
+    """累计 R 曲线(按出场日记账)的水下天数 —— 12-01 修(T-460):改用 `house_rules.underwater`(唯一实现);
+    原写法在「末段比已回本的最长段短」时漏标截断,永续 v2 因此被写成「已回本」、luw_le 判出了不该有的 False。"""
     ev = sorted((t["exit_d"], t["r"]) for t in ts if t["status"] == "closed")
-    cum, peak, peak_d, worst, cur_start = 0.0, 0.0, start, 0, None
+    pts, cum = [(start, 0.0)], 0.0
     for d, r in ev:
         cum += r
-        if cum >= peak - 1e-12:
-            if cur_start is not None:
-                worst = max(worst, (dt.date.fromisoformat(d) - dt.date.fromisoformat(cur_start)).days)
-            peak, peak_d, cur_start = cum, d, None
-        elif cur_start is None:
-            cur_start = peak_d
-    if cur_start is not None:
-        open_days = (dt.date.fromisoformat(end) - dt.date.fromisoformat(cur_start)).days
-        return {"days": max(worst, open_days), "censored_from": cur_start if open_days >= worst else None,
-                "max_dd_r": _max_dd(ev)}
-    return {"days": worst, "censored_from": None, "max_dd_r": _max_dd(ev)}
+        pts.append((d, cum))
+    return {**H_underwater(pts, end), "max_dd_r": _max_dd(ev)}
 
 
 def _max_dd(ev) -> float:

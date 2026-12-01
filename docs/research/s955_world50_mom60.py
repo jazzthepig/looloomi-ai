@@ -24,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, HERE)
 from src.data.evaluation.house_rules import luw_le  # noqa: E402
+from src.data.evaluation.house_rules import underwater as H_underwater  # noqa: E402
 from src.data.universe.world50 import momentum_scores, tilt_weights  # noqa: E402
 import t099_world50_replay as T  # noqa: E402
 
@@ -79,23 +80,14 @@ def month_end(m: str) -> dt.date:
 
 
 def underwater(months: list[str], rets: list[float]) -> dict:
-    """月末净值的最长水下(日历天);窗口末仍在水下 ⇒ censored_from = 那段的高点月末。起点 = 第一个月之前的月末(净值 1)。"""
+    """月末净值的水下天数(日历天)—— 12-01 修(T-460):改用 `house_rules.underwater`(唯一实现),
+    窗口末还在水下一律标截断。起点 = 第一个月之前的月末(净值 1)。"""
     first = month_end(months[0]) - dt.timedelta(days=month_end(months[0]).day)
-    nav, peak, peak_d, worst, open_from = 1.0, 1.0, first, 0, None
+    pts, nav = [(first.isoformat(), 1.0)], 1.0
     for m, r in zip(months, rets):
         nav *= 1 + r
-        d = month_end(m)
-        if nav >= peak - 1e-12:
-            if open_from is not None:
-                worst = max(worst, (d - open_from).days)
-            peak, peak_d, open_from = nav, d, None
-        elif open_from is None:
-            open_from = peak_d
-    if open_from is not None:
-        od = (month_end(months[-1]) - open_from).days
-        if od >= worst:
-            return {"days": od, "censored_from": open_from.isoformat()}
-    return {"days": worst, "censored_from": None}
+        pts.append((month_end(m).isoformat(), nav))
+    return H_underwater(pts)
 
 
 def seg(months: list[str], rets: list[float], a: str, b: str) -> tuple[list[str], list[float]]:

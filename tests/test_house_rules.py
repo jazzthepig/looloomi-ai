@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import ast
+import datetime as dt
 import re
 import sys
 from pathlib import Path
@@ -93,6 +94,8 @@ RULINGS = ("① 只做多现货", "条件 = 盯不是单", "空单是票、要 �
 RULINGS_FROM = 948
 #: 12-01:回本时间的比较只此一份(`house_rules.luw_le`);s950 起的研究脚本必须用它。
 LUW_FROM = 950
+#: 12-01(Jazz「200 日线是红旗线 … 最长就看 60 日」+ T-460):s956 起申报每个回看窗口的作用,水下天数只用 `house_rules.underwater`。
+CYCLE_FROM = 956
 
 
 def _problems(p: Path) -> list[str]:
@@ -114,6 +117,14 @@ def _problems(p: Path) -> list[str]:
         src = p.read_text(encoding="utf-8")
         if re.search(r"def\s+luw_le\b", src) or (re.search(r"\bluw_le\(", src) and not re.search(r"house_rules\b[^\n]*\bluw_le\b|\bH\.luw_le\(", src)):
             out.append(f"{p.name}:回本时间的比较要用 `house_rules.luw_le`(唯一实现,RULEBOOK「尺」),不要自己写或借别的脚本的")
+    if m and int(m.group(1)) >= CYCLE_FROM:
+        src = p.read_text(encoding="utf-8")
+        if "lookbacks" not in d:
+            out.append(f"{p.name}:HOUSE_RULES 缺 lookbacks —— 逐个申报回看窗口 {{名字: (天数, 作用)}}(RULEBOOK「周期口径」)")
+        else:
+            out += [f"{p.name}:{x}" for x in H.lookback_problems(d["lookbacks"])]
+        if re.search(r"def\s+(underwater|max_underwater|uw)\b", src):
+            out.append(f"{p.name}:水下天数要用 `house_rules.underwater`(唯一实现),不要自己写")
     if m and int(m.group(1)) >= RULINGS_FROM:
         r = d.get("rulings")
         unanswered = [k for k in RULINGS if not isinstance(r, dict) or not str(r.get(k, "")).strip()]
@@ -165,6 +176,38 @@ def test_recovery_time_ruler_reads_censored_spells_as_lower_bounds():
     assert H.luw_le(open_(100), done(200)) is None                  # S-940 的写法会判 True —— 偏乐观
     assert H.luw_le(open_(846, "2021-09-06"), open_(846, "2021-09-06")) is None   # 同一高点截断(S-946 w2)
     assert H.luw_le(open_(500, "2021-11-08"), open_(400, "2022-01-01")) is None
+
+
+def test_underwater_marks_every_open_spell_as_censored():
+    """T-460:窗口末还在水下 ⇒ 不论末段长短都标截断(s954 / s955 的写法在末段较短时漏标,luw_le 因此判出了不该有的 False)。"""
+    pts = [("2025-01-01", 0.0), ("2025-02-01", 1.0), ("2025-12-28", 0.5), ("2025-12-29", 1.2), ("2026-10-07", 37.8), ("2026-11-30", 36.3)]
+    u = H.underwater(pts)
+    assert u == {"days": (dt.date(2025, 12, 29) - dt.date(2025, 2, 1)).days, "censored_from": "2026-10-07"}
+    assert H.underwater(pts[:4]) == {"days": 331, "censored_from": None}
+    assert H.underwater([("2025-01-31", 1.0), ("2025-02-28", 0.9)], end="2025-06-30") == {"days": 150, "censored_from": "2025-01-31"}
+    assert H.luw_le(H.underwater(pts), {"days": 373, "censored_from": "2025-11-22"}) is None     # S-954 永续:应为不可评
+
+
+def test_cycle_lookbacks_check_bites():
+    """周期口径要会咬人:> 60 天的窗口拿来进场 / 加仓 / 拦着不减 ⇒ 挑出来;做红旗(挡 / 减 / 提示)⇒ 放行;s955 及以前不追溯。"""
+    import tempfile
+    assert H.lookback_problems({"sma200": (200, "veto"), "hh40": (40, "enter"), "dd365": (365, "data_gate")}) == []
+    assert H.lookback_problems({"sma200": (200, "enter")}) and H.lookback_problems({"slow": (200, "hold")})
+    assert H.lookback_problems({"m90": (90, "tilt")}) and H.lookback_problems({"x": 60})
+    head = 'HOUSE_RULES = {"layer": "pod", "ruler": "回本时间", "uses": ["CYCLE"], "rulings": ' + repr({k: "没碰到" for k in RULINGS}) + ', "varies": {"x": "S-956"}'
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "s956_x.py"
+        p.write_text(head + "}\n", encoding="utf-8")
+        assert any("lookbacks" in x for x in _problems(p))
+        p.write_text(head + ', "lookbacks": {"sma200": (200, "enter")}}\n', encoding="utf-8")
+        assert any("红旗线" in x for x in _problems(p))
+        p.write_text(head + ', "lookbacks": {"sma200": (200, "veto"), "r60": (60, "enter")}}\n', encoding="utf-8")
+        assert _problems(p) == []
+        p.write_text(head + ', "lookbacks": {"r60": (60, "enter")}}\ndef underwater(x):\n    return x\n', encoding="utf-8")
+        assert any("underwater" in x for x in _problems(p))
+        old = Path(td) / "s955_x.py"
+        old.write_text(head + "}\n", encoding="utf-8")
+        assert not any("lookbacks" in x for x in _problems(old))
 
 
 def test_new_scripts_must_use_the_one_recovery_time_ruler():

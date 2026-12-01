@@ -29,7 +29,7 @@
   "n_blocked": 50,
   "underwater": {
    "days": 325,
-   "censored_from": null,
+   "censored_from": "2026-10-07",
    "max_dd_r": -44.44296989339313
   },
   "max_concurrent": 35
@@ -172,7 +172,7 @@
    "no_data": 0
   }
  },
- "luw_v3_le_v2": false,
+ "luw_v3_le_v2": null,
  "gate": {
   "mean_r_pos": false,
   "payoff_ge_1_5": true,
