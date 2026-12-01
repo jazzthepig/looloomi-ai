@@ -59,9 +59,14 @@ def _exec_line(r: dict) -> str:
             + (f" 决策→回报 {lat:.1f}s" if lat is not None else ""))
 
 
+def _checklist_arm() -> str:
+    from src.data.universe.cis_default import CHECKLIST_ARM
+    return CHECKLIST_ARM
+
+
 def checklist_lines(rows: list[dict]) -> list[str]:
     """纯函数。⓪ 盯盘清单(Jazz 11-30:③ 默认持有 CIS select,动要 Jazz 签;清单 = S-928 D1,book `cis_default`)。
-    rows = `forward_book_holdings`(arm T25_CIS_CHK,key crypto_leg)按 as_of 降序;weight 0 = 清单说防守。没有行 ⇒ 说还没有,不猜。"""
+    rows = `forward_book_holdings`(arm = `cis_default.CHECKLIST_ARM`,key crypto_leg)按 as_of 降序;weight 0 = 清单说防守。没有行 ⇒ 说还没有,不猜。"""
     if not rows:
         return ["⓪ 盯盘清单:还没有首行(cis_default 自 2026-11-30 收盘起记)· ③ 默认持有 CIS select,动要你签"]
     cur = rows[0]
@@ -258,7 +263,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     xd = await _try("exposure_decision_daily", _read_all("exposure_decision_daily", {
         "select": "d,rule_exposure,probs,bucket,n_bucket,flag", "order": "d.desc", "limit": "1"}))
     ck = await _try("forward_book_holdings(cis_default)", _read_all("forward_book_holdings", {
-        "select": "as_of,weight,note", "book": "eq.cis_default", "arm": "eq.T25_CIS_CHK", "key": "eq.crypto_leg",
+        "select": "as_of,weight,note", "book": "eq.cis_default", "arm": f"eq.{_checklist_arm()}", "key": "eq.crypto_leg",
         "order": "as_of.desc", "limit": "30"}))
     sc_entries = await _try("scenario_ledger", _read_all("scenario_ledger", {"select": "id,author,prob"}))
     sc_scores = await _try("scenario_scores", _read_all("scenario_scores", {"select": "id,outcome,brier", "outcome": "not.is.null"}))

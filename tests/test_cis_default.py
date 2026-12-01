@@ -121,9 +121,12 @@ def test_writes_both_arms_append_only_and_the_weekly_checklist(monkeypatch):
     nav = {(row["arm"], row["d"]): row["nav"] for t, row in written if t == "forward_book_nav"}
     assert min(d for _, d in nav) == cd.START and max(d for _, d in nav) <= "2026-12-15"
     c = close[close.index <= pd.Timestamp("2026-12-15")]
-    ref = px.flex_nav(c, eq, gold, pd.Timestamp(cd.START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
+    from src.data.universe import flex_alloc as fa
+    ref, _ = fa.dynamic_mix_nav({"crypto": c, "equity": eq, "gold": gold}, lambda h, d: fa.rb_weights(h, dict(fa.BASE_T25)),
+                                reb=fb.FLEX_REB_DAYS, cost=fb.COST_CRYPTO, start=pd.Timestamp(cd.START))   # 配比 = 生产 RB_T25,不是固定 T25
     assert all(abs(nav[(cd.ARM_HOLD, d.date().isoformat())] - v) < 1e-12 for d, v in ref.items() if d <= pd.Timestamp("2026-12-15"))
-    assert {a for a, _ in nav} == {cd.ARM_HOLD, cd.ARM_CHK, cd.ARM_Z0, cd.ARM_CORE}         # 基准臂(持有 ①)也在
+    assert {a for a, _ in nav} == {cd.ARM_HOLD, cd.ARM_CHK, cd.ARM_Z0, cd.ARM_CORE, cd.ARM_CORE_CHK}   # 基准臂(持有 ①)与它的清单臂也在
+    assert {h['arm'] for t_, h in written if t_ == 'forward_book_holdings'} == {cd.ARM_CHK, cd.ARM_CORE_CHK} and cd.CHECKLIST_ARM == cd.ARM_CORE_CHK
     z0 = {d: v for (a, d), v in nav.items() if a == cd.ARM_Z0}
     hold = {d: v for (a, d), v in nav.items() if a == cd.ARM_HOLD}
     assert z0["2026-12-03"] == hold["2026-12-03"] and z0["2026-12-07"] != hold["2026-12-07"]   # 12-03 的 off 从 12-04 起才作用到加密腿
@@ -139,3 +142,10 @@ def test_jazz_call_governs_the_crypto_leg_from_the_next_day_and_expires():
     out = [d.date().isoformat() for d in idx if pos.loc[d] == 0.0]
     assert out == ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07"]      # 12-03 判 ⇒ 12-04 起;12-07 那天管的判断到期在 12-08 00:00 前
     assert (cd.call_position(idx, []) == 1.0).all()                             # 没有判断 ⇒ 系统默认 = 持有 CIS select
+
+
+def test_the_default_book_uses_the_production_rb_weights_not_fixed_t25():
+    """12-01(Jazz「按照我们的系统和矢量配比不可能这么差」):这本账开账前写的是固定 T25,把系统的配比拿掉了。钉住:配比 = RBv2。"""
+    import inspect
+    src = inspect.getsource(cd.run_cis_default) + inspect.getsource(cd.rb_nav)
+    assert "rb_weights" in src and "px.flex_nav" not in src

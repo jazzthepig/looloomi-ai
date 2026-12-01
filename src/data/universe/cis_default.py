@@ -1,22 +1,24 @@
-"""③ 的默认形态(Jazz 11-30):**没有 ⓪ 的主观选择之前,按 CIS select 持有**;X1V 退为纸面上的机械对照;
+"""③ 的默认形态(Jazz 11-30):**没有 ⓪ 的主观选择之前持有**,X1V 退为纸面上的机械对照;
 防守只在 Jazz 签 ⓪ 之后,系统交付的盯盘清单 = S-928 的 D1(S-949 审过:回本时间、收益、乘浪都赢 X1V,只输回撤深度)。
 
 Jazz 原话(11-30):「在我没有主观选择前,按照 cis select,现在 x1v 不满足的话,我们就回去做」「好的」(换成「清单 + 你签」)。
 **这里只记纸面前向,不动钱**:真钱 T25 的加密腿现在仍由 X1V 决定在不在场(`portfolio_targets`),切换要 Jazz 单独签。
 
-book = `cis_default`,两条臂(都从 START 收盘起,只追加、写过不改):
-- **T25_CIS**:多资产固定 T25(加密 30 / ACWI 30 / XAUUSD 20 / 现金 20),加密腿 = CIS select(`cis_tilt_daily` 的 `cis_a1_u_replay`:
-  ① 权重 × exp(0.5·z_CIS),单币 ≤ 40%)—— 没有 ⓪ 时的默认。
-- **T25_CIS_CHK**:同上,加密腿按 D1 清单在场 / 现金 —— 「照清单做」的基率,与 Jazz 实际的 ⓪ 判断并排记分。
-- **T25_CORE**(基准,12-01 补):同上,加密腿 = 持有 ① —— CIS select 要跑赢它才算 beta+(回放 2023 → 2026-11 它没有:2.51 对 2.65)。
-- **T25_CIS_Z0**:同上,加密腿按 Jazz 的 ⓪(`regime_calls`,他对加密的情绪 / 状态判断):off / flat ⇒ 现金,on 或没有判断 ⇒ 持有
-  (Jazz 11-30 问「crypto 的情绪判断不是 regime_call 的话是什么」—— 就是它;此前它只管票,这一臂把它接到加密腿上,纸面记分)。
-  D1(`s928_bear_playbook.weekly_states` 的 D1 原样,对象换成 CIS 腿的净值):周日收盘周线结构坏(< 10 周均线 且 < 4 周前)
+**配比 = 生产 RB_T25 的 RBv2**(波动倒数、与 T25 同事前风险、BOUNDS;`flex_alloc.rb_weights`,同 `forward_books` 的 RB_T25 臂)。
+12-01 改(第一行写出来之前):原来写的是固定 T25 —— 把系统的配比拿掉了;Jazz 12-01「按照我们的系统和矢量配比不可能这么差」:
+同一条加密腿,2025-01 → 2026-11 固定 T25 比 RBv2 差约 11 个点(台账「2025 – 26 诊断更正」)。
+
+book = `cis_default`,臂(都从 START 收盘起,只追加、写过不改):
+- **RB_CORE**:加密腿 = 持有 ①(`multiplier_daily.core_u_replay`)—— 基准(§5b:多头 sleeve 先对持有 ①)。
+- **RB_CORE_CHK**:加密腿 = 持有 ①,按 D1 清单在场 / 现金 —— 「照清单做」的基率;**每日简报的盯盘清单读这一臂**(`CHECKLIST_ARM`)。
+- **RB_CIS** / **RB_CIS_CHK**:加密腿 = CIS select(`cis_tilt_daily.cis_a1_u_replay`)/ 再按 D1 清单(S-950:回放里 CIS 不是 beta+,留着并排记)。
+- **RB_CIS_Z0**:加密腿 = CIS select,按 Jazz 的 ⓪(`regime_calls`:off / flat ⇒ 现金,on 或没有判断 ⇒ 持有)。
+  D1(`s928_bear_playbook.weekly_states` 的 D1 原样,用在各条腿自己的净值上):周日收盘周线结构坏(< 10 周均线 且 < 4 周前)
   **且** 稳定币 30 日供应 ≤ 0 ⇒ 下周一起防守;结构修好且(稳定币转正 或 主动买盘 ≥ 0.5)才回。读数 = `state_daily`(entity panel),7 天内最新。
-  每个周日一行 `forward_book_holdings`(key = crypto_leg,weight = 0 / 1,note = 当周读数)—— 这就是给 Jazz 的盯盘清单。
+  每个周日一行 `forward_book_holdings`(key = crypto_leg,weight = 0 / 1,note = 当周读数)。
 
 判活:`select arm, min(d), max(d), count(*) from forward_book_nav where book = 'cis_default' group by arm`;
-③ 每小时循环 `_multiplier_loop` 的 detail 里 `tom_trader.cis_default`。台账:「③ 默认改为 CIS select」。
+③ 每小时循环 `_multiplier_loop` 的 detail 里 `tom_trader.cis_default`。台账:「③ 默认改为 CIS select」「2025 – 26 诊断更正」。
 """
 from __future__ import annotations
 
@@ -27,20 +29,24 @@ WRITES_TABLES = ("forward_book_nav", "forward_book_holdings")
 BOOK = "cis_default"
 START = "2026-11-30"
 CIS_ARM = "cis_a1_u_replay"
-ARM_HOLD, ARM_CHK, ARM_Z0 = "T25_CIS", "T25_CIS_CHK", "T25_CIS_Z0"
-#: 基准(RULEBOOK「多头 sleeve 先报对持有 ①」;12-01 补):加密腿 = 持有 ①(`multiplier_daily.core_u_replay`,cap_a1_u)。
-ARM_CORE, CORE_ARM = "T25_CORE", "core_u_replay"
+ARM_HOLD, ARM_CHK, ARM_Z0 = "RB_CIS", "RB_CIS_CHK", "RB_CIS_Z0"
+#: 基准(RULEBOOK「多头 sleeve 先报对持有 ①」):加密腿 = 持有 ①(`multiplier_daily.core_u_replay`,cap_a1_u)。
+ARM_CORE, ARM_CORE_CHK, CORE_ARM = "RB_CORE", "RB_CORE_CHK", "core_u_replay"
+#: 每日简报读的盯盘清单 = 持有 ① 那条腿上的 D1(S-950:默认的证据指向持有 ①)。
+CHECKLIST_ARM = ARM_CORE_CHK
 #: Jazz 的 ⓪(`regime_calls`)作用到加密腿的纸面口径:off / flat ⇒ 现金;on 或没有生效的判断 ⇒ 持有 CIS select。
 Z0_OUT_STATES = ("off", "flat")
 SWITCH = 0.001
 HIST_FROM = "2023-01-01"
-RULE_HOLD = ("cis_default_v1:Jazz 11-30「没有主观选择前按 CIS select」;固定 T25(加密 30 / ACWI 30 / XAUUSD 20 / 现金 20),"
-             "加密腿 = cis_tilt_daily.cis_a1_u_replay;核 flex_alloc.dynamic_mix_nav,21 个共同日调仓,20bp;自 START 收盘")
-RULE_CHK = ("cis_default_chk_v1:同 T25_CIS,加密腿按 S-928 D1 清单(周日:周线结构坏 且 稳定币 30 日 ≤ 0 ⇒ 下周一起现金;"
+RULE_HOLD = ("cis_default_v2:Jazz 11-30「没有主观选择前按 CIS select」;配比 = 生产 RB_T25 的 RBv2(rb_weights,BASE_T25 / BOUNDS,"
+             "现金收益 0),加密腿 = cis_tilt_daily.cis_a1_u_replay;核 flex_alloc.dynamic_mix_nav,21 个共同日调仓,20bp;自 START 收盘")
+RULE_CHK = ("cis_default_chk_v2:同 RB_CIS,加密腿按 S-928 D1 清单(周日:周线结构坏 且 稳定币 30 日 ≤ 0 ⇒ 下周一起现金;"
             "结构修好且(稳定币 > 0 或 主动买盘 ≥ 0.5)才回),进出 10bp;⓪ 的替身,与 Jazz 的判断并排记分")
-RULE_CORE = ("cis_default_core_v1:基准 —— 同 T25_CIS,加密腿 = 持有 ①(multiplier_daily.core_u_replay);"
+RULE_CORE = ("cis_default_core_v2:基准 —— 同 RB_CIS,加密腿 = 持有 ①(multiplier_daily.core_u_replay);"
              "CIS select 要跑赢它才算 beta+(§5b)")
-RULE_Z0 = ("cis_default_z0_v1:同 T25_CIS,加密腿按 Jazz 的 ⓪(regime_calls,governing_call 同一规则):"
+RULE_CORE_CHK = ("cis_default_core_chk_v2:同 RB_CORE,加密腿按 S-928 D1 清单在场 / 现金(用在 ① 的净值上),进出 10bp;"
+                 "每日简报的盯盘清单读这一臂")
+RULE_Z0 = ("cis_default_z0_v2:同 RB_CIS,加密腿按 Jazz 的 ⓪(regime_calls,governing_call 同一规则):"
            "管 d 的判断是 off / flat ⇒ d+1 起现金,on 或没有生效的判断 ⇒ 持有;进出 10bp —— Jazz 的情绪判断作用到加密腿的记分")
 
 
@@ -100,6 +106,14 @@ async def _calls() -> list[dict]:
     return await read_calls()
 
 
+def rb_nav(crypto: "Any", equity: "Any", gold: "Any", start: "Any", reb: int, cost: float) -> "Any":
+    """配比 = 生产 RB_T25(`flex_alloc.rb_weights`,BASE_T25 / BOUNDS);核 = 生产 `dynamic_mix_nav`。"""
+    from src.data.universe import flex_alloc as fa
+    nav, _ = fa.dynamic_mix_nav({"crypto": crypto, "equity": equity, "gold": gold},
+                                lambda h, d: fa.rb_weights(h, dict(fa.BASE_T25)), reb=reb, cost=cost, start=start)
+    return nav
+
+
 def leg_nav(close: "Any", pos: "Any") -> "Any":
     r = close.pct_change().fillna(0.0)
     p = pos.reindex(close.index).fillna(1.0)
@@ -138,10 +152,12 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
     core_rows = await fb._get_all(f"multiplier_daily?select=d,nav&arm=eq.{CORE_ARM}&d=gte.{HIST_FROM}&order=d")
     core = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in core_rows if r.get("nav")}, dtype=float)
     core = core[core.index <= ts]
+    wk_core: dict = {}
     if core.empty or core.index[-1] < pd.Timestamp(START):
-        notes.append(f"{ARM_CORE}: ①({CORE_ARM})还没有 {START} 之后的行,这一轮不写")
+        notes.append(f"{ARM_CORE} / {ARM_CORE_CHK}: ①({CORE_ARM})还没有 {START} 之后的行,这一轮不写")
     else:
-        legs.append((ARM_CORE, core, RULE_CORE))
+        wk_core = chk_weekly(core, stable, taker)
+        legs += [(ARM_CORE, core, RULE_CORE), (ARM_CORE_CHK, leg_nav(core, chk_position(core.index, wk_core)), RULE_CORE_CHK)]
     try:
         legs.append((ARM_Z0, leg_nav(cis, call_position(cis.index, await _calls())), RULE_Z0))
     except Exception as e:  # noqa: BLE001 —— 读不到 Jazz 的判断 ⇒ 这一臂这一轮不写(不把「读不到」记成「持有」)
@@ -150,18 +166,19 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
         notes.append("股 / 金腿还没有前向数据")
     else:
         for arm, leg, rule in legs:
-            nav = px.flex_nav(leg, tf["equity"], tf["gold"], pd.Timestamp(START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
+            nav = rb_nav(leg, tf["equity"], tf["gold"], pd.Timestamp(START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
             rows += px.append_rows(BOOK, arm, nav, last.get(arm), START, rule, cutoff)
-    holds = [{"book": BOOK, "arm": ARM_CHK, "as_of": d.date().isoformat(), "key": "crypto_leg",
+    holds = [{"book": BOOK, "arm": arm, "as_of": d.date().isoformat(), "key": "crypto_leg",
               "weight": 0.0 if v["defend"] else 1.0,
-              "note": f"周线结构坏={v['flag']};稳定币30日={v['stable']};主动买盘30日={v['taker']}", "rule": RULE_CHK}
-             for d, v in wk.items() if v.get("ready") and d >= pd.Timestamp(START) - pd.Timedelta(days=7)]
+              "note": f"周线结构坏={v['flag']};稳定币30日={v['stable']};主动买盘30日={v['taker']}", "rule": rule}
+             for arm, w_, rule in ((ARM_CHK, wk, RULE_CHK), (ARM_CORE_CHK, wk_core, RULE_CORE_CHK))
+             for d, v in w_.items() if v.get("ready") and d >= pd.Timestamp(START) - pd.Timedelta(days=7)]
     for t, rr, oc in (("forward_book_nav", rows, "book,arm,d"), ("forward_book_holdings", holds, "book,arm,as_of,key")):
         if rr:
             w = await supabase_upsert_table(t, rr, on_conflict=oc)
             if not w.ok:
                 return {"ok": False, "why": f"写 {t} 失败:{(w.why or '')[:160]}"}
-    ready = [(d, v) for d, v in wk.items() if v.get("ready")]
+    ready = [(d, v) for d, v in (wk_core or wk).items() if v.get("ready")]
     today = ready[-1] if ready else None
     since = None
     if today and today[1]["defend"]:
