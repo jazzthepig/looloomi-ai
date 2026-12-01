@@ -1,7 +1,7 @@
 {
   "id": "T-465",
   "owner": "lane-b",
-  "status": "open",
+  "status": "in_review",
   "created": "2026-12-01",
   "title": "复核 S-959(β+ 14/28/56 日 + 60 日高点;World50 1/2 个月 + 月调;反转对照)的设计、生产同构、报数与标准 —— 不重算",
   "source": "台账「S-956 — 整体升级」预注册表 S-959 行;lane-c 交付 `docs/research/s959_tilt_60d.py`、`docs/research/s959_results.json`、`docs/research/S-959_report.md`;生产 `src/data/signals/beta_plus_momentum.py`(combo_signal / tilt_targets / _simulate / run_nav)、`src/data/universe/world50.py`、`docs/research/t099_world50_replay.py`、`docs/research/s955_world50_mom60.py`;成绩单 `src/data/evaluation/cycle_report.py`;尺 `src/data/evaluation/house_rules.py`。",
@@ -25,5 +25,5 @@
     "expect": "T-465_rule_check.md;卡 in_review,推 lane-b/T-465。"
   },
   "prior_value": "S-959 决定 ② 层两个倾斜要不要换到 ≤ 60 天;生产同构差一处,「分不开」就不可信。",
-  "notes": ""
+  "notes": "复核只读(不重跑、不改脚本、不登情景)。交付 docs/research/T-465_rule_check.md。(a) △:问题 0 三问都答、rulings 四条都答且如实(只做多属实:tilt_targets clip(lower=0)、world50 分数 ∈ [0.25,4])、门确是 cycle_report.gate(与台账 :37459 同式);缺口 = lookbacks 申报(脚本 73-78)只有 U 侧,被测基线 P 的 90 日动量 + 365 天高点没申报 ⇒ 生产正踩在被裁定的违规类(台账 :37469 把本件登记为「机会(违规)」),CI 的 lookback_problems 查不到这一条。(b) ✓(一处 △):combo_signal_60 只换 90→56、365→60,min_periods 180→60 写在 docstring:171 与报告 §7.4;β+ 的分批 7 份 / k=1 / 10bp / 合格 180 天 / 成交延迟全部走生产函数(_simulate、_signal_days、run_nav);World50 通用循环自检(脚本 328-331)逐月 == t099.run_arm(<1e-12,JSON replay_loop_matches_production=true);月调的成员可用性 = 12 月按市值编制 + 最近一次季末快照向前延用、掉出者下个月末离场。△ 月度臂 A/B 用日频默认(块 20 个月 + days_per_year=365):结果 JSON 的 report 里没有 periods_per_year/mean_block 两键 ⇒ 跑在加参数之前;45 个月 / 20 块 ⇒ 有效块 ≈ 2.25,CI 与 p 不可读(同族月度脚本用 3/12)。报告 §7.1 登记了这条,但「p 值不受影响」那句没有证据。(c) ✓:只有登记的 U 与只报不判的 R,无窗口搜索/参数面;唯一第四臂是自检。(d) ✓:报告每格与 s959_results.json 逐位一致(β+ 全窗口 ln 2.0001/1.8139/1.1424、周期 0.7951/0.7085/0.3604、换手 12.80/16.25/3.29;World50 1.7747/1.6463/1.7257/1.3621、周期 0.9358/0.8802/0.8920/0.7035、换手 0.73/3.07/0.28/4.72;面板 24 币 60,638 行、每币 rows_got == count_exact);两处漏写:β+ HOLD 与 World50 R 的水下截断日期、β+ 周期三臂 luw_le_base 全是 None(不可评)而非 True ⇒ 门第二半本轮没有分辨力。(e) △:读法 1 —— β+ 站得住,World50 的「分不开」是块长错配的产物,且「裁定不是长回看错了」措辞过头(裁定本就禁止 > 60 天窗口驱动倾斜);读法 2 ✓;读法 3 —— 方向大概率对,但 R vs P 同时夹着调仓频率与换手(4.72 vs 3.07),干净的 R vs U(周期 −0.1767)没有登记的 p,台账 :37511 已写成结论、要改口径;读法 4 数 ✓ 但括注引的是 S-955 另一对比较(Mom60 vs EW),本卡数据里「不是这次改出来的」没支撑;读法 5 的「显著」没有检验(JSON 里没有 U vs HOLD 的 A/B,只有各臂对 P);§1 尾「两臂对 HOLD 都显著为正」同样只测了 P vs HOLD。需 @seth:① 台账 :37506-37512 两处口径要改(读法 3 降为探索性 / World50 读数待以 periods_per_year=12 重算);② 授权以月频口径重算 World50 的 A/B(需私有面板 t099_panel.json,本卡不许重跑)—— 不重算则 World50 的两个读数不进台账;③ lookbacks 是否要把 P 的窗口也申报(CI 口径改动,会不会当场报「P 违规」)。"
 }
