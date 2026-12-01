@@ -1,0 +1,697 @@
+{
+ "generated_at": "2026-12-01T21:20:41.358144+00:00",
+ "card": "T-466",
+ "ledger": "S-959 月频重算(T-465 复核第 ② 条)",
+ "status": "未复核",
+ "house_rules": {
+  "layer": "pod:② 层 World50 的一个倾斜(等权 × 动量分)—— 在名册里,不是 ⓪ 的判断;这张卡只重算它的成绩单口径(块长 / 年化),不新增任何 pod",
+  "ruler": "cycle_report 成绩单(全窗口 / 2023 起当期 / S-951 事件段;对生产版与对持有①的 ln 超额、回本时间、配对块自助)+ 年化换手",
+  "uses": [
+   "CYCLE"
+  ],
+  "rulings": {
+   "① 只做多现货": "碰到但不改:World50 的 tilt_weights 都是正权重 —— 这张卡只重算成绩单口径,不改多空方向",
+   "条件 = 盯不是单": "碰到 ⇒ 回放里信号 = 建仓(只为与生产同尺比);前向换规则要 Jazz 点头,⓪ 仍是动手的那一层",
+   "空单是票、要 ⓪ 签名": "没碰:这条腿只做多,没有空头",
+   "不提前止盈": "没碰:这条腿没有出场 / 止盈规则(只重设权重)"
+  },
+  "varies": {
+   "World50 A/B 口径": "S-959:臂、调度、成本、成员规则全部不动;只把成绩单的 periods_per_year 从 365(日频默认)换成 12(月频)⇒ 配对块自助的块长 20 个月 → 3 个月(这是 T-465 复核第 ② 条的重算授权)",
+   "被测基线 P 的长回看": "S-959:P 仍是生产口径(6 / 12 个月动量、季末调仓),只当基线,不作本次的提议;P 那两个 > 60 天的窗口按台账登记在 base_lookbacks(报不判)"
+  },
+  "lookbacks": {
+   "mom14": [
+    14,
+    "tilt"
+   ],
+   "mom28": [
+    28,
+    "tilt"
+   ],
+   "mom56": [
+    56,
+    "tilt"
+   ],
+   "hh60": [
+    60,
+    "tilt"
+   ],
+   "eligible_180d": [
+    180,
+    "data_gate"
+   ],
+   "mom_2m": [
+    60,
+    "tilt"
+   ],
+   "mom_1m": [
+    30,
+    "tilt"
+   ],
+   "vol_36m": [
+    1096,
+    "risk_scale"
+   ],
+   "eligible_7_month_ends": [
+    210,
+    "data_gate"
+   ]
+  },
+  "base_lookbacks": {
+   "base_p_mom_6m": [
+    180,
+    "tilt"
+   ],
+   "base_p_mom_12m": [
+    365,
+    "tilt"
+   ]
+  },
+  "base_lookbacks_note": "报不判:被测基线 P 自己的长窗口(6 / 12 个月动量)申报在 base_lookbacks,不进 lookbacks 的 CI 咬合(T-465 §需要@seth 第 4 条:这不等于 P 没问题 ——P 本人仍在周期裁定的违规类里,只是这次不判)",
+  "lookbacks_note": "照抄 s959(逐个窗口与 s959 一致,含 β+ 那条腿的 mom14 / mom28 / mom56 / hh60 / eligible_180d —— β+ 是日频序列、ppy=365 本来就对,本卡不重算它,照抄是为了能与 s959 的申报逐位对照);本卡只跑 World50 臂,实际用到的是 mom_2m / mom_1m / vol_36m / eligible_7_month_ends 四个"
+ },
+ "panel": {
+  "path": "/Users/sbb/Projects/looloomi-private/research_data/t099_panel.json",
+  "window": [
+   "2016-01",
+   "2026-09"
+  ],
+  "replay_loop_matches_production": true
+ },
+ "core_unchanged": {
+  "arms_identical_between_ppy": {
+   "identical": true,
+   "arms": [
+    "HOLD",
+    "P",
+    "R",
+    "U"
+   ],
+   "mismatch": []
+  },
+  "daily_report_vs_delivered_s959_results": {
+   "diffs": [],
+   "identical": true
+  },
+  "daily_gate_vs_delivered": {
+   "diffs": [],
+   "identical": true
+  },
+  "daily_arms_extra_vs_delivered": {
+   "diffs": [],
+   "identical": true
+  }
+ },
+ "cycle_window": {
+  "cycle_from": "2023-01-01",
+  "n_months": 45,
+  "first_month_end": "2023-01-31",
+  "last_month_end": "2026-09-30",
+  "min_effective_blocks": 8
+ },
+ "daily": {
+  "periods_per_year": 365,
+  "mean_block": 20,
+  "effective_blocks": 2.25,
+  "readable": "不可读",
+  "gate": {
+   "cycle_ln_vs_base_ge_0": false,
+   "cycle_luw_not_false": true,
+   "pass": false,
+   "whole_ln_vs_base": -0.1283437835247958,
+   "cycle_ln_vs_hold": -0.01175182207988612
+  },
+  "ab": {
+   "P_vs_U": {
+    "a": "P",
+    "b": "U",
+    "log_diff": -0.055601643735234955,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.1881761720426405,
+     0.07702537894768959
+    ],
+    "p_b_le_a": 0.8125,
+    "p_b_ge_a": 0.1875,
+    "p_direction": 0.8125,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.06590670333030191,
+    "mde_log_diff_total": 0.16387536097083452,
+    "mde_log_diff_per_year": 1.3292112612078801,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.411450710481046,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "P_vs_HOLD": {
+    "a": "P",
+    "b": "HOLD",
+    "log_diff": -0.04384982165534869,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.1775542487767833,
+     0.08920205180517352
+    ],
+    "p_b_le_a": 0.778,
+    "p_b_ge_a": 0.222,
+    "p_direction": 0.778,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.06574726045352644,
+    "mde_log_diff_total": 0.16347891026604264,
+    "mde_log_diff_per_year": 1.3259956054912347,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.4399568214876888,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "P_vs_R": {
+    "a": "P",
+    "b": "R",
+    "log_diff": -0.2323331048168663,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.45728404078811075,
+     -0.024966672501999295
+    ],
+    "p_b_le_a": 0.988,
+    "p_b_ge_a": 0.012,
+    "p_direction": 0.988,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.10653751403963338,
+    "mde_log_diff_total": 0.2649028503623122,
+    "mde_log_diff_per_year": 2.148656452938755,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "U_vs_R": {
+    "a": "U",
+    "b": "R",
+    "log_diff": -0.17673146108163135,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.3582421245838323,
+     7.181889530973184e-05
+    ],
+    "p_b_le_a": 0.974,
+    "p_b_ge_a": 0.026,
+    "p_direction": 0.974,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.08727452761530026,
+    "mde_log_diff_total": 0.21700591887958537,
+    "mde_log_diff_per_year": 1.7601591198010815,
+    "cum_a": 1.411450710481046,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   }
+  }
+ },
+ "monthly": {
+  "periods_per_year": 12,
+  "mean_block": 3,
+  "effective_blocks": 15.0,
+  "readable": "可读",
+  "gate": {
+   "cycle_ln_vs_base_ge_0": false,
+   "cycle_luw_not_false": true,
+   "pass": false,
+   "whole_ln_vs_base": -0.1283437835247958,
+   "cycle_ln_vs_hold": -0.01175182207988612
+  },
+  "ab": {
+   "P_vs_U": {
+    "a": "P",
+    "b": "U",
+    "log_diff": -0.055601643735234955,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.2582306254142971,
+     0.14203817515673728
+    ],
+    "p_b_le_a": 0.703,
+    "p_b_ge_a": 0.297,
+    "p_direction": 0.703,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.10304719090407088,
+    "mde_log_diff_total": 0.2562242496306294,
+    "mde_log_diff_per_year": 0.06832646656816783,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.411450710481046,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "P_vs_HOLD": {
+    "a": "P",
+    "b": "HOLD",
+    "log_diff": -0.04384982165534869,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.27546926806596533,
+     0.15360897522574296
+    ],
+    "p_b_le_a": 0.643,
+    "p_b_ge_a": 0.357,
+    "p_direction": 0.643,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.11050453401946159,
+    "mde_log_diff_total": 0.274766745813353,
+    "mde_log_diff_per_year": 0.07327113221689413,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.4399568214876888,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "P_vs_R": {
+    "a": "P",
+    "b": "R",
+    "log_diff": -0.2323331048168663,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.5578728695912609,
+     0.03302336142135516
+    ],
+    "p_b_le_a": 0.9505,
+    "p_b_ge_a": 0.0495,
+    "p_direction": 0.9505,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.15367824406820554,
+    "mde_log_diff_total": 0.3821170904851239,
+    "mde_log_diff_per_year": 0.10189789079603304,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "U_vs_R": {
+    "a": "U",
+    "b": "R",
+    "log_diff": -0.17673146108163135,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.4058622420552333,
+     0.023231786968428002
+    ],
+    "p_b_le_a": 0.9525,
+    "p_b_ge_a": 0.0475,
+    "p_direction": 0.9525,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.10945472332968074,
+    "mde_log_diff_total": 0.2721564179249032,
+    "mde_log_diff_per_year": 0.07257504477997419,
+    "cum_a": 1.411450710481046,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   }
+  }
+ },
+ "side_by_side": [
+  {
+   "比较": "P vs U",
+   "a": "P",
+   "b": "U",
+   "日频": {
+    "a": "P",
+    "b": "U",
+    "log_diff": -0.055601643735234955,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.1881761720426405,
+     0.07702537894768959
+    ],
+    "p_b_le_a": 0.8125,
+    "p_b_ge_a": 0.1875,
+    "p_direction": 0.8125,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.06590670333030191,
+    "mde_log_diff_total": 0.16387536097083452,
+    "mde_log_diff_per_year": 1.3292112612078801,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.411450710481046,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "月频": {
+    "a": "P",
+    "b": "U",
+    "log_diff": -0.055601643735234955,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.2582306254142971,
+     0.14203817515673728
+    ],
+    "p_b_le_a": 0.703,
+    "p_b_ge_a": 0.297,
+    "p_direction": 0.703,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.10304719090407088,
+    "mde_log_diff_total": 0.2562242496306294,
+    "mde_log_diff_per_year": 0.06832646656816783,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.411450710481046,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "log_diff 日频 → 月频": [
+    -0.055601643735234955,
+    -0.055601643735234955
+   ],
+   "CI95 日频": [
+    -0.1881761720426405,
+    0.07702537894768959
+   ],
+   "CI95 月频": [
+    -0.2582306254142971,
+    0.14203817515673728
+   ],
+   "p 日频 → 月频": [
+    0.8125,
+    0.703
+   ],
+   "有效块数 日频 → 月频": [
+    2.25,
+    15.0
+   ],
+   "读数 月频": "可读"
+  },
+  {
+   "比较": "P vs HOLD",
+   "a": "P",
+   "b": "HOLD",
+   "日频": {
+    "a": "P",
+    "b": "HOLD",
+    "log_diff": -0.04384982165534869,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.1775542487767833,
+     0.08920205180517352
+    ],
+    "p_b_le_a": 0.778,
+    "p_b_ge_a": 0.222,
+    "p_direction": 0.778,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.06574726045352644,
+    "mde_log_diff_total": 0.16347891026604264,
+    "mde_log_diff_per_year": 1.3259956054912347,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.4399568214876888,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "月频": {
+    "a": "P",
+    "b": "HOLD",
+    "log_diff": -0.04384982165534869,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.27546926806596533,
+     0.15360897522574296
+    ],
+    "p_b_le_a": 0.643,
+    "p_b_ge_a": 0.357,
+    "p_direction": 0.643,
+    "verdict": "分不开",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.11050453401946159,
+    "mde_log_diff_total": 0.274766745813353,
+    "mde_log_diff_per_year": 0.07327113221689413,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.4399568214876888,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "log_diff 日频 → 月频": [
+    -0.04384982165534869,
+    -0.04384982165534869
+   ],
+   "CI95 日频": [
+    -0.1775542487767833,
+    0.08920205180517352
+   ],
+   "CI95 月频": [
+    -0.27546926806596533,
+    0.15360897522574296
+   ],
+   "p 日频 → 月频": [
+    0.778,
+    0.643
+   ],
+   "有效块数 日频 → 月频": [
+    2.25,
+    15.0
+   ],
+   "读数 月频": "可读"
+  },
+  {
+   "比较": "P vs R",
+   "a": "P",
+   "b": "R",
+   "日频": {
+    "a": "P",
+    "b": "R",
+    "log_diff": -0.2323331048168663,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.45728404078811075,
+     -0.024966672501999295
+    ],
+    "p_b_le_a": 0.988,
+    "p_b_ge_a": 0.012,
+    "p_direction": 0.988,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.10653751403963338,
+    "mde_log_diff_total": 0.2649028503623122,
+    "mde_log_diff_per_year": 2.148656452938755,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "月频": {
+    "a": "P",
+    "b": "R",
+    "log_diff": -0.2323331048168663,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.5578728695912609,
+     0.03302336142135516
+    ],
+    "p_b_le_a": 0.9505,
+    "p_b_ge_a": 0.0495,
+    "p_direction": 0.9505,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.15367824406820554,
+    "mde_log_diff_total": 0.3821170904851239,
+    "mde_log_diff_per_year": 0.10189789079603304,
+    "cum_a": 1.5493289423941579,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "log_diff 日频 → 月频": [
+    -0.2323331048168663,
+    -0.2323331048168663
+   ],
+   "CI95 日频": [
+    -0.45728404078811075,
+    -0.024966672501999295
+   ],
+   "CI95 月频": [
+    -0.5578728695912609,
+    0.03302336142135516
+   ],
+   "p 日频 → 月频": [
+    0.988,
+    0.9505
+   ],
+   "有效块数 日频 → 月频": [
+    2.25,
+    15.0
+   ],
+   "读数 月频": "可读"
+  },
+  {
+   "比较": "U vs R",
+   "a": "U",
+   "b": "R",
+   "日频": {
+    "a": "U",
+    "b": "R",
+    "log_diff": -0.17673146108163135,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.3582421245838323,
+     7.181889530973184e-05
+    ],
+    "p_b_le_a": 0.974,
+    "p_b_ge_a": 0.026,
+    "p_direction": 0.974,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 20.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 2.25,
+    "effective_blocks_ge_min": false,
+    "se_log_diff": 0.08727452761530026,
+    "mde_log_diff_total": 0.21700591887958537,
+    "mde_log_diff_per_year": 1.7601591198010815,
+    "cum_a": 1.411450710481046,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "日频块长(365)"
+   },
+   "月频": {
+    "a": "U",
+    "b": "R",
+    "log_diff": -0.17673146108163135,
+    "log_diff_meaning": "ln(b) − ln(a)(当期,总差)",
+    "ci95": [
+     -0.4058622420552333,
+     0.023231786968428002
+    ],
+    "p_b_le_a": 0.9525,
+    "p_b_ge_a": 0.0475,
+    "p_direction": 0.9525,
+    "verdict": "B < A",
+    "underpowered": true,
+    "mean_block": 3.0,
+    "block_unit": "month",
+    "n_months": 45,
+    "effective_blocks": 15.0,
+    "effective_blocks_ge_min": true,
+    "se_log_diff": 0.10945472332968074,
+    "mde_log_diff_total": 0.2721564179249032,
+    "mde_log_diff_per_year": 0.07257504477997419,
+    "cum_a": 1.411450710481046,
+    "cum_b": 1.0208072491506825,
+    "n_boot": 2000,
+    "口径": "月频块长(12)"
+   },
+   "log_diff 日频 → 月频": [
+    -0.17673146108163135,
+    -0.17673146108163135
+   ],
+   "CI95 日频": [
+    -0.3582421245838323,
+    7.181889530973184e-05
+   ],
+   "CI95 月频": [
+    -0.4058622420552333,
+    0.023231786968428002
+   ],
+   "p 日频 → 月频": [
+    0.974,
+    0.9525
+   ],
+   "有效块数 日频 → 月频": [
+    2.25,
+    15.0
+   ],
+   "读数 月频": "可读"
+  }
+ ],
+ "cycle_ln": {
+  "P": 0.9358301646922783,
+  "U": 0.8802285209570434,
+  "HOLD": 0.8919803430369295,
+  "R": 0.703497059875412
+ },
+ "cycle_ln_vs_base": {
+  "P": 0.0,
+  "U": -0.05560164373523491,
+  "HOLD": -0.043849821655348786,
+  "R": -0.2323331048168663
+ },
+ "notes": [
+  "臂、调度、成本、成员规则、核全部照 s959 原样;只有成绩单的 periods_per_year 换了(365 → 12)。",
+  "门(cycle_report.gate)不依赖块长 ⇒ 两版相同。",
+  "有效块数 = 当期月数 / 块长;< 8 的读数照写「不可读」。"
+ ]
+}

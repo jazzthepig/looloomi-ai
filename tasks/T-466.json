@@ -1,7 +1,7 @@
 {
   "id": "T-466",
   "owner": "lane-c",
-  "status": "open",
+  "status": "in_review",
   "created": "2026-12-01",
   "title": "S-959 月频臂按 periods_per_year=12 重算:World50 U 对 P 的配对块自助 + 反转对照 —— 不改核、不调参",
   "source": "台账「S-959 结果」与「S-959 复核补注」第 1 条(grep 标题);复核 `docs/research/T-465_rule_check.md`;脚本 `docs/research/s959_tilt_60d.py`(你自己的);成绩单 `src/data/evaluation/cycle_report.report(..., periods_per_year=12)`(月频块长 3 个月);面板私有 `~/Projects/looloomi-private/research_data/t099_panel.json`。",
@@ -29,5 +29,5 @@
     "expect": "s959_monthly_ppy12.py + results JSON + addendum;test_house_rules 过;卡 in_review。"
   },
   "prior_value": "S-959 里「World50 分不开」与「1 个月腿是动量不是反转(p=0.012)」都用了日频块长,45 个月只有约 2 个有效块 ⇒ 两条已降为探索性;不重算,② 层换不换 ≤ 60 天就没有可读的证据。",
-  "notes": ""
+  "notes": "交付(未复核)。脚本 docs/research/s959_monthly_ppy12.py(selftest 过:两版臂逐点相同、日频版逐位复现已交付的 s959_results.json —— report / gate / arms_extra 三处全等);结果 docs/research/s959_monthly_ppy12_results.json;补注 docs/research/S-959_monthly_addendum.md;情景 docs/research/scenarios/lane-c-T-466.json(3 条,2 条 close 自动结算)。测得(当期 2023-01-31 ~ 2026-09-30,45 个月;面板 = 私有 t099_panel.json,未重取数):周期 ln P 0.9358 / U 0.8802 / HOLD 0.8920 / R 0.7035;U 相对 P −0.0556。① U vs P(A=P,B=U):日频块长(20 月 · 有效块 2.25)log_diff −0.0556、CI95 [−0.1882,+0.0770]、p(B≤A) 0.8125 ⇒ 有效块 < 8 照写「不可读」;月频块长(3 月 · 有效块 15)log_diff −0.0556、CI95 [−0.2582,+0.1420]、p(B≤A) 0.703 / p(B≥A) 0.297、underpowered ⇒ 仍是「分不开」,但 CI 比日频那版更宽(半宽 0.133 → 0.200)。② 反转 vs U(A=U,B=R,同为月调):日频 −0.1767、CI95 [−0.3582,+0.0001]、p(B≥A) 0.026 ⇒ 不可读;月频 −0.1767、CI95 [−0.4059,+0.0232]、p(B≥A) 0.0475、CI 跨 0 ⇒ 「显著」不成立。台账那条 p=0.012 来自 P vs R(月频 p(B≥A) 0.0495、CI 也跨 0)⇒ 降为探索性。门两版相同(cycle_report.gate 不依赖块长):pass=False(cycle ln_vs_base −0.0556 < 0;luw_le(U,P)=None 不可评 ⇒ 第二半门本轮无分辨力)。不改核、不调参、不换检验、不加变体;HOUSE_RULES 的 lookbacks 照抄 s959,被测基线 P 的 6 / 12 个月窗口报不判地申报在 base_lookbacks。待 @seth:① 台账 S-959 结果条目两处改口径(T-465 已提,本卡给了数);② base_lookbacks 要不要进 CI 的咬合 —— 口径改动,本卡没动 src/;③ β+ 是日频序列、ppy=365 本来就对,未重算。"
 }
