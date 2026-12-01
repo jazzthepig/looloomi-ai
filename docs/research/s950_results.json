@@ -1,0 +1,473 @@
+{
+ "window": [
+  "2023-01-02",
+  "2025-01-01",
+  "2026-11-20"
+ ],
+ "judge": {
+  "q1_cis_is_beta_plus": {
+   "all_ln": false,
+   "h_ln": true,
+   "luw": null,
+   "pass": false
+  },
+  "q2_fund_is_beta_plus": {
+   "all_ln": true,
+   "h_ln": true,
+   "luw": null,
+   "pass": null
+  },
+  "q3_chk_on_core": {
+   "luw": null,
+   "ln": true,
+   "pass": null
+  },
+  "q3_chk_on_cis": {
+   "luw": null,
+   "ln": true,
+   "pass": null
+  }
+ },
+ "l3_preview": {
+  "cis_a1_u": {
+   "n_days": 48,
+   "mu": 0.0427,
+   "sigma": 0.0207,
+   "mu_lo95": -0.0714,
+   "mu_lo_cs": -0.1524,
+   "mu_hi_cs": 0.2377,
+   "mu_post": 0.0322,
+   "admitted": false
+  },
+  "fund_a1_u": {
+   "n_days": 34,
+   "mu": 0.0751,
+   "sigma": 0.022,
+   "mu_lo95": -0.0688,
+   "mu_lo_cs": -0.1939,
+   "mu_hi_cs": 0.344,
+   "mu_post": 0.0495,
+   "admitted": false
+  }
+ },
+ "account": {
+  "T25_CORE": {
+   "D": {
+    "ln": 0.7082,
+    "ann": 0.4266,
+    "max_dd": -0.0966,
+    "luw": {
+     "days": 127,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.0027,
+    "ann": -0.0014,
+    "max_dd": -0.2024,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 0.7204,
+    "ann": 0.2041,
+    "max_dd": -0.2024,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "T25_CIS": {
+   "D": {
+    "ln": 0.684,
+    "ann": 0.4094,
+    "max_dd": -0.0959,
+    "luw": {
+     "days": 127,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": 0.003,
+    "ann": 0.0016,
+    "max_dd": -0.202,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   },
+   "ALL": {
+    "ln": 0.7014,
+    "ann": 0.1982,
+    "max_dd": -0.202,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   }
+  },
+  "T25_FUND": {
+   "D": {
+    "ln": 0.7219,
+    "ann": 0.4365,
+    "max_dd": -0.0949,
+    "luw": {
+     "days": 127,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": 0.0033,
+    "ann": 0.0018,
+    "max_dd": -0.1992,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   },
+   "ALL": {
+    "ln": 0.7392,
+    "ann": 0.2099,
+    "max_dd": -0.1992,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   }
+  },
+  "T25_CORE_CHK": {
+   "D": {
+    "ln": 0.7005,
+    "ann": 0.4211,
+    "max_dd": -0.0966,
+    "luw": {
+     "days": 197,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": 0.0986,
+    "ann": 0.0538,
+    "max_dd": -0.1408,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 0.814,
+    "ann": 0.2335,
+    "max_dd": -0.1408,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "T25_CIS_CHK": {
+   "D": {
+    "ln": 0.6798,
+    "ann": 0.4065,
+    "max_dd": -0.0959,
+    "luw": {
+     "days": 197,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": 0.1026,
+    "ann": 0.0561,
+    "max_dd": -0.1403,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   },
+   "ALL": {
+    "ln": 0.7969,
+    "ann": 0.228,
+    "max_dd": -0.1403,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   }
+  },
+  "T25_FUND_CHK": {
+   "D": {
+    "ln": 0.7154,
+    "ann": 0.4318,
+    "max_dd": -0.0949,
+    "luw": {
+     "days": 197,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": 0.0993,
+    "ann": 0.0542,
+    "max_dd": -0.1372,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   },
+   "ALL": {
+    "ln": 0.8287,
+    "ann": 0.2381,
+    "max_dd": -0.1377,
+    "luw": {
+     "days": 408,
+     "censored_from": "2025-10-08"
+    }
+   }
+  }
+ },
+ "crypto_leg_alone": {
+  "CORE": {
+   "D": {
+    "ln": 1.5171,
+    "ann": 1.1385,
+    "max_dd": -0.3178,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.5757,
+    "ann": -0.2633,
+    "max_dd": -0.5679,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 0.9592,
+    "ann": 0.2803,
+    "max_dd": -0.5679,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "CIS": {
+   "D": {
+    "ln": 1.4446,
+    "ann": 1.0623,
+    "max_dd": -0.3191,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.5568,
+    "ann": -0.2559,
+    "max_dd": -0.567,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 0.9048,
+    "ann": 0.2625,
+    "max_dd": -0.567,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "FUND": {
+   "D": {
+    "ln": 1.5687,
+    "ann": 1.1945,
+    "max_dd": -0.3047,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.5555,
+    "ann": -0.2554,
+    "max_dd": -0.5677,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 1.0286,
+    "ann": 0.3034,
+    "max_dd": -0.5677,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "CORE_CHK": {
+   "D": {
+    "ln": 1.5086,
+    "ann": 1.1294,
+    "max_dd": -0.3178,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.1664,
+    "ann": -0.0845,
+    "max_dd": -0.4107,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 1.36,
+    "ann": 0.4195,
+    "max_dd": -0.4107,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "CIS_CHK": {
+   "D": {
+    "ln": 1.4479,
+    "ann": 1.0656,
+    "max_dd": -0.3191,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.153,
+    "ann": -0.078,
+    "max_dd": -0.4111,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 1.3119,
+    "ann": 0.402,
+    "max_dd": -0.4111,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  },
+  "FUND_CHK": {
+   "D": {
+    "ln": 1.5641,
+    "ann": 1.1895,
+    "max_dd": -0.3047,
+    "luw": {
+     "days": 242,
+     "censored_from": null
+    }
+   },
+   "H": {
+    "ln": -0.1648,
+    "ann": -0.0838,
+    "max_dd": -0.4121,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   },
+   "ALL": {
+    "ln": 1.4148,
+    "ann": 0.4397,
+    "max_dd": -0.4121,
+    "luw": {
+     "days": 410,
+     "censored_from": "2025-10-06"
+    }
+   }
+  }
+ },
+ "chk_defense_runs": {
+  "CORE": [
+   [
+    "2023-06-04",
+    "2023-10-22"
+   ],
+   [
+    "2025-11-23",
+    "2025-12-21"
+   ],
+   [
+    "2026-01-25",
+    "2026-03-15"
+   ],
+   [
+    "2026-05-31",
+    "2026-08-23"
+   ],
+   [
+    "2026-10-25",
+    "至今"
+   ]
+  ],
+  "CIS": [
+   [
+    "2023-06-04",
+    "2023-10-22"
+   ],
+   [
+    "2025-11-23",
+    "2025-12-21"
+   ],
+   [
+    "2026-01-25",
+    "2026-03-15"
+   ],
+   [
+    "2026-05-31",
+    "2026-08-23"
+   ],
+   [
+    "2026-10-25",
+    "至今"
+   ]
+  ],
+  "FUND": [
+   [
+    "2023-06-04",
+    "2023-10-22"
+   ],
+   [
+    "2025-11-23",
+    "2025-12-21"
+   ],
+   [
+    "2026-01-25",
+    "2026-03-15"
+   ],
+   [
+    "2026-05-31",
+    "2026-08-23"
+   ],
+   [
+    "2026-10-25",
+    "至今"
+   ]
+  ]
+ }
+}
