@@ -1216,10 +1216,10 @@ async def cometcloud_get_design() -> str:
     },
 )
 async def cometcloud_get_layer0() -> str:
-    """Second step of the thinking path. The readings the layer-0 cycle judgment is made on, point-in-time and descriptive, reading causes rather than moving averages: liquidity (stablecoin 30-day supply change, taker buy share, USD net liquidity over 91 days), leverage and crowding (perp funding, open-interest change), the crypto style (majors vs alts over 91 days), the cross-asset leader (crypto core / global equities / gold over 91 days), and the watch list (weekly structure x stablecoin flow; a condition starts a watch, it is not an order). Dimensions that could not be read are listed in `missing` - not zero. The judgment itself is human + system; this tool gives the case file, not a call.
+    """Second step of the thinking path. The readings the layer-0 cycle judgment is made on, point-in-time and descriptive, reading causes rather than moving averages: liquidity (stablecoin 30-day supply change, taker buy share, USD net liquidity over 91 days), leverage and crowding (perp funding, open-interest change), the crypto style (majors vs alts over 91 days), the cross-asset leader (crypto core / global equities / gold over 91 days), and the watch list (weekly structure x stablecoin flow; a condition starts a watch, it is not an order). Red flags (e.g. the crypto core below its 200-day line) are risk warnings only, never an opportunity signal. Dimensions that could not be read are listed in `missing` - not zero. The judgment itself is human + system; this tool gives the case file, not a call.
 
     Returns:
-        str: {as_of, liquidity, leverage, crypto_style, cross_asset, checklist, missing, how_to_read, compliance}
+        str: {as_of, red_flags, liquidity, leverage, crypto_style, cross_asset, checklist, missing, how_to_read, compliance}
 
     Examples:
         - "What cycle are we in?" → use this tool

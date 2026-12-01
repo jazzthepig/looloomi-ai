@@ -50,6 +50,8 @@ def test_layer0_case_file_reads_causes_and_says_what_it_could_not_read():
     assert out["leverage"]["state"] == "crowded_long"
     assert out["crypto_style"]["state"] == "majors_lead" and out["cross_asset"]["leader"] == "global_equities"
     assert out["checklist"]["state"] is None and out["missing"] == ["checklist"]       # 清单还没首行 ⇒ 说出来,不猜
-    assert "weather" not in out and "dist_200" not in str(out)                         # Jazz 12-01:不读 200 日线
+    assert "weather" not in out and out["red_flags"] == []                             # Jazz 12-01:200 日线只做红旗
+    flagged = case_file({**state, "dist_200": [{"d": "2026-11-29", "value": -0.17}]}, styles, legs, [], today, macro)
+    assert [f["flag"] for f in flagged["red_flags"]] == ["core_below_200d"] and "dist_200" not in flagged["liquidity"]
     old = {k: [{"d": "2026-10-01", "value": v[0]["value"]}] for k, v in state.items()}
     assert case_file(old, styles, legs, [], today, macro)["liquidity"]["state"] is None  # 读数太旧 ⇒ 不给状态

@@ -5,7 +5,7 @@
 维度(读因,不读均线;按时点):
 - 流动性:稳定币 30 日供应变化(> 0 流入)· 主动买盘 30 日占比 · 美元净流动性(美联储资产 − TGA − 逆回购)近 91 天变化
 - 杠杆与拥挤:永续资金费 7 日年化 · 未平仓 30 日变化
-**不放 200 日线 / 「天气」**(Jazz 12-01:200 日线这类人人看得到的价格指标,在当下市场结构与技术平权下边际效用不高)。
+**200 日线只进 `red_flags`,不做状态**(Jazz 12-01:「200 日线是一个 red flag 线而不是机会线」;动量与机会回看 ≤ 60 天)。
 - 加密内部风格:大币(PIT 风格指数 majors,市值加权)对山寨(top_l1、second_l1_l2 平均)近 91 天收益差
 - 跨资产领先:① / 全球股票 / 黄金 近 91 天收益最高者
 - 盯盘清单(S-928 D1,纸面 book `cis_default` 的最新周日行)
@@ -48,6 +48,11 @@ def case_file(state: dict[str, list[dict]], styles: dict[str, list[tuple[str, fl
               macro: Optional[dict[str, list[tuple[str, float]]]] = None) -> dict[str, Any]:
     """纯函数:把读到的行拼成案卷。"""
     out: dict[str, Any] = {"as_of": today.isoformat(), "missing": []}
+    flags = []
+    dist, d0 = latest(state.get("dist_200", []))
+    if dist is not None and not stale(d0, today) and dist < 0:
+        flags.append({"flag": "core_below_200d", "dist_200": dist, "d": d0, "note": "红旗:加密核心在 200 日线下 —— 风险提示,不是机会信号"})
+    out["red_flags"] = flags
     st, d3 = latest(state.get("stable_supply_30d", []))
     tk, d4 = latest(state.get("taker_buy_share_30d", []))
     nl = macro.get("fed_net_liquidity", []) if macro else []
@@ -99,7 +104,7 @@ async def run(today: Optional[dt.date] = None) -> dict[str, Any]:
     today = today or dt.datetime.now(dt.timezone.utc).date()
     since = (today - dt.timedelta(days=LOOK_D + 15)).isoformat()
     srows = await _read_all("state_daily", {"select": "d,feature,value", "entity": "eq.panel",
-                                            "feature": "in.(stable_supply_30d,taker_buy_share_30d,funding_7d_ann,oi_chg_30d)",
+                                            "feature": "in.(stable_supply_30d,taker_buy_share_30d,funding_7d_ann,oi_chg_30d,dist_200)",
                                             "d": f"gte.{(today - dt.timedelta(days=20)).isoformat()}", "order": "d.asc"})
     state: dict[str, list[dict]] = {}
     for r in srows:
@@ -122,7 +127,7 @@ async def run(today: Optional[dt.date] = None) -> dict[str, Any]:
     macro = {"fed_net_liquidity": [(r["d"], float(r["value"])) for r in mrows if r.get("value") is not None]}
     out = case_file(state, styles, legs, ck, today, macro)
     out["how_to_read"] = ("⓪ 的案卷:系统交付读数,判断是人的;读因不读均线。liquidity = 稳定币 30 日供应流入 / 流出、主动买盘、美元净流动性近 91 天;"
-                          "leverage = 资金费与未平仓(拥挤);"
+                          "leverage = 资金费与未平仓(拥挤);red_flags = 只做风险提示的红旗(如加密核心跌破 200 日线),不是机会;"
                           "crypto_style = 大币 vs 山寨近 91 天;cross_asset = 加密核心 / 全球股票 / 黄金近 91 天谁领先;"
                           "checklist = 周线结构 × 稳定币的盯盘清单(条件成立 = 开始盯,不是下单)。读不到的维度列在 missing,不是 0。")
     out["compliance"] = "Positioning language only; descriptive readings, not investment advice."
