@@ -7,6 +7,7 @@
 | in_review | T-426 | lane-b | 真钱执行计划的收盘价不再只认 CoinGecko:BTC / ETH 收盘在 asset_mcap_daily 缺失时退到 ohlcv_daily(binance_hist),默认关、先量两源逐日差;并列出所有卡在 11-19 的前向账与真钱输入 | 分支 `lane-b/T-426` 推上来,卡 in_review;notes 写:① 的差表(max / p99 / 中位 bp、错一天与否);② 19 天里目标权重不同的天数与止损线最大差 bp;③④ 测试通过数与变异测试红的那一条;⑤ 的清单行数。报告 `docs/research/t426_exec_price_fallback.md`。开关开不开由 Seth 在合并后按 ①② 的数定 —— 你不替真钱做决定。 | 执行计划只有一个价源(CG 的 asset_mcap_daily);CG 断 ⇒ 计划 refused ⇒ X1V 既不能回场也拿不到新止损线。11-20 起已连续 3 天 + 。 |  |
 | in_review | T-458 | lane-c | 复核 S-948(股 / 金腿的合标准清单版)与 S-949(审生产 X1V:清单版对 X1V)的设计、报数与**标准** —— 不重算 | T-458_rule_check.md;卡 in_review,推 lane-c/T-458。 | S-949 是「生产 ③ 要不要从 X1V 换成盯盘清单 + Jazz 签」的依据,Jazz 要拿它定;S-948 定的是股金腿持有。口径、报数或标准错一处,这个决定就建在错的地方上。 |  |
 | in_review | T-466 | lane-c | S-959 月频臂按 periods_per_year=12 重算:World50 U 对 P 的配对块自助 + 反转对照 —— 不改核、不调参 | s959_monthly_ppy12.py + results JSON + addendum;test_house_rules 过;卡 in_review。 | S-959 里「World50 分不开」与「1 个月腿是动量不是反转(p=0.012)」都用了日频块长,45 个月只有约 2 个有效块 ⇒ 两条已降为探索性;不重算,② 层换不换 ≤ 60 天就没有可读的证据。 |  |
+| in_review | T-467 | lane-c | 复核 S-958(③ 敞口族 E60:60 日收益 × 稳定币 30 日,① 自己的 200 日线只减;对 mult_v1 / q_slow / R6 / D1)的设计、生产同构、报数与标准 —— 不重算 | T-467_rule_check.md;卡 in_review,推 lane-c/T-467。 | S-958 决定 ③ 层 200 日线「加」的用法(mult_v1 / q_slow)退不退、E60 进不进名册;暖机读法一处不对,「过门」就不成立。 |  |
 | claimed | T-066 | seth | 补流动性流量变量:ETF 净流入、稳定币铸造 / 赎回(按发行方与链)、代币化国债 / MMF 按产品、Fed 净流动性;进状态层 | state_daily 至少新增:稳定币净发行 7 / 30 日、代币化类现金净变化 7 / 30 日、ETF 净流入 7 / 30 日、Fed 净流动性 4 周变化、美元(UUP)与长端利率(TLT)30 日 —— 每个都标明最早可得日期 | state_daily 17 个特征,0 个流量;代币化类别求和被缺行 / 新成分伪装成 −56% / +149% |  |
 | claimed | T-094 | seth | 状态层往前补一个周期 + 矢量库按时点:state_daily 2019 起、FNG 2018 起;market_state_vectors 改扩张窗口 z、13 个空维补或删 | S-570 / T-093 的情景格子在 2019–2022 多一轮牛熊;S-521 类的匹配不再读到未来。 | state_daily 2023-01 起(一个周期);FNG 2021-06 起;market_state_vectors 24 维里 13 维恒空、全史一次 z(看未来)。 |  |
 | claimed | T-096 | seth | 前向判断记录:每周一按情景卡 + 当周新闻摘要请本地 Qwen 9B / 27B 判断,先锚定、后看结果 | 新闻层(历史上测不了的那一层)从今天起有可验证的前向记录;T-095 的历史结论与它对照。 | 没有任何 LLM 判断的前向记录;narrative_events 新闻 2026-09-28 起、约 150 条 / 天,没有消费者。 |  |
@@ -468,4 +469,4 @@
 | dropped | T-026 | seth | fusion 账本:22 天只扣成本不记价格(ret ≡ −0.05%),state 表为空 | > 1(按价格记账,不再是常数) | 22 天 daily_return 全为 −0.00050,NAV 0.9990→0.9960 线性 |  |
 | dropped | T-074 | seth | 探索仓(5–30%,视市场风格):Jazz / agent 提交机会 → 当天按小仓位进 → 生命周期规则退出与做空 → 事后归因 | 第一笔纸面机会走完全流程;额度档位的规则写死在预注册里 | 没有探索仓;没有给 Jazz 的机会提交通道 |  |
 
-open 25 · claimed 7 · blocked 5 · in_review 5 · done 418 · dropped 5
+open 25 · claimed 7 · blocked 5 · in_review 6 · done 418 · dropped 5
