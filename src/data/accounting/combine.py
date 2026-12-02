@@ -57,6 +57,11 @@ PUBLIC = {
     "dingge_paper": ("Event-driven", "Positions taken around identified events."),
     "fusion_paper": ("Fusion long/short", "Several sleeves fused into one long/short book."),
     "two_layer_paper": ("Two-layer book", "A core-plus-overlay book; inactive while its core is replaced."),
+    "multiplier_c1": ("Exposure timing, cut-only (0.7–1x)", "The same market-state rule capped at 1x: it can only cut exposure (to 0.7x below the long-term trend in high volatility), never add."),
+    "tom_overlay_10": ("Add-to-winners overlay, capped at 1x", "The core cut to 0.7x below its long-term trend on a 20-day low, and added back only while it is making money - never above 1x."),
+    "q_overlay_c1": ("Regime-match overlay, capped at 1x", "The core scaled by how closely today's market resembles past phases (0, 0.5 or 1x); never above 1x."),
+    "beta_plus_60w": ("Momentum tilt, 60-day (weekly)", "Overweights names with the strongest trends over the past 14, 28 and 56 days and near their 60-day highs, inside the panel."),
+    "beta_plus_60m": ("Momentum tilt, 60-day (monthly)", "The 60-day momentum tilt, rebalanced monthly."),
     "r_v2": ("Breakout tickets", "Single-name long tickets after a deep drawdown and a high-volume breakout, each with a fixed risk stop; opened only while large caps and the coin itself sit above their 200-day averages."),
     "r_v4": ("Breakout tickets, large-cap red flag only", "The same tickets without the coin's own 200-day filter; the only trend condition left is the large-cap red flag (no new tickets while large caps sit below their 200-day average)."),
 }

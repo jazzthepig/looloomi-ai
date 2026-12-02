@@ -50,7 +50,20 @@ WRITES_TABLES = (TABLE,)
 ARMS = {  # arm → (schedule, tilted?);"W7" = 7 份分批,每份一个星期几
     "panel_hold_w": ("W7", False), "momentum_52w_w": ("W7", True),
     "panel_hold_m": ("M", False), "momentum_52w_m": ("M", True),
+    # S-961(Jazz 12-02「整体升级」):周期口径(机会回看 ≤ 60 天)下的 β+ —— S-959 的 U,其余与上面四臂逐字同;
+    # 自己的起点 2026-12-02 收盘(之前一行不写),各配一条同日程的「持有面板」臂作同窗口对照。
+    "panel_hold_60_w": ("W7", False), "momentum_60d_w": ("W7", True),
+    "panel_hold_60_m": ("M", False), "momentum_60d_m": ("M", True),
 }
+#: 用哪条信号(默认 s365 = combo_signal;s60 = combo_signal_60)与各臂的起点(默认 INCEPTION)
+ARM_SIGNAL = {"momentum_60d_w": "s60", "momentum_60d_m": "s60"}
+INCEPTION_60 = pd.Timestamp("2026-12-02")
+ARM_INCEPTION = {"panel_hold_60_w": INCEPTION_60, "momentum_60d_w": INCEPTION_60,
+                 "panel_hold_60_m": INCEPTION_60, "momentum_60d_m": INCEPTION_60}
+#: 周期口径申报(house_rules.CYCLE):上面四臂的 90 日 / 365 日是 > 60 天的倾斜 —— 不合,12-02 起名册里退为记录;
+#: 60 日臂的窗口全部 ≤ 60 天。最少 180 天历史是数据门。
+LOOKBACKS_60 = {"mom14": (14, "tilt"), "mom28": (28, "tilt"), "mom56": (56, "tilt"), "high60": (60, "tilt"),
+                "eligible_180d": (180, "data_gate")}
 TRANCHES = 7
 K = 1.0
 COST_BPS = 10.0
@@ -60,6 +73,7 @@ PRICE_SOURCE = "binance_hist"
 MIN_QUOTED_WEIGHT = 0.90
 HISTORY_DAYS = 400
 CODE_REF = "S-431 beta_plus_momentum v2 (weekly = 7 tranches)"
+CODE_REF_60 = "S-961 beta_plus_momentum 60d (14/28/56 + 60-day high; weekly = 7 tranches)"
 
 
 def panel_universe() -> tuple[str, ...]:
@@ -76,6 +90,15 @@ def combo_signal(P: pd.DataFrame) -> pd.DataFrame:
     mom_combo = (rk(mom[14]) + rk(mom[28]) + rk(mom[90])) / 3
     high52w = P / P.rolling(365, min_periods=180).max()
     return (rk(mom_combo) + rk(high52w)) / 2
+
+
+def combo_signal_60(P: pd.DataFrame) -> pd.DataFrame:
+    """S-959 / S-961:`combo_signal` 的同构版本,只把 90 日动量 → 56 日、52 周高点(365 天,min_periods 180)→ 60 日高点(满 60 天)。"""
+    rk = lambda X: X.rank(axis=1, pct=True)
+    mom = {n: P / P.shift(n) - 1 for n in (14, 28, 56)}
+    mom_combo = (rk(mom[14]) + rk(mom[28]) + rk(mom[56])) / 3
+    high60 = P / P.rolling(60, min_periods=60).max()
+    return (rk(mom_combo) + rk(high60)) / 2
 
 
 def tilt_targets(x: pd.Series, k: float = K) -> pd.Series:
@@ -103,7 +126,7 @@ def _signal_days(sched: str) -> list:
 
 def compute_path(px: pd.DataFrame, panel: tuple[str, ...], source: str,
                  end: pd.Timestamp | None = None) -> list[dict]:
-    """起点到 `end` 的每日行(四个臂)。`px` 须含起点前 ≥365 天;NaN = 那天没有真实收盘。"""
+    """起点到 `end` 的每日行(各臂;S-961 的 60 日臂从自己的起点 2026-12-02 起)。`px` 须含起点前 ≥365 天;NaN = 那天没有真实收盘。"""
     px = px.sort_index()[[s for s in panel if s in px.columns]]
     # 日历化:读价器只返回「有数据的日子」。binance_hist 过去一年整天缺 41 天(最后一次 09-06),
     # 不补日历的话 shift(90) 是 90 行 ≈ 130 个自然日,动量窗口悄悄变长。缺的日子 = NaN。
@@ -112,12 +135,17 @@ def compute_path(px: pd.DataFrame, panel: tuple[str, ...], source: str,
     if not days or days[0] != INCEPTION:
         raise ValueError(f"起点 {INCEPTION.date()} 那天没有面板行 —— 不从别的日子悄悄开始")
     hist = px.notna().cumsum()
-    sig = combo_signal(px.ffill())            # 信号用前推价只为对齐窗口;是否可交易另看当天报价
+    sigs = {"s365": combo_signal(px.ffill()), "s60": combo_signal_60(px.ffill())}   # 前推价只为对齐窗口;是否可交易另看当天报价
     now = datetime.now(timezone.utc).isoformat()
     rows: list[dict] = []
     for arm, (sched, tilted) in ARMS.items():
-        books = [_simulate(px, days, hist, sig, tilted, is_sig, arm) for is_sig in _signal_days(sched)]
-        for i, d in enumerate(days):
+        inc = ARM_INCEPTION.get(arm, INCEPTION)
+        arm_days = [d for d in days if d >= inc]
+        if not arm_days or arm_days[0] != inc:        # 这条臂的起点还没到(或起点那天没有面板行):一行不写
+            continue
+        sig = sigs[ARM_SIGNAL.get(arm, "s365")]
+        books = [_simulate(px, arm_days, hist, sig, tilted, is_sig, arm) for is_sig in _signal_days(sched)]
+        for i, d in enumerate(arm_days):
             parts = [bk[i] for bk in books]
             navs = [p_["nav"] for p_ in parts]
             nav = sum(navs) / len(navs)                     # 各份起始资金相同 ⇒ 组合 NAV = 各份 NAV 的均值
@@ -136,7 +164,8 @@ def compute_path(px: pd.DataFrame, panel: tuple[str, ...], source: str,
                 "turnover": round(sum(p_["turnover"] * p_["nav"] for p_ in parts) / sum(navs), 6),
                 "signal": snap, "n_eligible": len(snap) if snap else None,
                 "n_filled": max(p_["n_filled"] for p_ in parts), "source": source,
-                "inception": INCEPTION.date().isoformat(), "code_ref": CODE_REF, "computed_at": now,
+                "inception": inc.date().isoformat(), "code_ref": CODE_REF if inc == INCEPTION else CODE_REF_60,
+                "computed_at": now,
             })
     return rows
 

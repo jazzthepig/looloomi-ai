@@ -99,7 +99,8 @@ def test_book_venue_capacity_is_the_thinnest_holding_over_its_weight():
 def test_every_weighted_book_is_in_the_capacity_report():
     """11-02:cis_tilt 被同一行的行尾注释吞掉,容量报告少了一本账、没有任何报错。"""
     from src.data.accounting.capacity import WEIGHTED_BOOKS
-    assert set(WEIGHTED_BOOKS) == {"core_cap", "cis_tilt", "beta_plus_w", "beta_plus_m", "tokenization_tilt"}
+    assert set(WEIGHTED_BOOKS) == {"core_cap", "cis_tilt", "beta_plus_w", "beta_plus_m", "beta_plus_60w", "beta_plus_60m",
+                                   "tokenization_tilt"}
 
 
 def test_perp_flow_reads_the_one_request_snapshot_and_never_writes_zero_for_missing():

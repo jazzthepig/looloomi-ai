@@ -35,11 +35,15 @@ class Line:
 
 
 LINES: tuple[Line, ...] = (
-    Line("world50_ewxmom", "world50", "World50 equal weight, momentum-tilted (quarterly 6 + 12 month)",
-         "The 50 largest listed assets (companies, gold, crypto) held equally, tilted toward the stronger half.",
+    # S-961(Jazz 12-02「整体升级」):World50 的默认 = 等权。动量倾斜在 4 周到 12 个月的每一种回看上都没有比等权好
+    # (S-584 / S-955 / S-959),留作记录;前向账本两臂照记,规则不改。
+    Line("world50_ew", "world50", "World50 equal weight (default)",
+         "The 50 largest listed assets (companies, gold, crypto) held equally; the World50 default.", "world50:EW", None, (),
+         WORLD50_OPEN),
+    Line("world50_ewxmom", "world50", "World50 equal weight, momentum-tilted (quarterly 6 + 12 month) - kept as a record",
+         "The same 50 assets tilted toward the stronger half; no look-back from four weeks to twelve months has beaten "
+         "equal weight, so the tilt is recorded, not offered.",
          "world50:EWxMom", "world50:EW", (), WORLD50_OPEN),
-    Line("world50_ew", "world50", "World50 equal weight",
-         "The 50 largest listed assets held equally; the reference for the momentum tilt.", "world50:EW", None, (), WORLD50_OPEN),
     Line("alt_top6", "alt_leaders", "Alt leaders, six by fundamentals + flows + size - volatility",
          "Inside the leader gate (top 15 non-BTC, calm, not diluting), pick six by the pre-registered score.",
          "alt_leaders:TOP6", "alt_leaders:GATE_EW", ("alt_leaders:ETH", "core")),

@@ -52,8 +52,11 @@ def test_tom_arms_are_written_on_the_uncapped_core_with_the_shared_cost_model():
 
 def test_registry_carries_the_tom_book_as_a_third_layer_paper_book():
     from src.data.accounting.registry import BOOKS
-    b = {x.id: x for x in BOOKS}["tom_overlay"]
-    assert b.layer == "③" and b.table == "multiplier_daily" and b.arm == mu.ARM_TOM and b.status == "paper"
+    by = {x.id: x for x in BOOKS}
+    b = by["tom_overlay"]
+    assert b.layer == "③" and b.table == "multiplier_daily" and b.arm == mu.ARM_TOM and b.status == "retired_by_design"
+    b10 = by["tom_overlay_10"]                      # S-961:同一规则封顶 1.0 的那条才是候选
+    assert b10.layer == "③" and b10.arm == mu.ARM_TOM10 and b10.status == "paper" and not b10.cycle
 
 
 def test_trading_layer_goes_flat_or_short_on_a_breakdown_not_to_seventy_percent():

@@ -89,6 +89,10 @@ CODE_REF_TOM = "S-596 tom_pd13 (cap_a1_u 底仓)"
 #: q_slow = 同一个 q,但 majors 在 200 日线上方(d−1 收盘)时不许减仓:m = max(q, 1)。敞口 0–1.3,其余与 ③ 同。
 ARM_Q, REPLAY_ARM_Q, ARM_QS, REPLAY_ARM_QS = "q_v2", "q_v2_replay", "q_slow", "q_slow_replay"
 INCEPTION_Q = pd.Timestamp("2026-10-20")
+#: S-961(Jazz 12-02「整体升级」;10-21「策略层 0–1 倍,杠杆只在组合层」):q_v2 的同一个 q 封顶 1.0 —— 与 mult_v2_c1 / tom_pd10
+#: 同一种并行(规则一字不改、只把上限 1.3 → 1.0)。前向起点 2026-12-02 收盘(第一行 12-03);回放只作语境。
+ARM_QC1, REPLAY_ARM_QC1 = "q_v2_c1", "q_v2_c1_replay"
+INCEPTION_QC1 = pd.Timestamp("2026-12-02")
 Q_LO, Q_HI = 0.0, 1.3
 CODE_REF_Q = "S-631 ⓠ on cap_a1_u (q_v2 / q_slow)"
 #: Jazz 10-21「策略层 0–1 倍,杠杆只在组合层」:③ 两条现行臂(mult_v2、tom_pd13)的上限是 1.3,不合这条。
@@ -398,15 +402,18 @@ def build_rows_q(core_ret: pd.Series, state: pd.DataFrame, q_marks: pd.Series, g
               "dist_200": None, "vol_pct_3y": None}
     rows: list[dict] = []
     ev: dict[str, Any] = {}
-    for arm_rep, arm_fwd, m in ((REPLAY_ARM_Q, ARM_Q, m_v2), (REPLAY_ARM_QS, ARM_QS, m_slow)):
-        rep = apply_multiplier(seg, m, funding, lo=Q_LO, hi=Q_HI)
-        rows += [{**common, "d": d.date().isoformat(), "arm": arm_rep, "m": float(b["m"]),
+    for arm_rep, arm_fwd, m, hi, inc in ((REPLAY_ARM_Q, ARM_Q, m_v2, Q_HI, INCEPTION_Q),
+                                         (REPLAY_ARM_QS, ARM_QS, m_slow, Q_HI, INCEPTION_Q),
+                                         (REPLAY_ARM_QC1, ARM_QC1, m_v2.clip(upper=CAP_C1), CAP_C1, INCEPTION_QC1)):
+        com = {**common, "inception": inc.date().isoformat()}
+        rep = apply_multiplier(seg, m, funding, lo=Q_LO, hi=hi)
+        rows += [{**com, "d": d.date().isoformat(), "arm": arm_rep, "m": float(b["m"]),
                   "ret": round(float(b["ret"]), 8), "nav": round(float(b["nav"]), 8), "cost": round(float(b["cost"]), 8)}
                  for d, b in rep.iterrows()]
-        fwd = seg[seg.index > INCEPTION_Q]
+        fwd = seg[seg.index > inc]
         if len(fwd):
-            book = apply_multiplier(fwd, m, funding, lo=Q_LO, hi=Q_HI)
-            rows += [{**common, "d": d.date().isoformat(), "arm": arm_fwd, "m": float(b["m"]),
+            book = apply_multiplier(fwd, m, funding, lo=Q_LO, hi=hi)
+            rows += [{**com, "d": d.date().isoformat(), "arm": arm_fwd, "m": float(b["m"]),
                       "ret": round(float(b["ret"]), 8), "nav": round(float(b["nav"]), 8),
                       "cost": round(float(b["cost"]), 8)} for d, b in book.iterrows()]
         ev[arm_rep] = {"since": start.date().isoformat(), "core": _stats(seg), "book": _stats(rep["ret"]),

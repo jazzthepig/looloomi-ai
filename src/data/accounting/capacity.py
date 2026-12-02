@@ -25,6 +25,7 @@ from src.api.contracts.fund import (BUILD_DAYS, DESIGN_AUM_USD, PARTICIPATION_RA
 WEIGHTED_BOOKS = {"core_cap": ("core_cap_daily", "cap_a1_u"),     # S-556:① 不设单币上限(首行出来之前退回旧臂)
                   "cis_tilt": ("cis_tilt_daily", "cis_a1"),
                   "beta_plus_w": ("beta_plus_daily", "momentum_52w_w"), "beta_plus_m": ("beta_plus_daily", "momentum_52w_m"),
+                  "beta_plus_60w": ("beta_plus_daily", "momentum_60d_w"), "beta_plus_60m": ("beta_plus_daily", "momentum_60d_m"),
                   "tokenization_tilt": ("tokenization_tilt_daily", "tokenization_tilt_25")}
 
 

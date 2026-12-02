@@ -36,6 +36,9 @@ class Book:
     #: "valuation_next_day" = 在 d 日 00:05 UTC 的估值点打的标,覆盖的是 d−1 日(beta_core 与按估值点记账的那几本)。
     #: 不对齐的话,同一天比较的是两个不同交易日:beta_core 与 ① 同日相关 0.11,错一天对齐后 0.82。
     stamp: str = "close"
+    #: S-961(Jazz 12-02「整体升级」):这本账的规则不合哪条口径(12-01 周期口径:200 日线只许挡 / 减、机会回看 ≤ 60 天;
+    #: 0c:③ 层不门控加杠杆)。空 = 合。**写着不合的书不能是 paper**(tests/test_registry_cycle.py)—— 记录照记,不进配置。
+    cycle: str = ""
 
 
 BOOKS: tuple[Book, ...] = (
@@ -51,31 +54,53 @@ BOOKS: tuple[Book, ...] = (
     Book("beta_core", "②", "等权 + 波动率目标(原 ①,现为 ② 候选)", "面板内等权 = 风格倾斜;另含 ③ 的波动率目标",
          "beta_core_nav", "plain", filters={"void_reason": "is.null"}, benchmark="core", stamp="valuation_next_day"),
     Book("beta_plus_w", "②", "动量 + 52 周高点倾斜(周频 7 份)", "面板内超配趋势强、接近新高的币(S-428)",
-         "beta_plus_daily", "arms", arm="momentum_52w_w", accounting="shared_kernel", benchmark="core", caveat="11-10:基准从等权面板(panel_hold)改为 ① 本身(市值加权)—— 对等权的超额主要是规模效应,对 ① 真实持有方式是 −1.06%/年"),
+         "beta_plus_daily", "arms", arm="momentum_52w_w", accounting="shared_kernel", benchmark="core", caveat="11-10:基准从等权面板(panel_hold)改为 ① 本身(市值加权)—— 对等权的超额主要是规模效应,对 ① 真实持有方式是 −1.06%/年",
+         status="retired_by_design", cycle="90 日动量与 365 日高点当倾斜 —— 机会回看 > 60 天(12-01 周期口径);60 日版见 beta_plus_60w"),
     Book("beta_plus_m", "②", "动量 + 52 周高点倾斜(月频)", "同上,月频",
-         "beta_plus_daily", "arms", arm="momentum_52w_m", accounting="shared_kernel", benchmark="core", caveat="11-10:基准从等权面板(panel_hold)改为 ① 本身(市值加权)—— 对等权的超额主要是规模效应,对 ① 真实持有方式是 −1.06%/年"),
+         "beta_plus_daily", "arms", arm="momentum_52w_m", accounting="shared_kernel", benchmark="core", caveat="11-10:基准从等权面板(panel_hold)改为 ① 本身(市值加权)—— 对等权的超额主要是规模效应,对 ① 真实持有方式是 −1.06%/年",
+         status="retired_by_design", cycle="同上(月频);60 日版见 beta_plus_60m"),
     # T-051 / T-052(S-491 / S-493):CIS 的本职 = 面板内倾斜。① 权重 × exp(0.5·z_CIS),单币 ≤ 40%,起点 10-06。
     Book("cis_tilt", "②", "CIS 倾斜(① 内按 CIS 超配,k=0.5)", "CIS 的岗位是 ②:在持有的面板内决定超配谁(§5b)",
          "cis_tilt_daily", "arms", arm="cis_a1", accounting="shared_kernel", benchmark="core"),
     # T-087 / S-556:③ 与组合层换到新 ①(不设单币上限)上 —— 新臂 mult_v2 / pl_v3 自 10-12 收盘起;旧臂照旧记作对照
     Book("multiplier", "③", "推力(① × 0.7–1.3 倍,按状态;底仓 = 不设上限的 ①)", "③ 的岗位是择时调敞口、永不做空(§5b);规则 10-08 预注册,零拟合参数",
-         "multiplier_daily", "arms", arm="mult_v2", accounting="shared_kernel", benchmark="core"),
+         "multiplier_daily", "arms", arm="mult_v2", accounting="shared_kernel", benchmark="core",
+         status="retired_by_design", cycle="200 日线上 ⇒ 1.3 倍:拿红旗线加仓(12-01 周期口径),也是 ③ 层门控加杠杆(0c);封顶 1.0 的同一规则见 multiplier_c1"),
     # S-596(Jazz 10-16):Trader Tom 的仓位管理 —— 只看 ① 自己的价格:盈利上才加(55 日新高、每 +10% 再加 0.1)、破 20 日低撤加仓、
     # 跌破 200 日线且破 20 日低底仓降到 0.7。BTC / ETH 2015–2026 回放:点估计都高于持有、回撤更浅;前向 10-16 起
     Book("tom_overlay", "③", "Tom 仓位管理(① 上只在盈利时加仓、破位撤加仓、跌破长期趋势底仓 0.7;0.7–1.3)",
          "大赢时扩大、错时少伤:加仓只加在已经赚钱的仓位上,撤的只是加上去的部分(S-596)",
-         "multiplier_daily", "arms", arm="tom_pd13", accounting="shared_kernel", benchmark="core"),
+         "multiplier_daily", "arms", arm="tom_pd13", accounting="shared_kernel", benchmark="core",
+         status="retired_by_design", cycle="盈利时加到 1.3 倍 = ③ 层门控加杠杆(0c;Jazz 10-21「策略层 0–1 倍」);200 日线只减、合;封顶 1.0 的同一规则见 tom_overlay_10"),
     # S-631(Jazz 10-20「根据我们的研究重新打分和开跑」):ⓠ 的信号(beta_core_nav_q 的 q_override)改挂 ① cap_a1_u,
     # 在 ③ 的同一个记账函数里单独记 NAV(原表的 nav 抄了底仓、没乘 q);再加一条「只在慢状态向下时才许减仓」的对照臂
     Book("q_overlay", "ⓠ", "ⓠ 相位覆盖(VDB 相位匹配 → 0 / 0.5 / 1 / 1.3 倍;底仓 = 不设上限的 ①)",
          "历史相位相似时调敞口(C2);10-20 起作用在 ① 上并单独记账(S-631)",
-         "multiplier_daily", "arms", arm="q_v2", accounting="shared_kernel", benchmark="core"),
+         "multiplier_daily", "arms", arm="q_v2", accounting="shared_kernel", benchmark="core",
+         status="retired_by_design", cycle="q 到 1.3 倍 = ③ 层门控加杠杆(0c;Jazz 10-21「策略层 0–1 倍」);封顶 1.0 的同一个 q 见 q_overlay_c1"),
     Book("q_slow", "ⓠ", "ⓠ 只在慢状态向下时减仓(majors 在 200 日线上方不许减)",
          "10-20 的依据「慢状态是唯一稳定改善生存的东西」(S-624 / S-627)已改软:当红旗只减合 12-01 周期口径,但「在 200 日线上不许减」是拦着不减、不合;复核只支持「去掉红旗没测出好处」(S-956)",
-         "multiplier_daily", "arms", arm="q_slow", accounting="shared_kernel", benchmark="core"),
+         "multiplier_daily", "arms", arm="q_slow", accounting="shared_kernel", benchmark="core",
+         status="retired_by_design", cycle="大币在 200 日线上不许减 = 拦着不减(12-01 周期口径)"),
     Book("multiplier_v1", "③", "推力 v1(底仓 = 单币 ≤ 40% 的旧 ①;留作对照)", "换底仓前的同一规则",
          "multiplier_daily", "arms", arm="mult_v1", accounting="shared_kernel", benchmark="core",
-         caveat="对照臂:10-12 起 ③ 建在不设上限的 ① 上(mult_v2)"),
+         caveat="对照臂:10-12 起 ③ 建在不设上限的 ① 上(mult_v2)",
+         status="retired_by_design", cycle="同 multiplier(200 日线上 ⇒ 1.3 倍);旧 ① 上的对照"),
+    # S-961(Jazz 12-02「整体升级」):合周期口径与 0c 的臂进名册 —— 同一规则封顶 1.0(200 日线只减),各自的前向起点照旧
+    Book("multiplier_c1", "③", "推力 0–1(同一规则封顶 1.0:200 日线上 1.0,线下且高波 0.7;底仓 = 不设上限的 ①)",
+         "③ 择时只减不加(Jazz 10-21「策略层 0–1 倍,杠杆只在组合层」);10-24 起前向",
+         "multiplier_daily", "arms", arm="mult_v2_c1", accounting="shared_kernel", benchmark="core"),
+    Book("tom_overlay_10", "③", "Tom 仓位管理 0–1(封顶 1.0:跌破 200 日线且破 20 日低降到 0.7,盈利时加回到 1.0)",
+         "错时少伤、不加杠杆:只在已经赚钱时加回,撤的只是加回的部分;同一规则(S-596),上限 1.0;10-24 起前向",
+         "multiplier_daily", "arms", arm="tom_pd10", accounting="shared_kernel", benchmark="core"),
+    Book("q_overlay_c1", "ⓠ", "ⓠ 相位覆盖 0–1(同一个 q,封顶 1.0;底仓 = 不设上限的 ①)",
+         "历史相位相似时调敞口(C2),只减不加;12-02 收盘起前向",
+         "multiplier_daily", "arms", arm="q_v2_c1", accounting="shared_kernel", benchmark="core"),
+    Book("beta_plus_60w", "②", "动量 + 60 日高点倾斜(周频 7 份;14 / 28 / 56 日动量,回看 ≤ 60 天)",
+         "面板内超配近 60 天趋势强、接近 60 日新高的币;12-02 收盘起前向",
+         "beta_plus_daily", "arms", arm="momentum_60d_w", accounting="shared_kernel", benchmark="core"),
+    Book("beta_plus_60m", "②", "动量 + 60 日高点倾斜(月频;回看 ≤ 60 天)", "同上,月频;12-02 收盘起前向",
+         "beta_plus_daily", "arms", arm="momentum_60d_m", accounting="shared_kernel", benchmark="core"),
     Book("portfolio_layer", "组合层", "组合层 0–1 敞口(可空仓;底仓 = 不设上限的 ①)",
          "组合层可以空仓、策略层不空(DECISIONS 10-08);阈值看过 2023–26 才定,前向才是检验(S-511)",
          "portfolio_layer_daily", "arms", arm="pl_v3", accounting="own", benchmark="core"),

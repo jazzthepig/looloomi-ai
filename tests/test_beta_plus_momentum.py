@@ -43,7 +43,8 @@ def test_signal_prefers_winners_near_their_high():
 
 
 def test_preregistration_is_pinned():
-    assert set(bp.ARMS) == {"panel_hold_w", "momentum_52w_w", "panel_hold_m", "momentum_52w_m"}
+    assert set(bp.ARMS) == {"panel_hold_w", "momentum_52w_w", "panel_hold_m", "momentum_52w_m",
+                            "panel_hold_60_w", "momentum_60d_w", "panel_hold_60_m", "momentum_60d_m"}
     assert bp.ARMS["momentum_52w_w"] == ("W7", True) and bp.TRANCHES == 7
     assert bp.K == 1.0 and bp.COST_BPS == 10.0 and bp.MIN_HIST == 180
     assert bp.INCEPTION == pd.Timestamp("2026-09-25") and bp.PRICE_SOURCE == "binance_hist"
@@ -113,3 +114,24 @@ def test_a_missing_calendar_day_does_not_stretch_the_windows():
     a = next(r for r in full if r["arm"] == "momentum_52w_w" and r["d"] == "2026-09-25")["signal"]
     b = next(r for r in holed if r["arm"] == "momentum_52w_w" and r["d"] == "2026-09-25")["signal"]
     assert list(a) == list(b)                 # 同样的排序
+
+
+
+# ── S-961(Jazz 12-02「整体升级」):周期口径下的 60 日臂 ────────────────────────────────────────────
+
+def test_60d_arms_start_on_their_own_inception_and_leave_the_old_arms_untouched():
+    from src.data.evaluation.house_rules import lookback_problems
+    assert lookback_problems(bp.LOOKBACKS_60) == []                       # 全部 ≤ 60 天(180 天是数据门)
+    px = _prices(end="2026-12-20", trend={"C0": 0.006, "C7": -0.006})
+    rows = bp.compute_path(px, PANEL, "t")
+    early = bp.compute_path(px, PANEL, "t", end=pd.Timestamp("2026-12-01"))
+    assert not [r for r in early if r["arm"] in bp.ARM_INCEPTION], "起点 12-02 之前一行不写"
+    w60 = {r["d"]: r for r in _rows(rows, "momentum_60d_w")}
+    assert min(w60) == "2026-12-02" and abs(w60["2026-12-02"]["nav"] - 1.0) < 0.002 and w60["2026-12-02"]["inception"] == "2026-12-02"
+    assert set(_rows(rows, "panel_hold_60_m")[0]) == set(w60["2026-12-02"])
+    old = {(r["d"], r["arm"]): r["nav"] for r in rows if r["arm"] not in bp.ARM_INCEPTION and r["d"] <= "2026-12-01"}
+    assert old == {(r["d"], r["arm"]): r["nav"] for r in early}          # 老四臂一位不变
+    s60, s365 = bp.combo_signal_60(px), bp.combo_signal(px)
+    d = pd.Timestamp("2026-12-10")
+    assert not np.allclose(s60.loc[d].values, s365.loc[d].values)
+    assert w60["2026-12-20"]["code_ref"].startswith("S-961")

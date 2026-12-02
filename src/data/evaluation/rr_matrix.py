@@ -35,6 +35,8 @@ DEFAULT_N_VARIANTS: dict[str, int] = {
     "beta_core": 1,
     "beta_plus_w": 2,      # w + m
     "beta_plus_m": 2,
+    "beta_plus_60w": 2,    # S-961:≤ 60 天版,w + m
+    "beta_plus_60m": 2,
     "tokenization_tilt": 1,
     "hl_mech": 2,          # MECH + JEV
     "hl_jev": 2,
@@ -568,6 +570,8 @@ DEFAULT_BOOK_WEIGHTING: dict[str, str] = {
     "beta_core":         "equal",
     "beta_plus_w":       "equal",
     "beta_plus_m":       "equal",
+    "beta_plus_60w":     "equal",
+    "beta_plus_60m":     "equal",
     "tokenization_tilt": "equal",
     "cis_tilt":          "market_cap",
     # 其它(cap / hl / ④ / event)暂未指定 → fallback equal
