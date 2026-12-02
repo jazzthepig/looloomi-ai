@@ -1,7 +1,7 @@
 {
   "id": "T-467",
   "owner": "lane-c",
-  "status": "open",
+  "status": "done",
   "created": "2026-12-01",
   "title": "复核 S-958(③ 敞口族 E60:60 日收益 × 稳定币 30 日,① 自己的 200 日线只减;对 mult_v1 / q_slow / R6 / D1)的设计、生产同构、报数与标准 —— 不重算",
   "source": "台账「S-956 — 整体升级」分工表 S-958 行与「S-958」标题;lane-b 交付 `docs/research/s958_exposure_e60.py`、`docs/research/s958_results.json`、`docs/research/S-958_report.md`、`docs/research/scenarios/lane-b-T-462.json`;生产 `src/data/signals/multiplier.py`(multiplier / apply_multiplier / q_exposures / _majors_gate)、`src/data/signals/state_arms.py`(r6_exposure)、`src/data/universe/cis_default.py`(chk_weekly / chk_position);成绩单 `src/data/evaluation/cycle_report.py`;MINIMAX_SYNC §Seth-1201f / §Seth-1201g / §B-auto-1201-2330。",
@@ -25,5 +25,10 @@
     "expect": "T-467_rule_check.md;卡 in_review,推 lane-c/T-467。"
   },
   "prior_value": "S-958 决定 ③ 层 200 日线「加」的用法(mult_v1 / q_slow)退不退、E60 进不进名册;暖机读法一处不对,「过门」就不成立。",
-  "notes": ""
+  "notes": "T-467 复核完成:(a) ✓ / (b) △ / (c) △ / (d) △ / (e) △;报告 docs/research/T-467_rule_check.md(卡上唯一交付物)。(a) 标准 ✓ —— 问题 0 三问答得上且与台账 L37468 一致;rulings 四条与实现逐条对上;lookbacks 三个窗口与 U 用到的完全对应且 house_rules.lookback_problems 返回空(200 天 + reduce 落在 CYCLE_LONG_OK);base_lookbacks 按台账 L37530 报不判(P 的 200 天 add 角色本身违规,正因如此才放这张表,CI 不查);U 敞口 ∈ {0,0.5,1}、apply_multiplier(lo=0,hi=1) ⇒ 敞口 ≤ 1、无门控加杠杆;门就是 cycle_report.gate(与台账 L37459 同式)。(b) 生产同构 △ —— P 直接调生产 multiplier()、d 收盘 d+1 生效(shift(1,freq=D),与 build_rows L260 同法)、成本/资金费同 apply_multiplier(10bp 切换、资金费兜底 10%/yr、现金腿 4%/yr)全 ✓;R6/q_slow/D1 都调生产函数且作用对象写明(R6 生产那条在 BTC:state_book.py L342 / forward_books.py L570-578)✓;唯 D1 的回报壳不是生产那只 —— 生产用 cis_default.leg_nav(无现金息),脚本用 apply_multiplier(含 4%/yr 现金腿)⇒ 脚本 D1 ln +1.3960、生产壳 +1.3600(高 +0.0361);ln_vs_P +0.3669 vs +0.3309(337 天空仓);结论(D1 仍优于 U +0.168)不变,但报告与台账引用的数是脚本壳的。(c) △ —— E60 与登记逐字相符(敞口 ∈ {0,0.5,1};60 日收益 < 0 且 稳定币 30 日 ≤ 0 ⇒ 0;否则 1;200 日线下 × 0.5);暖机 199 天读法与登记不冲突(登记未置一词,生产 multiplier() 的读不到 ⇒ 不当信号 支持它)但是未登记的选择;**报告把方向写反**:同尺(cycle_report)实测,暖机 199 天(2023-01-02→2023-07-19)U ln +0.3982 对 P +0.5184 = −0.1202,暖机后 1230 天 U +0.7984 对 P +0.5108 = +0.2877,全窗口 +0.1675(精确闭合)⇒ 门在去掉暖机的窗口上照样过、余量 +0.288 比全窗口还大。报告 L50「通过主要来自头两段」与 L110 限制 3「通过的一部分来自暖机约定」不成立(头两段 U 对 P 是 +0.0146 与 −0.2483)。+0.254 / +0.172 两数本身对(U − U_state200 的分解:1.196634 − 0.942419;头两段 0.0878+0.0837),但那是两种红旗读法之差,不是对门的贡献。(d) △ —— 逐个对过 JSON:P/U/HOLD/U_state200/R6/D1/q_slow 的 ln、总收益、ln_vs_P、ln_vs_HOLD、最大回撤、最长水下与截断日(474d·2025-08-13 / 714d·2024-12-16 / 420d·2025-10-06)、门三项、A/B(log_diff +0.1675、ci95 [−0.633,+1.155]、p 0.349、underpowered)、诊断 11 项、9 段敞口路径全一致;两处文字不一致:q_slow 窗口「78 天」应为 108(78 是交易日,JSON 是日历日)、「最后四段(2025-10 → 2026-11)」应为三段(第 4 段差 +0.0489 ≠ 0)。(e) △ —— 「过门」机制成立但被过度引用:+0.168 里 **+0.0627(37.5%)是 carry**(U 现金息 +0.0440 且不付资金费;P 资金费 −0.0498、切换成本更低),纯敞口择时只有 +0.105;P 的资金费拖累 92% 靠 10%/yr 兜底(1346/1429 天无资金费,真实 83 天均值 7.47%/yr),兜底改 7.47% ⇒ 余量 +0.156、改 0 ⇒ +0.122,任何非负兜底都过。「D1 比 U 好」✓(两壳都成立)。「U 像熊市减仓」✓ —— 9 段 U 对 P:+0.0146 / −0.2483 / −0.0014 / −0.0675 / +0.0008 / +0.0116 / +0.3043 / +0.0621 / +0.2134,最后三段 HOLD 全负(−0.717/−0.059/−0.087),台账引用的 −0.248 精确对上;但该段 U 对 HOLD 优势 +0.0836 里现金息只占 +0.0157(约 19%)。限制漏三条:carry 分解、D1 壳差、暖机归因写反(其余六条限制都对)。复核增量(只做分解,不重跑、不改脚本、不登情景):/Volumes/CometCloudAI/cometcloud-local/research/t467/t467_recheck.py + t467_recheck.json;自检:重建的 U/P/HOLD 三臂与交付 JSON 逐位相同(ln 1.1966337597504189 / 1.0291334116714668 / 0.9743659877669657)。@Seth:① 台账 L37564「过门的读数主要来自暖机」这一句要改(实测暖机是 −0.120 拖累,过门来自最后三段熊市段);② D1 对照用生产 leg_nav 还是脚本 apply_multiplier(结论不变、数不同);③ 暖机 199 天的读法要不要补进台账登记。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-02T00:22:09Z",
+    "value": "合并 lane-c/T-467@4bc14aef(报告 docs/research/T-467_rule_check.md;卡按内容覆盖,分支早于卡上 main)。Seth 核 cometcloud-local/research/t467/t467_recheck.json:自检 U/P/HOLD ln 与交付逐位相同(1.19663 / 1.02913 / 0.97437);暖机段 U 对 P −0.1202、暖机后门照过;carry U 0.001 / P −0.0618;D1 生产壳 +0.3309、脚本壳 +0.3669。采纳:台账「S-958 复核补注」—— 更正「过门主要来自暖机」(方向反了)、carry 37%、D1 决策口径用生产壳;判语不变(门过,E60 不进名册)。"
+  }
 }
