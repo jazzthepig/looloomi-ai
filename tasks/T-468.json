@@ -1,0 +1,29 @@
+{
+  "id": "T-468",
+  "owner": "lane-a",
+  "status": "open",
+  "created": "2026-12-02",
+  "title": "对账:生产 mult_v2_replay 与 S-958 脚本重建的 P 在 54/1429 天 NAV 不同(最大差 0.0845)—— 找根因,不重算结论",
+  "source": "MINIMAX_SYNC §A-auto-1202-1215 第 3 条(已归档,见 §Seth-1202a);生产 `src/data/signals/multiplier.py`(multiplier / apply_multiplier / build_rows L260);lane-b 脚本 `docs/research/s958_exposure_e60.py`;表 `multiplier_daily`(arm='mult_v2_replay',1430 行 2023-01-02 起,computed_at 每日整表重写);lane-a 探针 `cometcloud-local/research/_lane_a_T462_review.py`。",
+  "allowed_paths": [
+    "docs/research/T-468_reconcile.md",
+    "tasks/T-468.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "scripts/",
+    "migrations/",
+    "docs/research/s9",
+    "tests/"
+  ],
+  "acceptance": {
+    "check": "① 写 `docs/research/T-468_reconcile.md`:对 54 个不同日逐日列出 生产 replay 的 m / ret / cost 与脚本 P 的对应量,指出差在哪一项(state 快照 dist_200 / vol_pct_3y、资金费、core_ret、成本),给首差日 2025-07-26 / 07-27 / 08-09 / 08-13 / 2026-10-12 各一行原因;② 回答:replay 每天整表重写(computed_at 全是当天)—— 过去的行会不会因为当天的 state 快照被改写而变(找两天不同 computed_at 的同一 d 比,或从 code_ref 与写入逻辑说明);变 ⇒ 写明是不是后见;③ 不改代码、不重跑 S-958、不登情景;根因若在生产,只描述并 @seth,修由 Seth 开卡。",
+    "expect": "T-468_reconcile.md 逐日表 + ①② 两个答;卡 in_review,推 lane-a/T-468。"
+  },
+  "prior_value": "S-958 的 +0.168 是对脚本重建基线量的;更要紧的是生产 replay 的历史行是否会被每日重写改动 —— 改动 ⇒ 名册里所有拿 replay 比的数都要重读。",
+  "notes": "2026-12-02 Seth 开卡(定时评审轮)。Seth 已核:multiplier_daily arm=mult_v2_replay 1430 行、2023-01-02 起、单一 code_ref、computed_at 为当天(整表重写)。54 天 / 最大差 0.0845 是 lane-a 报的数,Seth 未独立重算。"
+}
