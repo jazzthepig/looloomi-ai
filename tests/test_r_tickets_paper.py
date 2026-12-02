@@ -214,3 +214,19 @@ def test_main_runs_v4_after_production_in_its_own_try():
     body = src.split("async def _r_tickets_paper_loop", 1)[1].split("@app.on_event", 1)[0]
     i_prod, i_v4 = body.index("run_once as _rt_run"), body.index("run_once_v4 as _rt4_run")
     assert i_prod < i_v4 and body.count('"_r_tickets_v4_scan"') >= 2, "v4 在生产之后、自己的 try、两条路都记 loop_attempt"
+
+
+def test_v4_before_its_money_inception_is_not_an_error(monkeypatch):
+    """12-02 00:07 / 00:45 实测:数据没到、票停在 11-30(钱曲线起点 12-01 之前)⇒ 钱曲线本来就空,应报 refused 而不是 error。"""
+    from src.api import store
+    from src.api.store_result import StoreResult
+    calls = []
+
+    async def rpc(fn, payload=None, *, timeout=None):
+        calls.append(fn)
+        return StoreResult.ok_(value={"ok": False, "stopped": "only 0 bars on 2026-12-01", "last_done": "2026-11-30"})
+
+    monkeypatch.setattr(store, "supabase_rpc_write", rpc)
+    out = asyncio.run(rt.run_once_v4(datetime(2026, 12, 2, 0, 45, tzinfo=timezone.utc)))
+    assert out["status"] == "refused" and calls == ["r_tickets_scan_v4"], out
+    assert out["detail"]["money"]["ok"] and out["detail"]["money"]["written"] == 0

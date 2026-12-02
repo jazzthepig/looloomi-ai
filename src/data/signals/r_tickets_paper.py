@@ -124,7 +124,12 @@ async def run_once_v4(now: Optional[datetime] = None) -> dict[str, Any]:
     if not r.ok:
         return {"status": "error", "reason": f"r_tickets_scan_v4 调用失败:{r.why}"[:400], "detail": {"p_to": p_to.isoformat()}}
     status, reason, detail = interpret(r.value)
-    money = await write_money_v4()
+    done = str(detail.get("last_done") or detail.get("last_d") or "")[:10]
+    if done and done < V4_INCEPTION:
+        # 票推进到的最后一天还在钱曲线起点之前(只有开头那一两天):钱曲线本来就该是空的,不算失败
+        money = {"ok": True, "written": 0, "why": f"钱曲线起点 {V4_INCEPTION},票只推进到 {done}"}
+    else:
+        money = await write_money_v4()
     if not money.get("ok") and status != "error":
         status, reason = "error", f"{reason};钱曲线没写进 {V4_MONEY_TABLE}:{money.get('why')}"
     return {"status": status, "reason": reason, "detail": {"p_to": p_to.isoformat(), **detail, "money": money}}
