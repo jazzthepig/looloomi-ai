@@ -1,0 +1,31 @@
+{
+  "id": "T-470",
+  "owner": "seth",
+  "status": "open",
+  "created": "2026-12-02",
+  "title": "回放段留版本痕迹:multiplier_daily 回放臂每天整表重写、旧世代被覆写 —— 留可复核的历史版本(只追加快照表或按 computed_at 的世代),让「拿 replay 比的数」可复核",
+  "source": "T-468 ②:mult_v2_replay 回放段 1379/1379 行 computed_at 全是最新一次运行,库里没有上一版;同一段 2023-01-02→2026-10-11 今天比 2026-10-13 时低 1.99%(状态快照被后来数据改写 = 后见)。state_daily(实体 panel)66516 行只有 34 个 computed_at 批次。与 T-306(core_cap_daily / state_daily 加首次写入时间)同一类问题,本卡管 multiplier_daily 回放臂。",
+  "allowed_paths": [
+    "src/data/signals/",
+    "src/data/accounting/",
+    "tests/",
+    "migrations/",
+    "docs/",
+    "tasks/T-470.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "① 每次重写回放臂前,把将被覆写的世代(或其每日 NAV / m / ret 的摘要 + 哈希)写进只追加表(如 multiplier_replay_versions(run_at, arm, d, m, ret, nav, code_ref)),或改为按 run 追加、读端取最新;选哪种写进卡 notes。② 存量:不回填旧世代(诚实:已覆写、不可证),起点 = 部署那一次运行。③ 测试:连跑两次、第二次改一行输入 ⇒ 版本表里两代都在、读端取到新一代。④ DDL 只在 Seth 交互轮应用。⑤ 容量:写明每天增长行数与保留策略(上限前先问,不自己删)。",
+    "expect": "部署后 2 天只读 SQL:select arm, count(distinct run_at) from <版本表> where arm='mult_v2_replay' group by arm ≥ 2;Seth 写 verified。"
+  },
+  "prior_value": "没有版本痕迹 ⇒ 名册里任何回放比较都只能对「今天这一版」成立,没法复核当时说的数。",
+  "notes": "2026-12-02T17:45Z Seth 定时评审轮开卡(§Seth-1202b 第 3 条)。依赖:先做 T-469(一条血脉)再留版本,否则留下的是两段混装。未改代码、未动库。",
+  "verified": null
+}
