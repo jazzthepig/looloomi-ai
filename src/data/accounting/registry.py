@@ -71,7 +71,7 @@ BOOKS: tuple[Book, ...] = (
          "历史相位相似时调敞口(C2);10-20 起作用在 ① 上并单独记账(S-631)",
          "multiplier_daily", "arms", arm="q_v2", accounting="shared_kernel", benchmark="core"),
     Book("q_slow", "ⓠ", "ⓠ 只在慢状态向下时减仓(majors 在 200 日线上方不许减)",
-         "慢状态是唯一稳定改善生存的东西(S-624 / S-627);ⓠ 在上升趋势里减半仓,前向 −3.5pp(S-631)",
+         "10-20 的依据「慢状态是唯一稳定改善生存的东西」(S-624 / S-627)已改软:当红旗只减合 12-01 周期口径,但「在 200 日线上不许减」是拦着不减、不合;复核只支持「去掉红旗没测出好处」(S-956)",
          "multiplier_daily", "arms", arm="q_slow", accounting="shared_kernel", benchmark="core"),
     Book("multiplier_v1", "③", "推力 v1(底仓 = 单币 ≤ 40% 的旧 ①;留作对照)", "换底仓前的同一规则",
          "multiplier_daily", "arms", arm="mult_v1", accounting="shared_kernel", benchmark="core",
