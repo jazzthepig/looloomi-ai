@@ -1,0 +1,11 @@
+{
+  "author": "seth:high-dim",
+  "entries": [
+    {"id": "HD-2026-12-02-1", "scenario": "S1 压缩后下破", "statement": "2026-12-30 BTC 收盘低于 54,900(比 12-01 的 59,696 再跌 8% 以上;20 日收盘低点 58,952,7 日实现波动 17%)", "variable": "close:BTC", "op": "lt", "hi": 54900, "prob": 0.35, "horizon_d": "2026-12-30"},
+    {"id": "HD-2026-12-02-2", "scenario": "S3 压缩后上破", "statement": "2026-12-30 BTC 收盘高于 64,500(比 12-01 涨 8% 以上;20 日均线 62,268,200 日线 71,464)", "variable": "close:BTC", "op": "gt", "lo": 64500, "prob": 0.30, "horizon_d": "2026-12-30"},
+    {"id": "HD-2026-12-02-3", "scenario": "S1 压缩后下破(走法)", "statement": "写下起到 2026-12-16 24:00 UTC,BTC 小时线最低价跌破 11-21 盘中低点 55,130", "variable": "low:BTC", "op": "lt", "hi": 55130, "prob": 0.30, "horizon_d": "2026-12-16"},
+    {"id": "HD-2026-12-02-4", "scenario": "S3 压缩后上破(走法)", "statement": "写下起到 2026-12-16 24:00 UTC,BTC 小时线最高价高于 64,500", "variable": "high:BTC", "op": "gt", "lo": 64500, "prob": 0.28, "horizon_d": "2026-12-16"},
+    {"id": "HD-2026-12-02-5", "scenario": "S1 压缩后下破 / 矿工", "statement": "2026-12-30 前后 BTC 算力 30 日变化仍低于 -10%(11-30 是 -10.5%,11-27 是 -3.7%)", "variable": "macro:btc_hash_30d", "op": "lt", "hi": -0.10, "prob": 0.35, "horizon_d": "2026-12-30"},
+    {"id": "HD-2026-12-02-6", "scenario": "S3 / S2 情绪修复", "statement": "2026-12-30 恐惧贪婪高于 25(12-02 是 12,约 20 天 ≤ 13)", "variable": "macro:fng", "op": "gt", "lo": 25, "prob": 0.30, "horizon_d": "2026-12-30"}
+  ]
+}
