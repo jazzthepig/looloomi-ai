@@ -24,7 +24,7 @@
     "check": "① 回放臂(mult_v2_replay、core_u_replay,并逐个核 mult_v2_c1_replay / tom_pd13_replay / tom_pd10_replay / q_*_replay 是否同构)的行不再被冻结判据当成前向行:整段每天按同一血脉重算;纯前向臂 mult_v2 等照旧冻结。② 测试:回放臂在 inception 前后 NAV 自洽(nav_t = nav_{t-1}·(1+ret_t),残差 ≤1e-9 全段);前向臂冻结行二次运行不变。③ 修后只读 SQL:select count(distinct computed_at) from multiplier_daily where arm='mult_v2_replay' = 1,且全段 NAV 自洽残差 >1e-6 的天数 = 0。④ 名册里引用 mult_v2_replay / core_u_replay 差值的条目按 T-468 §5 加一句「T-469 前的数跨血脉」(不改数)。",
     "expect": "代码 + 测试合入 main 并部署;③ 的两个数(1 个 computed_at、0 天残差)由 Seth 写进 verified。"
   },
-  "prior_value": "不修 ⇒ 任何拿 replay 比的数在 2026-10-12 处混了一次性 +8.2% 台阶,且回放段与冻结段不是同一版本的状态快照。",
-  "notes": "2026-12-02T17:45Z Seth 定时评审轮开卡(方向已在 §Seth-1202b 定:整段回放一条血脉;前向可比只由纯前向臂承担)。未改代码。",
+  "prior_value": "不修 ⇒ 任何拿 replay 比的数在 2026-10-12 处混了一次性台阶(T-471 实测:mult_v2_replay +0.082 NAV ≈ +2% 相对;core_u_replay 仅 −0.012%;早先写的「+8.2%」是把 NAV 单位读成了百分比),且回放段与冻结段不是同一版本的状态快照。",
+  "notes": "2026-12-02T17:45Z Seth 定时评审轮开卡(方向已在 §Seth-1202b 定:整段回放一条血脉;前向可比只由纯前向臂承担)。未改代码。 | 2026-12-03 Seth:按 T-471 更正 prior_value 里的台阶幅度(+8.2% → +0.082 NAV ≈ +2% 相对,只在 mult_v2_replay 显著);方向不变。",
   "verified": null
 }
