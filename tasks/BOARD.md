@@ -3,6 +3,7 @@
 | 状态 | 任务 | 负责 | 标题 | 验收 | 之前 | 验证 |
 |---|---|---|---|---|---|---|
 | in_review | T-456 | lane-a | T-428 返工:S-642 空头臂的读数并发降到 ≤ 4、读+算超 150 s 当轮写 missing、S4 按 ≤ 4 重测;起点落地或写明不做 | state_book.py + 测试 + lane-a-T-456.json;`python3 -m pytest tests/test_state_book.py tests/test_s642_short.py -q` 全过;卡 in_review,推 lane-a/T-456。 | T-428 上线的形态是 §Seth-1123i 明写不要的 16 片并发,与同进程三十多条循环共用一个库;没有超时兜底,一次慢读就会拖住整轮。 |  |
+| in_review | T-472 | lane-a | 预注册检验:S-962 相似态概率在加密 20 天格是不是「反号」(反号信息 ≠ 零信息)—— 带自相关的零信号对照 + 前后两半同号,只用冻结的 S-962 内核,不搜参 | docs/research/T-472_reversal.md + T-472_reversal.json + 脚本(docs/research/t472_reversal.py);推 lane-a/T-472。Seth 合并时从 JSON 读 majors_20 的 ρ、零分布分位、两半 ρ 写进 verified。不改 src/,不改 CALIBRATION。 | S-962 只按 aggregate BSS + 强收缩判「没过」;分箱表显示加密 20 天尾箱斜率反向(majors_20 低箱 n32 命中 0.750 / 高箱 n73 命中 0.342),但重叠 20 天窗口使朴素 z 值严重高估。不检验 ⇒ 第 4 步风险台设计时不知道状态层是「没信息」还是「信息方向反了」。 | None @ None |
 | in_review | T-425 | lane-b | 你 T-422 那 5 条前向预期从来没进过台账 —— 文件是旧格式,被记成坏文件(只报不写),lane-b 这一轮在 Brier 校准里是空的 | `docs/research/scenarios/lane-b-T-422.json` 变成台账格式;上面那条自查命令打印 `problems= []` 且每条 `validate()` 为空;notes 里写清:每条 entry 对应原来哪个 claim、哪些量被拆成了几条、哪条没入账及理由;卡 in_review,推 `lane-b/T-425`。 | 台账的整个意义是「事前写下、事后可核」。你这 5 条命题写得好(有 measurable、有阈值、有 prob),但它们现在**只存在于仓库的文件里,不在台账里** ⇒ 到了 12-21 结算日,没有一条能被自动或人工打分,「lane-b 的概率说得准不准」这件事在 Brier 校准里是**没样本**而不是「没结论」。这是同一类洞的第三个实例(T-419 那 5 条已经按格式重交过一次)—— 洞不在研究里,在**交接口上**:命题写出来了,但没进台账,于是没人发现它没进。 |  |
 | in_review | T-426 | lane-b | 真钱执行计划的收盘价不再只认 CoinGecko:BTC / ETH 收盘在 asset_mcap_daily 缺失时退到 ohlcv_daily(binance_hist),默认关、先量两源逐日差;并列出所有卡在 11-19 的前向账与真钱输入 | 分支 `lane-b/T-426` 推上来,卡 in_review;notes 写:① 的差表(max / p99 / 中位 bp、错一天与否);② 19 天里目标权重不同的天数与止损线最大差 bp;③④ 测试通过数与变异测试红的那一条;⑤ 的清单行数。报告 `docs/research/t426_exec_price_fallback.md`。开关开不开由 Seth 在合并后按 ①② 的数定 —— 你不替真钱做决定。 | 执行计划只有一个价源(CG 的 asset_mcap_daily);CG 断 ⇒ 计划 refused ⇒ X1V 既不能回场也拿不到新止损线。11-20 起已连续 3 天 + 。 |  |
 | in_review | T-458 | lane-c | 复核 S-948(股 / 金腿的合标准清单版)与 S-949(审生产 X1V:清单版对 X1V)的设计、报数与**标准** —— 不重算 | T-458_rule_check.md;卡 in_review,推 lane-c/T-458。 | S-949 是「生产 ③ 要不要从 X1V 换成盯盘清单 + Jazz 签」的依据,Jazz 要拿它定;S-948 定的是股金腿持有。口径、报数或标准错一处,这个决定就建在错的地方上。 |  |
@@ -473,4 +474,4 @@
 | dropped | T-026 | seth | fusion 账本:22 天只扣成本不记价格(ret ≡ −0.05%),state 表为空 | > 1(按价格记账,不再是常数) | 22 天 daily_return 全为 −0.00050,NAV 0.9990→0.9960 线性 |  |
 | dropped | T-074 | seth | 探索仓(5–30%,视市场风格):Jazz / agent 提交机会 → 当天按小仓位进 → 生命周期规则退出与做空 → 事后归因 | 第一笔纸面机会走完全流程;额度档位的规则写死在预注册里 | 没有探索仓;没有给 Jazz 的机会提交通道 |  |
 
-open 26 · claimed 7 · blocked 5 · in_review 4 · done 423 · dropped 5
+open 26 · claimed 7 · blocked 5 · in_review 5 · done 423 · dropped 5

@@ -1,0 +1,47 @@
+{
+  "id": "T-472",
+  "owner": "lane-a",
+  "status": "in_review",
+  "created": "2026-12-03",
+  "title": "预注册检验:S-962 相似态概率在加密 20 天格是不是「反号」(反号信息 ≠ 零信息)—— 带自相关的零信号对照 + 前后两半同号,只用冻结的 S-962 内核,不搜参",
+  "source": "§A-auto-1203-1210(lane-a 交叉复核 T-471)F1/F2/F3 + 台账 S-962 结果段「探索性:可靠性图是反的」+ S-962 复核补注(Seth 2026-12-03 12:50 UTC)。数据:docs/research/s962_results.json 各格 reliability;内核 src/data/state/state_prob.py(按 S-962 冻结的键、K、收缩,不许改)。",
+  "allowed_paths": [
+    "docs/research/",
+    "tests/",
+    "tasks/T-472.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "预注册(本卡即登记,算之前不得改;要改先 @seth):① 输入 = 用 S-962 同一组生产函数、同一测试段重建的每日 published p 与 1{H 天后收益 > 0}(T-471 的 t471_rebuild 路径可复用;与 s962_results.json 的 n / 基率逐格对上才往下算)。② 统计量 = 每格 Spearman ρ(p, outcome)。③ 零信号对照 = 把 outcome 序列相对 p 做循环平移,偏移在 [2H, n−2H] 内均匀抽 1000 次(保住两边各自的自相关),得 ρ 的零分布;报每格 ρ 在零分布中的分位。④ 门(只看 majors_20,单侧反号):ρ 低于零分布第 5 百分位,且前半段(测试段起点 → 2024-07-31)与后半段(2024-08-01 → 末尾)各自 ρ < 0。⑤ alts_20 / crypto_core_20 / alts_60 及其余格只报不判。⑥ 结论只许三种:反号过门 / 反号未过门(与零信号分不开)/ 正号(与 S-962 读法相反,如实报)。不换键、不调 K、不改收缩、不加特征;若想换,写进「结果里还看到了什么」,另立编号。⑦ 附 HOUSE_RULES 声明(CI)。",
+    "expect": "docs/research/T-472_reversal.md + T-472_reversal.json + 脚本(docs/research/t472_reversal.py);推 lane-a/T-472。Seth 合并时从 JSON 读 majors_20 的 ρ、零分布分位、两半 ρ 写进 verified。不改 src/,不改 CALIBRATION。"
+  },
+  "prior_value": "S-962 只按 aggregate BSS + 强收缩判「没过」;分箱表显示加密 20 天尾箱斜率反向(majors_20 低箱 n32 命中 0.750 / 高箱 n73 命中 0.342),但重叠 20 天窗口使朴素 z 值严重高估。不检验 ⇒ 第 4 步风险台设计时不知道状态层是「没信息」还是「信息方向反了」。",
+  "notes": "2026-12-03T12:50Z Seth 定时评审轮开卡(答 §A-auto-1203-1210 @seth ③④)。lane-a 提的「若反号成立,状态层要重设计 = 资产边界,等 Jazz」:不上 Jazz —— 状态概率不进钱、不进风险台(S-962 写死),这张卡只回答一个事实问题;过门也只是下一版设计的输入,由 Seth 在升级第 4 步一起定。\n\n2026-12-03 lane-a 交付(分支 lane-a/T-472):**结论 = 反号过门**(卡上三选一的第一个)。产物 docs/research/T-472_reversal.md + T-472_reversal.json + 脚本 docs/research/t472_reversal.py(≈90s,读库)。生产内核 src/data/state/state_prob.py sha256=47d00876522d77a5…(与 T-471 用的 c38bc717… 的差别只在写库那一步 table_rows,校准函数逐字节相同);零分布/分位用 apparatus.py 的 circular_shift(min_shift=2H)+null_distribution(1000 次)+percentile_of,没另写零分布。\n\n逐格核对:10/10 格的 n / 基率 / 测试窗口与 s962_results.json 逐位相同(n 1615/1535/1615/1535/1063/986/1383/1298/1242/1162;基率 0.5158/0.5726/0.4322/0.4547/0.6623/0.7860/0.5799/0.6849/0.5153/0.5602)。**披露**:我第一轮把停止条件写严了(把 bss 也算进去,容差 1e-4),gold_60 因 bss 差 1e-4 停了;其余 9 格逐位相同 ⇒ 按卡上的「n / 基率」恢复为停止条件,漂移逐格记进 JSON。漂移的形状:bs_unc 10/10 逐位相同,bs_knn 4 格差 ±1e-5 ⇒ 漂移来自状态向量(feature_matrix_daily 在 S-962/T-471 之后被改过),不是价格序列;**今天重建的每日 p 与台账里的 published p 不是逐位相同(≤1e-4)**。\n\nmajors_20(唯一的门):ρ = −0.1634;循环平移零分布 p5 = −0.1466 / p50 = +0.0008 / p95 = +0.1658;ρ 的分位 = 0.038,单侧 p = 0.039;前半段(2022-05-01 → 2024-07-31,n=781)ρ = −0.1724,后半段(2024-08-01 → 2026-11-12,n=834)ρ = −0.1552,两半各自为负 ⇒ ρ < p5 ✅ 且两半同号 ✅ ⇒ **反号过门**。\n\n其余格只报不判:alts_20 ρ=−0.1603(分位 0.011)、alts_60 ρ=−0.2420(0.043)、crypto_core_20 ρ=−0.1698(0.018)、crypto_core_60 ρ=−0.1411(0.175)、majors_60 ρ=−0.0405(0.428)、gold_60 ρ=−0.1054(0.298)、gold_20 ρ=+0.0124(0.521)、global_equities_60 ρ=−0.0570(0.463)、global_equities_20 ρ=+0.0550(0.688)。形状:加密 20 天格反号最整齐,60 天一半一半,传统资产(全球股票/黄金)四格全部分不开。\n\n解读:S-962 的读法(「不比无条件频率准」)仍成立,本卡不推翻它,是给它补方向 —— 不是零信息,是反号信息 ⇒ **不能照字面用**(照字面用会把方向用反),也不能当零信息。CALIBRATION 未动(仍 failed),状态概率仍不进钱、不进风险台。\n\n探索性(需另立预注册 + 新数据 + 零信号对照,不在本卡判定里):尾箱子集(去掉 0.4–0.6 中间箱)majors_20 n=105、ρ=−0.3596(分位 0.000);crypto_core_20 n=404、ρ=−0.1719;alts_20 n=360、ρ=−0.0889;crypto_core_60 n=875、ρ=−0.2455;global_equities_20 n=635、ρ=+0.1734(0.970) ⇒ 「反号」主要长在尾部那一小撮日子上(中间箱占 majors_20 的 94%,把 ρ 稀释了),传统资产尾箱是正号。\n\n情景文件已附 docs/research/scenarios/lane-a-T-472.json(4 条,含 1 条自动结算 state:dist_200)。不改 src/、不改 CALIBRATION、不换键/不调 K/不改收缩/不加特征。@seth:verified 的三个数请从 T-472_reversal.json 复核后写入(我已把实测值填上,供对照)。",
+  "verified": {
+    "verdict": "反号过门",
+    "cell": "majors_20",
+    "rho": -0.1634,
+    "null_p5": -0.1466,
+    "null_p50": 0.0008,
+    "null_p95": 0.1658,
+    "percentile_of": 0.038,
+    "p_lower": 0.039,
+    "half1_rho": -0.1724,
+    "half1_n": 781,
+    "half2_rho": -0.1552,
+    "half2_n": 834,
+    "gate_pass": true,
+    "n": 1615,
+    "base_rate": 0.5158,
+    "kernel_sha256": "47d00876522d77a5d10f3949882decb7fa2e408ad166726603f79e8740e59d3f",
+    "source": "docs/research/T-472_reversal.json"
+  }
+}

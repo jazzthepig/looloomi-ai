@@ -1,0 +1,48 @@
+{
+  "author": "lane-a",
+  "entries": [
+    {
+      "id": "T-472-1",
+      "scenario": "T-472 S-962 状态概率的反号检验",
+      "statement": "S-962 的 CALIBRATION 在 2026-12-20 仍是 failed —— 状态概率仍只作描述,仍不进风险台、不定仓位(本卡不改它,也不改键/K/收缩)",
+      "variable": "manual",
+      "op": "between",
+      "lo": 0,
+      "hi": 1,
+      "prob": 0.85,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-472-2",
+      "scenario": "T-472 S-962 状态概率的反号检验",
+      "statement": "第 4 步的风险台在 2026-12-20 仍不把状态概率照字面当方向读(majors_20 的 ρ = −0.1634 是反号信息,照字面用会把方向用反)",
+      "variable": "manual",
+      "op": "between",
+      "lo": 0,
+      "hi": 1,
+      "prob": 0.75,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-472-3",
+      "scenario": "T-472 S-962 状态概率的反号检验",
+      "statement": "majors_20 的反号结论在 2026-12-20 仍成立:用同一组生产函数在同一测试段重建,ρ 与循环平移零分布的分位仍判「反号过门」(换键/调 K/改收缩的变体不算)",
+      "variable": "manual",
+      "op": "between",
+      "lo": 0,
+      "hi": 1,
+      "prob": 0.8,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-472-4",
+      "scenario": "T-472 S-962 状态概率的反号检验",
+      "statement": "加密核心(state_daily panel)距 200 日线的位置在 2026-12-20 仍为负(⓪ 的红旗仍亮着;这一条是本卡唯一自动结算项,概率只比掷硬币高一点)",
+      "variable": "state:dist_200",
+      "op": "lt",
+      "hi": 0,
+      "prob": 0.55,
+      "horizon_d": "2026-12-20"
+    }
+  ]
+}
