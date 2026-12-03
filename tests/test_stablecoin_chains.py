@@ -1,4 +1,4 @@
-"""稳定币按链(11-06):图表 / 快照解析、只留登记的链、表空才回填(≤ 6 次)、当天快照覆盖图表点。"""
+"""稳定币按链(11-06;12-03 S-966 扩到 20 条):图表 / 快照解析、只留登记的链、每轮最多回填 6 条链、当天快照覆盖图表点。"""
 from __future__ import annotations
 
 import asyncio
@@ -21,7 +21,8 @@ def test_parsers():
     assert [r["chain"] for r in snap] == ["Tron"]
 
 
-def test_backfill_only_when_empty_and_snapshot_wins_same_day():
+def test_backfill_at_most_six_chains_per_run_and_snapshot_wins_same_day():
+    """S-966 扩到 20 条链:免费源每轮最多回填 6 条链的历史(BULK_THRESHOLD),缺的下一轮再补;快照一次请求覆盖全部登记的链。"""
     calls, out = [], []
 
     def get(url):
@@ -35,18 +36,32 @@ def test_backfill_only_when_empty_and_snapshot_wins_same_day():
         return True
 
     async def empty(t, p):
+        assert p.get("d") == f"eq.{sc.HISTORY_PROBE_D}"
         return []
 
     r = asyncio.run(sc.run_once(now=NOW, get=get, read=empty, upsert=up))
-    assert r["ok"] and len(calls) == len(sc.CHAINS) + 1 and len(out) == len(sc.CHAINS)
+    assert r["ok"] and len(calls) == sc.BACKFILL_PER_RUN + 1 and len(out) == len(sc.CHAINS)
+    assert r["history_missing"] == len(sc.CHAINS) - sc.BACKFILL_PER_RUN and sc.BACKFILL_PER_RUN <= 6
     assert all(x["circulating_usd"] == 2.0 for x in out), "当天快照覆盖图表点"
     calls.clear()
 
     async def full(t, p):
-        return [{"chain": "Tron"}]
+        return [{"chain": c} for c in sc.CHAINS]
 
-    asyncio.run(sc.run_once(now=NOW, get=get, read=full, upsert=up))
-    assert calls == [sc.SNAPSHOT_API], "表里有数就只取快照(一次请求)"
+    r = asyncio.run(sc.run_once(now=NOW, get=get, read=full, upsert=up))
+    assert calls == [sc.SNAPSHOT_API] and r["history_missing"] == 0, "历史都在 ⇒ 只取快照(一次请求)"
+    calls.clear()
+
+    async def most(t, p):
+        return [{"chain": c} for c in sc.CHAINS if c not in ("OP Mainnet", "Hyperliquid L1")]
+
+    asyncio.run(sc.run_once(now=NOW, get=get, read=most, upsert=up))
+    assert sc.CHART_API.format(chain="OP%20Mainnet") in calls and sc.CHART_API.format(chain="Hyperliquid%20L1") in calls
+
+
+def test_universe_matches_the_s966_registration():
+    assert len(sc.CHAINS) == 20 and set(sc.NATIVE_TOKEN) == set(sc.CHAINS) - {"Base"}
+    assert sc.NATIVE_TOKEN["OP Mainnet"] == "OP" and sc.NATIVE_TOKEN["Hyperliquid L1"] == "HYPE"
 
 
 def test_wiring():
