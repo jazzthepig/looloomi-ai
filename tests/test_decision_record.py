@@ -43,6 +43,11 @@ def test_one_row_per_paper_book_and_per_real_sleeve():
     assert all(p["why"] for p in pods)
 
 
+def test_pod_rows_share_one_key_set():
+    _, pods = _run()
+    assert len({tuple(sorted(p)) for p in pods}) == 1                    # PostgREST 批量写要求键一致(PGRST102)
+
+
 def test_desk_weight_and_reason_come_from_the_allocator_line():
     _, pods = _run()
     by = {p["pod"]: p for p in pods}

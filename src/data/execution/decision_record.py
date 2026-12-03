@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any, Optional
 
 DAY_TABLE = "decision_day"
@@ -183,9 +184,12 @@ async def run_once(d: Optional[str] = None) -> dict[str, Any]:
             tickets[name] = {"why": f"{type(e).__name__}"}
     day, pods = assemble(d, case, call, state_rows, alloc_rows[0] if alloc_rows else None, list(BOOKS), targets, tickets)
     now = dt.datetime.now(dt.timezone.utc).isoformat()
-    w1 = await supabase_upsert_table(POD_TABLE, [{**p, "computed_at": now} for p in pods], on_conflict="d,pod")
+    pod_cols = WRITES_COLUMNS[POD_TABLE]
+    w1 = await supabase_upsert_table(POD_TABLE, [{c: (now if c == "computed_at" else p.get(c)) for c in pod_cols} for p in pods],
+                                     on_conflict="d,pod")
     if not w1.ok:
         return {"ok": False, "why": f"写 {POD_TABLE} 失败:{(w1.why or '')[:200]}", "d": d}
+    day = json.loads(json.dumps(day, default=str, allow_nan=False))      # 案卷里万一有日期 / numpy 数 ⇒ 写成字符串,不让一天的记录丢掉
     w2 = await supabase_upsert_table(DAY_TABLE, [{**day, "computed_at": now}], on_conflict="d")
     if not w2.ok:
         return {"ok": False, "why": f"写 {DAY_TABLE} 失败:{(w2.why or '')[:200]}", "d": d}

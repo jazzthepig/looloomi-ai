@@ -69,6 +69,17 @@ def test_state_rows_write_why_instead_of_numbers_when_a_target_has_no_series():
     assert all(r["calibration"] == SP.CALIBRATION for r in out)
 
 
+def test_rows_sent_to_the_table_all_carry_the_same_keys():
+    """12-03 第一轮 PGRST102「All object keys must match」:读不到的标的只有 why、pod 行多 ex_* ⇒ 批量写被拒。"""
+    rows = _rows()
+    dates, X = SP.pit_matrix(rows, min_hist=60)
+    lv = [(d, 100.0 + i) for i, d in enumerate(dates)]
+    out = SP.table_rows(SP.state_rows(dates[-1], dates, X, {"crypto_core": lv, "multiplier_c1": lv}), "2026-12-03T00:00:00+00:00")
+    keys = {tuple(r) for r in out}
+    assert len(keys) == 1 and set(next(iter(keys))) == set(SP.WRITES_COLUMNS["state_prob_daily"])
+    assert any(r["ex_p_pos"] is not None for r in out) and any(r["n"] == 0 for r in out)
+
+
 def test_calibration_flag_matches_the_s962_result():
     """S-962 的门没过 ⇒ 写入标 failed,风险台不读。改这个常量必须同时有一份过了门的结果。"""
     res = json.loads((ROOT / "docs/research/s962_results.json").read_text(encoding="utf-8"))

@@ -221,6 +221,13 @@ def brier_skill(rows: list[dict], h: int, n_boot: int = 1000, seed: int = 962) -
             "bss_ci90": [round(float(lo), 4), round(float(hi), 4)], "base_rate": round(float(y.mean()), 4)}
 
 
+def table_rows(rows: list[dict], computed_at: str) -> list[dict]:
+    """写库前把每行补成同一组键(读不到的格 = None)。PostgREST 的批量写要求每个对象的键完全一致(PGRST102):
+    12-03 第一轮就是这样失败的 —— 读不到的标的只有 why、pod 行多了 ex_*。"""
+    cols = WRITES_COLUMNS[TABLE]
+    return [{c: (computed_at if c == "computed_at" else r.get(c)) for c in cols} for r in rows]
+
+
 # ── 读库 / 写库 ─────────────────────────────────────────────────────────────
 
 async def load_levels() -> dict[str, list[tuple[str, float]]]:
@@ -265,8 +272,7 @@ async def run_once() -> dict[str, Any]:
     d = dates[-1]
     levels = await load_levels()
     rows = state_rows(d, dates, X, levels)
-    now = dt.datetime.now(dt.timezone.utc).isoformat()
-    rows = [{**r, "computed_at": now} for r in rows]
+    rows = table_rows(rows, dt.datetime.now(dt.timezone.utc).isoformat())
     w = await supabase_upsert_table(TABLE, rows, on_conflict="d,target,h")
     if not w.ok:
         return {"ok": False, "why": f"写 {TABLE} 失败:{(w.why or '')[:200]}", "d": d}
