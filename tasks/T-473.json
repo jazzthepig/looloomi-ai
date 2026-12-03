@@ -1,0 +1,29 @@
+{
+  "id": "T-473",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-03",
+  "title": "跑 S-966:稳定币按链 30 天流入 → 那条链的原生代币之后 30 天的截面超额(② 倾斜来源候选),口径一字不改",
+  "source": "台账 S-966 预注册(2026-12-03)+ 同日「宇宙补登」(19 条有代币的链;DeFiLlama 名 OP Mainnet / TON / Hyperliquid L1)。数据:stablecoin_chain_daily(src/data/market/stablecoin_chains.py,12-03 起扩到 20 条链,每 6 小时最多回填 6 条链的历史)+ asset_mcap_daily(coingecko,代币映射见 stablecoin_chains.NATIVE_TOKEN;POL 在 2023-10-24 之前用 MATIC 的价)。",
+  "allowed_paths": [
+    "docs/research/",
+    "tests/",
+    "tasks/T-473.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "⓪ 开算前先核数据:select chain, min(d), count(*) from stablecoin_chain_daily group by 1 —— 19 条有代币的链里至少 15 条有 ≥ 365 天历史才往下算;不够就停,在 MINIMAX_SYNC 写明差哪几条(回填每 6 小时 6 条链,12-04 内应补齐)。① 按 S-966 写死的口径:每个周一 t;S_c = ln(流通量_{t−1} / 流通量_{t−31});x_c = 代币 t → t+30 对数收益减当周截面等权均值;截面要求两个流通量读数与两个收盘都在;样本起点 = 第一个截面 ≥ 8 条链的周一。② 判:每周 Spearman IC 均值 > 0 且 NW t ≥ 2(滞后 5,apparatus.newey_west_t);两半 IC 均值都 > 0;周内打乱 S 1,000 次(种子 966,apparatus.shuffle_within)分位 ≥ 0.95;残差 IC(每周把 S 对代币过去 30 天收益做截面回归取残差)均值 > 0 且 NW t ≥ 1.5。③ 只报不判:最高 / 最低三分之一的 x 均值差;去掉 Ethereum 与 Tron 后的 IC;7 天信号窗口。④ 脚本 docs/research/s966_stablecoin_chains.py,带 HOUSE_RULES(layer、ruler、uses、varies 带 S-966、rulings 四条、lookbacks);结果 s966_results.json。⑤ 结论只许:✅ / ❌ / 数据不够(不换窗口、不换宇宙、不换目标)。",
+    "expect": "docs/research/s966_stablecoin_chains.py + s966_results.json + T-473 报告(docs/research/T-473_s966.md);不改 src/。"
+  },
+  "prior_value": "「因」这条路在台账里 S-738 / S-776 / S-778 / S-790 / S-965 全部 ❌;稳定币按链是最后一个没检验过、又在设计内核里点名的边际资金读数。过了 ⇒ 名册第一次有一本读因的 ② 倾斜候选;不过 ⇒ 这一族在现有免费数据上收卷。",
+  "notes": "2026-12-03 Seth 开卡。数据要等回填(每 6 小时 6 条链);第一轮叫醒若数据不够,按 ⓪ 停下报数即可。",
+  "verified": null
+}
