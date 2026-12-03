@@ -26,6 +26,6 @@
     "expect": "部署后 2 天只读 SQL:select arm, count(distinct run_at) from <版本表> where arm='mult_v2_replay' group by arm ≥ 2;Seth 写 verified。"
   },
   "prior_value": "没有版本痕迹 ⇒ 名册里任何回放比较都只能对「今天这一版」成立,没法复核当时说的数。",
-  "notes": "2026-12-02T17:45Z Seth 定时评审轮开卡(§Seth-1202b 第 3 条)。依赖:先做 T-469(一条血脉)再留版本,否则留下的是两段混装。未改代码、未动库。",
+  "notes": "2026-12-02T17:45Z Seth 定时评审轮开卡(§Seth-1202b 第 3 条)。依赖:先做 T-469(一条血脉)再留版本,否则留下的是两段混装。未改代码、未动库。 | 2026-12-03T12:50Z Seth:版本痕迹的范围随 T-469 一起扩:multiplier_daily 全部 *_replay 臂 + core_variants_daily 12 臂;portfolio_layer_daily / meta_allocator_daily / feature_arms_daily 若在 T-469 核成同构,一并留痕(§C-auto-1203-1218 @seth ②)。",
   "verified": null
 }
