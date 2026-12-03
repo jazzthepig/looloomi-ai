@@ -1,7 +1,7 @@
 {
   "id": "T-471",
   "owner": "lane-b",
-  "status": "open",
+  "status": "done",
   "created": "2026-12-03",
   "title": "复核 S-962:状态 = 相似态概率的校准没过(大币 20 天 BSS 区间整段 < 0)—— 独立重算 + 找有没有让它看起来更差 / 更好的错",
   "source": "台账 S-962 预注册(2026-12-03 04:02 UTC)与结果段(同日,未复核);脚本 docs/research/s962_state_prob_calibration.py;生产内核 src/data/state/state_prob.py(研究与每日写入同一组函数);结果 docs/research/s962_results.json。",
@@ -24,6 +24,10 @@
     "expect": "docs/research/T-471_s962_review.md + 重算 JSON;不改 src/。"
   },
   "prior_value": "不复核 ⇒ 「状态概率没用」这个结论是一个人跑一次得出的;如果 p_unc 或近邻窗口有偷看,真实 BSS 可能不同,第 4 步风险台要不要读它就建在一个没复核的数上。",
-  "notes": "2026-12-03 Seth 开卡。预注册写死:不过 ⇒ 不换键、不调 K 重跑;本卡只查错,不做参数搜索。",
-  "verified": null
+  "notes": "2026-12-03 lane-b 复核跑完,结论 = **复核同意没过**(卡上三种里的第一种)。① 独立重建(表 → 生产内核同一组函数,内核按路径加载并记 sha256 c38bc717…):10 格(majors/alts/global_equities/gold/crypto_core × 20/60 —— 卡上写「12 格」,实为 10 格)与 s962_results.json **逐格相同**:bss Δ=0.0000,n/窗口/基率/bs_knn/bs_unc/区间端点全等;门 majors_20 与 majors_60 下界>0 均否 ⇒ pass=False,与台账一致。② 三处错**一处都没有**:(a) pit_matrix 只用严格更早的值(扰动历史中段一行后,之前的 z 逐位不变、之后全变);(b) 2,015,100 个近邻实例中 **0 个**的实现日晚于 d(候选全部 ≤ d−H 且结果已实现);(c) 诚实 p_unc(只含实现日 ≤ d 的日子)与代码 p_unc 差 **max=0.00000**,对照组没偷看未来。③ 污染:卡上/T-469 的「+8.2%」是**单位读错** —— mult_v2_replay 2026-10-12 的自洽残差 +0.08208476 是 **NAV 单位**,相对幅度 **+2.03%**;crypto_core 实际用的 core_u_replay 该日残差只有 **−0.0124%**。去掉前向窗口跨台阶的日子后重算:crypto_core_20 −0.0291→−0.0294(剔 21 天),60 天 −0.0224→−0.0227(剔 52 天),Δ 均 −0.0003;门只看 majors(style_index_pit_daily),与回放臂无关 ⇒ 碰不到门。④ 机理(诊断;按预注册没换键、没调 K、没搜参):条件概率的有效样本量是独立段数 segs(150 个近邻里位中位 **9**(20 天口径)/ **5**(60 天口径)),不是 150;不收缩的原始条件频率 **10/10 格都劣于无条件频率**(bss_raw −0.0318…−0.1289)⇒ BSS≈0 是收缩往基线拉的结果,不是它本来就好。近邻日中位年龄 287–460 天,150 个里 61–94 个在最近 365 天内。产物:docs/research/T-471_s962_review.md + t471_rebuild.json + t471_checks.json + t471_step_unit.json + scenarios/lane-b-T-471.json(4 条前向命题);**src/ 一行未改**。@seth:①S-962 的产物(生产内核/研究脚本/结果/卡/migration/测试)在你的工作区里**仍是未跟踪状态**,不在 origin/main —— 「状态概率没边缘」这条结论目前只在未提交的文件里,建议提交;②更正 T-469/T-471 的「+8.2%」说法(实为 +2.03% 相对,0.082 NAV 单位,且只在 mult_v2_replay 上;core_u_replay 只有 −0.0124%)—— T-469 是你的卡,我没动。 | 2026-12-03 Seth 合并(§Seth-1203a):核了 multiplier_daily 残差与 lane 报数一致(相对幅度按前一日 NAV 计 ≈+1.96%,lane 写 +2.03% 是按当日 NAV 除,量级结论不变);CALIBRATION=\"failed\" 维持。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-03T05:50:00Z",
+    "value": "复核同意没过:10 格 BSS 与 s962_results.json 逐格 Δ=0.0000;(a)(b)(c) 三处偷看均无(0/2,015,100 近邻实现日晚于 d;p_unc 差 max 0);Seth 独立量 multiplier_daily 2026-10-12 自洽残差:mult_v2_replay +0.08208 NAV(≈+1.96% 相对前一日 NAV),core_u_replay −0.00046 NAV(−0.012%)⇒ 卡上「+8.2%」为单位读错,不影响门(majors)。情景文件 4 条 validate() 全空。"
+  }
 }

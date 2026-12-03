@@ -1,0 +1,104 @@
+{
+ "core_u_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-12",
+    -0.00045613
+   ]
+  ],
+  "step_at_2026_10_12": -0.00045613,
+  "nav_at_step": 3.6694447,
+  "nav_prev": 3.77558388,
+  "ret_at_step": -0.02799118,
+  "nav_implied_by_ret": 3.66990083,
+  "abs_step_nav_units": -0.00045613,
+  "rel_step_pct": -0.0124,
+  "rel_step_pct_of_prev_nav": -0.0121
+ },
+ "core_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-08",
+    -0.00084081
+   ]
+  ],
+  "step_at_2026_10_12": null,
+  "nav_at_step": 3.15515496,
+  "nav_prev": 3.26420422,
+  "ret_at_step": -0.03340761,
+  "nav_implied_by_ret": 3.15515496,
+  "abs_step_nav_units": 0.0,
+  "rel_step_pct": 0.0,
+  "rel_step_pct_of_prev_nav": 0.0
+ },
+ "mult_v2_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-12",
+    0.08208476
+   ]
+  ],
+  "step_at_2026_10_12": 0.08208476,
+  "nav_at_step": 4.12094872,
+  "nav_prev": 4.19170923,
+  "ret_at_step": -0.03646371,
+  "nav_implied_by_ret": 4.03886396,
+  "abs_step_nav_units": 0.08208476,
+  "rel_step_pct": 2.0324,
+  "rel_step_pct_of_prev_nav": 1.9583
+ },
+ "mult_v2_c1_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-23",
+    0.06382163
+   ]
+  ],
+  "step_at_2026_10_12": null,
+  "nav_at_step": 3.95385625,
+  "nav_prev": 4.06771643,
+  "ret_at_step": -0.02799118,
+  "nav_implied_by_ret": 3.95385625,
+  "abs_step_nav_units": 0.0,
+  "rel_step_pct": 0.0,
+  "rel_step_pct_of_prev_nav": 0.0
+ },
+ "tom_pd10_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-23",
+    1.769e-05
+   ]
+  ],
+  "step_at_2026_10_12": null,
+  "nav_at_step": 3.67612527,
+  "nav_prev": 3.78198756,
+  "ret_at_step": -0.02799118,
+  "nav_implied_by_ret": 3.67612527,
+  "abs_step_nav_units": 0.0,
+  "rel_step_pct": 0.0,
+  "rel_step_pct_of_prev_nav": 0.0
+ },
+ "tom_pd13_replay": {
+  "n_days": 1431,
+  "self_consistency_residuals_nonzero": [
+   [
+    "2026-10-16",
+    -3.53e-05
+   ]
+  ],
+  "step_at_2026_10_12": null,
+  "nav_at_step": 4.08302133,
+  "nav_prev": 4.20060111,
+  "ret_at_step": -0.02799118,
+  "nav_implied_by_ret": 4.08302133,
+  "abs_step_nav_units": 0.0,
+  "rel_step_pct": 0.0,
+  "rel_step_pct_of_prev_nav": 0.0
+ }
+}
