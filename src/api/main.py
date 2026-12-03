@@ -3091,7 +3091,8 @@ async def _start_joint_forecast_loop():
 
 
 async def _stablecoin_chains_loop():
-    """稳定币按链(`src/data/market/stablecoin_chains.py`,DeFiLlama):每 6 小时一次全链快照;表空时每链回填一次。"""
+    """稳定币按链(`src/data/market/stablecoin_chains.py`,DeFiLlama):每 6 小时一次全链快照(20 条登记的链);
+    还没有历史的链每轮最多回填 6 条(免费源规则;12-03 S-966 扩链)。"""
     await _asyncio.sleep(_boot_delay(15400))
     while True:
         try:
