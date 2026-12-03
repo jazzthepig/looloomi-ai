@@ -6,6 +6,8 @@
 - `d` = 数据日(收盘,= 状态向量日);记录管的是 d + 1 那天的计划(⓪ 判断、真钱目标都按 d + 1 读)。
 - `decision_day`(一天一行):⓪ 案卷(读因:流动性 / 拥挤 / 风格 / 跨资产 / 盯盘清单 / 红旗)、Jazz 生效的 ⓪ 判断、
   状态概率(`state_prob_daily`,S-962;**校准未过 ⇒ 只作描述**)、真钱今天的目标(`portfolio_targets_daily`)与单票数。
+- 第 3 步(12-03「继续」,S-963):每本书带 pod 规格(`accounting/pods.py`:角色 —— 来源 / 执行细节 / 对照、读的是因还是
+  反射、假设、止损与复查线及其依据、尺)和当天检查(回撤、水下、到不到线、退场条件);**风险台第 4 步才读,今天只记**。
 - `decision_pods_daily`(一天 × 名册里每本 paper 书 / 每条真钱腿一行):层、名册状态、周期口径、风险台权重与理由、状态概率、
   真钱权重与「是谁定的」、预算 / 回撤止损(第 3 步填)、一句人话。
 
@@ -25,9 +27,10 @@ WRITES_TABLES = (DAY_TABLE, POD_TABLE)
 WRITES_COLUMNS = {
     "decision_day": ("d", "case_file", "zero_call", "state", "real_money", "notes", "code_ref", "computed_at"),
     "decision_pods_daily": ("d", "pod", "kind", "layer", "status", "cycle", "desk_weight", "desk_reason", "state", "real_weight",
-                "rule", "budget", "max_dd_stop", "why", "code_ref", "computed_at"),
+                "rule", "budget", "max_dd_stop", "why", "code_ref", "computed_at",
+                "role", "ruler", "stop_state", "pod_dd", "pod_uw_days", "review_days", "pod_spec"),
 }
-CODE_REF = "decision_record v1 (S-962 状态概率 · 第 1 步)"
+CODE_REF = "decision_record v2 (第 3 步 pod 规格 · S-963)"
 LOOP_NAME = "_decision_record_loop"
 #: 名册书 / 真钱腿 → state_prob 的标的
 BOOK_STATE = {"core_cap": "crypto_core", "multiplier_c1": "multiplier_c1", "tom_overlay_10": "tom_overlay_10", "cis_tilt": "cis_tilt"}
@@ -91,12 +94,37 @@ def state_sentence(sv: Optional[dict]) -> str:
     return f"状态(相似历史之后 20 天):上涨概率 {_pct(s.get('p_pos'))}(无条件 {_pct(s.get('p_unc'))}){ex};{tag}。"
 
 
-def book_row(d: str, b: Any, desk_w: float, reason: Optional[str], sv: Optional[dict]) -> dict:
+def pod_sentence(chk: Optional[dict], spec: Optional[dict]) -> str:
+    if not spec:
+        return "pod 规格:没有登记(accounting/pods.PODS)。"
+    if spec.get("role") in ("core", "control"):
+        return ""
+    stop = spec.get("stop_excess_dd")
+    ex = "超额" if spec.get("ruler") == "excess" else "自身"
+    head = f"止损 = {ex}回撤 {stop * 100:.1f}%" if stop is not None else "没有止损"
+    if not chk or chk.get("stop_state") == "unreadable":
+        return f"{head};今天读不到前向超额曲线。"
+    tag = {"ok": "在范围内", "review": "到复查线", "stopped": "触发止损"}.get(chk.get("stop_state"), chk.get("stop_state"))
+    return (f"{head};前向{ex}回撤 {chk['dd'] * 100:.1f}%、水下 {chk['uw_days']} 天 —— {tag}"
+            + (f"({chk['why']})" if chk.get("stop_state") != "ok" else "") + "。")
+
+
+def book_row(d: str, b: Any, desk_w: float, reason: Optional[str], sv: Optional[dict],
+             pod: Optional[dict] = None) -> dict:
+    """pod = {"spec": pods.spec_view, "check": pods.check, "evidence": allocator.evidence, "budget": 上限, "sentence": 角色句}。"""
+    pod = pod or {}
+    spec, chk = pod.get("spec"), pod.get("check") or {}
     desk = f"风险台 {desk_w * 100:.0f}%" + (f":{reason}" if reason else "(当天没有理由行)")
-    why = f"{b.layer} · {b.name} —— {desk}。{state_sentence(sv)}预算 / 回撤止损:未定(第 3 步)。"
+    why = (f"{b.layer} · {b.name} —— {pod.get('sentence') or ''}{desk}。{state_sentence(sv)}"
+           f"{pod_sentence(chk, spec)}")
+    ev = pod.get("evidence") or {}
     return {"d": d, "pod": b.id, "kind": "book", "layer": b.layer, "status": b.status, "cycle": b.cycle or None,
             "desk_weight": desk_w, "desk_reason": reason, "state": sv, "real_weight": None, "rule": None,
-            "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF}
+            "budget": pod.get("budget"), "max_dd_stop": (spec or {}).get("stop_excess_dd"), "why": why, "code_ref": CODE_REF,
+            "role": (spec or {}).get("role"), "ruler": (spec or {}).get("ruler"), "stop_state": chk.get("stop_state"),
+            "pod_dd": chk.get("dd"), "pod_uw_days": chk.get("uw_days"), "review_days": (spec or {}).get("review_uw_days"),
+            "pod_spec": ({**spec, "check": chk, "evidence": {k: ev.get(k) for k in ("n_days", "mu", "sigma", "mu_lo_cs", "mu_hi_cs", "mu_post")}}
+                         if spec else None)}
 
 
 def sleeve_row(d: str, t: dict, sv: Optional[dict]) -> dict:
@@ -109,22 +137,25 @@ def sleeve_row(d: str, t: dict, sv: Optional[dict]) -> dict:
            + (state_sentence(sv) if target else ""))
     return {"d": d, "pod": f"real:{sleeve}", "kind": "real_sleeve", "layer": "真钱", "status": "live", "cycle": None,
             "desk_weight": None, "desk_reason": None, "state": sv, "real_weight": w, "rule": rule,
-            "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF}
+            "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF,
+            "role": None, "ruler": None, "stop_state": None, "pod_dd": None, "pod_uw_days": None, "review_days": None,
+            "pod_spec": None}
 
 
 def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Optional[dict], books: list[Any],
-             targets: list[dict], tickets: dict) -> tuple[dict, list[dict]]:
-    """纯函数:一天的输入 → (decision_day 行, decision_pods_daily 行)。"""
+             targets: list[dict], tickets: dict, pods: Optional[dict] = None) -> tuple[dict, list[dict]]:
+    """纯函数:一天的输入 → (decision_day 行, decision_pods_daily 行)。pods = {book: pod 视图}(`pod_views`)。"""
+    pods = pods or {}
     weights = {alloc["book"]: float(alloc.get("weight") or 0)} if alloc else {}
     reasons, desk_rest = desk_reasons((alloc or {}).get("why") or [])
-    pods = [book_row(d, b, weights.get(b.id, 0.0), reasons.get(b.id), state_view(state_rows, BOOK_STATE.get(b.id)))
+    rows = [book_row(d, b, weights.get(b.id, 0.0), reasons.get(b.id), state_view(state_rows, BOOK_STATE.get(b.id)), pods.get(b.id))
             for b in books if b.status in POD_STATUS]
     real = {}
     for t in targets:
         if not t.get("sleeve"):
             continue
         real[t["sleeve"]] = {k: t.get(k) for k in ("target_w", "kind", "instrument", "executable", "why")}
-        pods.append(sleeve_row(d, t, state_view(state_rows, REAL_SLEEVES.get(t["sleeve"], (None, ""))[0])))
+        rows.append(sleeve_row(d, t, state_view(state_rows, REAL_SLEEVES.get(t["sleeve"], (None, ""))[0])))
     state = {t: state_view(state_rows, t) for t in ("crypto_core", "majors", "alts", "global_equities", "gold")}
     notes = []
     off = [f"{b.id}({b.status})" for b in books if b.status not in POD_STATUS]
@@ -139,9 +170,44 @@ def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Opti
         notes.append("状态概率读不到(state_prob_daily 当天没有行)")
     if case.get("missing"):
         notes.append(f"⓪ 案卷读不到的维度:{', '.join(case['missing'])}")
+    if not pods:
+        notes.append("pod 检查读不到(账本 NAV 没读到;止损 / 复查这一天没有算)")
+    hit = [f"{r['pod']}({r['stop_state']})" for r in rows if r.get("stop_state") in ("stopped", "review")]
+    if hit:
+        notes.append("pod 到线:" + "、".join(hit) + " —— 风险台第 4 步才读止损,今天只记")
     day = {"d": d, "case_file": case, "zero_call": {k: call.get(k) for k in _CALL_KEYS if k in call}, "state": state,
            "real_money": {"targets": real, "tickets": tickets}, "notes": notes, "code_ref": CODE_REF}
-    return day, pods
+    return day, rows
+
+
+def pod_views(navs: dict, books: list[Any], d: str) -> dict[str, dict]:
+    """名册 NAV(`registry.load_navs`)→ 每本 paper 书的 pod 视图:规格、前向超额检查、配置层同口径的证据、预算。
+    前向窗口与配置层同一个(`allocator.forward_window`,INCEPTION 起);基准 = ①(`allocator.CORE`)。"""
+    import pandas as pd
+    from src.data.accounting import pods as P
+    from src.data.allocation import allocator as A
+    ts = pd.Timestamp(d)
+    core = A.forward_window(navs.get(A.CORE), ts)
+    out: dict[str, dict] = {}
+    for b in books:
+        if b.status not in POD_STATUS:
+            continue
+        spec = P.PODS.get(b.id)
+        if spec is None:
+            out[b.id] = {}
+            continue
+        nav = A.forward_window(navs.get(b.id), ts)
+        ev = A.evidence(nav, core) if nav is not None and core is not None else {"n_days": 0}
+        curve = None
+        if nav is not None and spec.role not in ("core", "control"):
+            curve = P.own_curve(nav) if spec.ruler == "own" else (P.excess_curve(nav, core) if core is not None else None)
+        budget = 0.0 if spec.role == "control" else (1.0 if spec.role == "core" else A.book_cap(b.id))
+        # 退场条件用同一把尺:excess ⇒ 对 ① 的超额;own ⇒ 自己的收益对 0(套息 / 单票对 ① 的「超额」主要是 ① 的涨跌)
+        ev_kill = ev if spec.ruler == "excess" else (
+            A.evidence(nav, pd.Series(1.0, index=nav.index)) if nav is not None and len(nav.dropna()) else {"n_days": 0})
+        out[b.id] = {"spec": P.spec_view(spec), "check": P.check(spec, curve, ev_kill), "evidence": ev, "budget": budget,
+                     "sentence": P.role_sentence(spec)}
+    return out
 
 
 # ── 读库 / 写库 ─────────────────────────────────────────────────────────────
@@ -182,7 +248,14 @@ async def run_once(d: Optional[str] = None) -> dict[str, Any]:
             tickets[name] = {"open_or_pending": len(rows)}
         except Exception as e:                                   # noqa: BLE001 — 读不到就写读不到
             tickets[name] = {"why": f"{type(e).__name__}"}
-    day, pods = assemble(d, case, call, state_rows, alloc_rows[0] if alloc_rows else None, list(BOOKS), targets, tickets)
+    pviews: dict = {}
+    try:
+        from src.data.accounting.registry import load_navs
+        navs, _ = await load_navs()
+        pviews = pod_views(navs, list(BOOKS), d)
+    except Exception as e:                                       # noqa: BLE001 — 读不到就写读不到,记录照写
+        print(f"[DECISION] pod views unreadable: {type(e).__name__}: {str(e)[:160]}")
+    day, pods = assemble(d, case, call, state_rows, alloc_rows[0] if alloc_rows else None, list(BOOKS), targets, tickets, pviews)
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     pod_cols = WRITES_COLUMNS[POD_TABLE]
     w1 = await supabase_upsert_table(POD_TABLE, [{c: (now if c == "computed_at" else p.get(c)) for c in pod_cols} for p in pods],

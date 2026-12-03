@@ -76,6 +76,27 @@ def test_unreadable_inputs_are_named_not_zeroed_and_signature_is_not_copied():
     assert any("敞口 1.00" in n for n in day2["notes"]) and any("名册里不进配置的书" in n for n in day2["notes"])
 
 
+def test_pod_views_fill_budget_stop_and_check_from_the_roster_navs():
+    import pandas as pd
+    idx = pd.date_range("2026-10-01", "2026-12-02", freq="D")
+    core = pd.Series([1.0 + 0.001 * i for i in range(len(idx))], index=idx)
+    navs = {"core_cap": core, "tom_overlay_10": core * 0.999, "multiplier_c1": core.where(idx < "2026-11-20", core * 0.85)}
+    views = DR.pod_views(navs, list(BOOKS), "2026-12-02")
+    assert views["core_cap"]["budget"] == 1.0 and views["core_cap"]["check"]["stop_state"] == "n/a"
+    assert views["core_cap_c40"]["budget"] == 0.0
+    assert views["multiplier_c1"]["check"]["stop_state"] == "stopped"
+    assert views["tom_overlay_10"]["check"]["stop_state"] == "ok"
+    assert views["treatment_tilt"]["check"]["stop_state"] == "unreadable"            # 没给 NAV ⇒ 读不到,不是 ok
+    day, pods = _run(pods=views)
+    by = {p["pod"]: p for p in pods}
+    m = by["multiplier_c1"]
+    assert m["role"] == "execution" and m["stop_state"] == "stopped" and m["max_dd_stop"] == 0.1042 and m["budget"] == 0.4
+    assert "触发止损" in m["why"] and "执行细节" in m["why"] and m["ruler"] == "excess" and m["pod_dd"] < -0.1
+    assert by["treatment_tilt"]["role"] == "source" and "读因" in by["treatment_tilt"]["why"]
+    assert any("pod 到线" in n and "multiplier_c1(stopped)" in n for n in day["notes"])
+    assert len({tuple(sorted(p)) for p in pods}) == 1
+
+
 def test_texts_use_positioning_language_only():
     _, pods = _run()
     banned = ("BUY", "SELL", "ACCUMULATE", "AVOID", "REDUCE", "买入", "卖出")

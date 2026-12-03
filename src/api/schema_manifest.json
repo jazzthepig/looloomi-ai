@@ -1006,10 +1006,17 @@
       "layer",
       "max_dd_stop",
       "pod",
+      "pod_dd",
+      "pod_spec",
+      "pod_uw_days",
       "real_weight",
+      "review_days",
+      "role",
       "rule",
+      "ruler",
       "state",
       "status",
+      "stop_state",
       "why"
     ]
   },
