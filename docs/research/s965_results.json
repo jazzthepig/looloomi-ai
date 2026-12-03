@@ -1,0 +1,56 @@
+{
+ "n_mondays": 143,
+ "window": [
+  "2024-02-12",
+  "2026-11-02"
+ ],
+ "a_main": {
+  "rho": -0.0209,
+  "p_upper": 0.5904,
+  "n": 143
+ },
+ "b_resid": {
+  "rho": -0.0611,
+  "p_upper": 0.7023,
+  "n": 143
+ },
+ "c_halves": {
+  "first": -0.1138,
+  "second": -0.0944,
+  "n": [
+   73,
+   70
+  ]
+ },
+ "d_lag": "退化:可得日 = 交易日 + 1,周一当天不会有新的流入,再晚一天的窗口与原窗口逐周相同 —— 这一条恒过、不提供信息",
+ "report_only": {
+  "reflexivity_rho_past30_vs_flow": 0.7824,
+  "flow7_rho": {
+   "rho": 0.1221,
+   "p_upper": 0.1518,
+   "n": 143
+  },
+  "core_rho": {
+   "rho": -0.0029,
+   "p_upper": 0.4895,
+   "n": 143
+  },
+  "median_fwd_when_inflow": 0.002,
+  "median_fwd_when_outflow": 0.0127,
+  "n_inflow_outflow": [
+   99,
+   44
+  ],
+  "resid_beta_on_past30": [
+   0.011223,
+   0.000605
+  ]
+ },
+ "gate": {
+  "a": false,
+  "b": false,
+  "c": false,
+  "d": true,
+  "pass": false
+ }
+}
