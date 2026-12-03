@@ -1,0 +1,29 @@
+{
+  "id": "T-471",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-12-03",
+  "title": "复核 S-962:状态 = 相似态概率的校准没过(大币 20 天 BSS 区间整段 < 0)—— 独立重算 + 找有没有让它看起来更差 / 更好的错",
+  "source": "台账 S-962 预注册(2026-12-03 04:02 UTC)与结果段(同日,未复核);脚本 docs/research/s962_state_prob_calibration.py;生产内核 src/data/state/state_prob.py(研究与每日写入同一组函数);结果 docs/research/s962_results.json。",
+  "allowed_paths": [
+    "docs/research/",
+    "tests/",
+    "tasks/T-471.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "① 从 lane 可读表(feature_matrix_daily、style_index_pit_daily、ohlcv_daily、multiplier_daily、cis_tilt_daily)独立重建输入,调用 state_prob 的同一组函数,重算 12 格 BSS 与 90% 区间;与 s962_results.json 逐格对照,差 > 0.005 的格写出原因。② 查三处可能的错:(a) pit_matrix 是否真的只用严格更早的值(构造一个未来值改动、看过去的 z 不变);(b) neighbors 的候选是否全部 ≤ d − H 且有 H 天结果;(c) 无条件频率 p_unc 是否也只用 d 之前已实现的日子(否则对照组偷看了未来,BSS 被压低)。③ 已知的污染:crypto_core / pod 的水平序列来自 *_replay 臂,T-469 指出 mult_v2_replay / core_u_replay 在 2026-10-12 处有一次 +8.2% 的血脉台阶 —— 量出它对 crypto_core 20 / 60 天两格的影响(去掉 10-12 前后 H 天重算)。门只看大币(style_index,不受影响)。④ 结论只许三种:复核同意没过 / 发现错且改正后仍没过 / 发现错且改正后过了(最后一种要附完整重跑与代码 diff,由 Seth 决定是否改 CALIBRATION)。",
+    "expect": "docs/research/T-471_s962_review.md + 重算 JSON;不改 src/。"
+  },
+  "prior_value": "不复核 ⇒ 「状态概率没用」这个结论是一个人跑一次得出的;如果 p_unc 或近邻窗口有偷看,真实 BSS 可能不同,第 4 步风险台要不要读它就建在一个没复核的数上。",
+  "notes": "2026-12-03 Seth 开卡。预注册写死:不过 ⇒ 不换键、不调 K 重跑;本卡只查错,不做参数搜索。",
+  "verified": null
+}
