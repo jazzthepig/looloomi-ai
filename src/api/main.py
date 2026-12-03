@@ -2647,6 +2647,41 @@ async def _start_exposure_decision_loop():
     print("[EXPOSURE] ✅ daily ③ decision scheduled (hourly check)")
 
 
+async def _decision_record_loop():
+    """整体交易升级第 1、2 步(Jazz 12-03):每小时看一次 —— 先写最新数据日的状态概率(`state/state_prob`,S-962;
+    校准未过 ⇒ 只作描述),再写同一天的交易决策记录(`execution/decision_record`:⓪ 案卷 + ⓪ 判断 + 状态 + 每个 pod /
+    真钱腿的风险台权重与「是谁定的」)。两步各自 try:状态写不出不挡决策记录(它会等到 d + 1 12:00 UTC,然后写明读不到)。"""
+    await _asyncio.sleep(_boot_delay(15500))
+    while True:
+        sp: dict = {}
+        try:
+            from src.data.state.state_prob import run_once as _sp_run
+            sp = await _sp_run()
+        except Exception as _e:
+            print(f"[DECISION] ⚠️  state_prob FAILED: {_e}")
+            sp = {"ok": False, "why": f"state_prob {type(_e).__name__}: {str(_e)[:160]}"}
+        try:
+            from src.data.execution.decision_record import run_once as _dr_run
+            r = await _dr_run()
+            if not sp.get("ok"):
+                r = {**r, "ok": False, "why": f"{sp.get('why')}(决策记录:{r.get('why') or r.get('d')})"}
+            await _iteration_result("_decision_record_loop", r)
+            await _beat("_decision_record_loop", **_beat_of(r),
+                        detail={"d": r.get("d"), "pods": r.get("pods"), "zero_call": r.get("zero_call"), "notes": r.get("notes"),
+                                "state_prob": {k: sp.get(k) for k in ("d", "written", "status", "calibration", "crypto_core_20")}})
+        except Exception as _e:
+            print(f"[DECISION] ⚠️  pass FAILED: {_e}")
+            await _beat("_decision_record_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_decision_record_loop", _e)
+        await _asyncio.sleep(3600)
+
+
+@app.on_event("startup")
+async def _start_decision_record_loop():
+    _asyncio.create_task(_decision_record_loop())
+    print("[DECISION] ✅ state probability + daily decision record scheduled (hourly check)")
+
+
 async def _deribit_vol_loop():
     """Deribit DVOL 日线(`src/data/market/deribit_vol.py`,11-03):第一轮 2021-03 起回填,之后每 6 小时补最近 10 天。"""
     await _asyncio.sleep(_boot_delay(8400))

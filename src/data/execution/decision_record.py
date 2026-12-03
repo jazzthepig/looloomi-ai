@@ -1,0 +1,192 @@
+"""每天一张交易决策记录(整体交易升级第 1 步;Jazz 12-03「好的,非常好,直接开始吧」)。
+
+设计内核:钱由一个组合决定 —— ⓪ 周期判断 → 状态(相似态概率)→ pod(假设 · 预算 · 止损)→ 中心风险台 → 真钱 + 逐层归因。
+这张记录把每一层当天说了什么、钱实际在哪里、为什么,写成一天一份:
+
+- `d` = 数据日(收盘,= 状态向量日);记录管的是 d + 1 那天的计划(⓪ 判断、真钱目标都按 d + 1 读)。
+- `decision_day`(一天一行):⓪ 案卷(读因:流动性 / 拥挤 / 风格 / 跨资产 / 盯盘清单 / 红旗)、Jazz 生效的 ⓪ 判断、
+  状态概率(`state_prob_daily`,S-962;**校准未过 ⇒ 只作描述**)、真钱今天的目标(`portfolio_targets_daily`)与单票数。
+- `decision_pods_daily`(一天 × 名册里每本 paper 书 / 每条真钱腿一行):层、名册状态、周期口径、风险台权重与理由、状态概率、
+  真钱权重与「是谁定的」、预算 / 回撤止损(第 3 步填)、一句人话。
+
+**只记录,不下单、不改任何规则。** 真钱今天仍由规则定(X1V、RBv2、R-v2)—— 记录把这一点逐行写明,第 5 步切换要 Jazz 签。
+一天只写一次(前向锁:写过的日子不改);输入读不到的那一格写明读不到,不填 0。
+判活:`select d, computed_at from decision_day order by d desc limit 3` —— 最新 d = 最新状态向量日;`loop_attempt` 里 `_decision_record_loop`。
+"""
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Optional
+
+DAY_TABLE = "decision_day"
+POD_TABLE = "decision_pods_daily"
+WRITES_TABLES = (DAY_TABLE, POD_TABLE)
+WRITES_COLUMNS = {
+    "decision_day": ("d", "case_file", "zero_call", "state", "real_money", "notes", "code_ref", "computed_at"),
+    "decision_pods_daily": ("d", "pod", "kind", "layer", "status", "cycle", "desk_weight", "desk_reason", "state", "real_weight",
+                "rule", "budget", "max_dd_stop", "why", "code_ref", "computed_at"),
+}
+CODE_REF = "decision_record v1 (S-962 状态概率 · 第 1 步)"
+LOOP_NAME = "_decision_record_loop"
+#: 名册书 / 真钱腿 → state_prob 的标的
+BOOK_STATE = {"core_cap": "crypto_core", "multiplier_c1": "multiplier_c1", "tom_overlay_10": "tom_overlay_10", "cis_tilt": "cis_tilt"}
+#: 真钱腿 → (state_prob 标的, 是谁定的)。文字对着 RULEBOOK / SPINE 7b 写,改规则时这里跟着改。
+REAL_SLEEVES = {
+    "crypto_x1v": ("crypto_core", "X1V 规则(东京执行器);RULEBOOK ③:X1V 11-13 起已退为纸面对照,③ 默认 = CIS select,真钱切换待 Jazz 签(S-949)"),
+    "equity": ("global_equities", "RBv2 配比;Jazz 11-23 起暂停机械再平衡、持有不动(S-905,到 12-31)"),
+    "gold": ("gold", "RBv2 配比;Jazz 11-23 起暂停机械再平衡、持有不动(S-905,到 12-31)"),
+    "cash": (None, "RBv2 配比的余额"),
+    "rv2": (None, "R-v2 单票规则(名义 ≤ 净值 80%,S-831)"),
+}
+#: 进记录的 pod = 名册里 status = paper 的书;其余(退为记录 / 冻结 / 休眠)只在 notes 里列一行
+POD_STATUS = ("paper",)
+#: 状态概率当天还没写出来时等到 d + 1 的这个钟点(UTC);过了就照写、在 notes 里写明读不到(一天只写一次,不能为等它丢一天)
+WAIT_STATE_UNTIL_H = 12
+_CALL_KEYS = ("id", "at", "state", "conviction", "battlefield", "close_coins", "note", "effective_d", "expires_at", "source", "why")
+
+
+# ── 纯函数 ──────────────────────────────────────────────────────────────────
+
+def desk_reasons(why_lines: list[str]) -> tuple[dict[str, str], list[str]]:
+    """allocation_daily 那一天的 why 列表 → ({book: 理由}, 其余行)。行首是「book: 权重 —— 理由」或「① book: …」。"""
+    out: dict[str, str] = {}
+    rest: list[str] = []
+    for line in why_lines or []:
+        s = str(line)
+        head, sep, tail = s.partition(":")
+        head = head.replace("①", "").strip()
+        if sep and head and " " not in head:
+            out[head] = tail.split("——", 1)[1].strip() if "——" in tail else tail.strip()
+        else:
+            rest.append(s)
+    return out, rest
+
+
+def state_view(rows: list[dict], target: Optional[str]) -> Optional[dict]:
+    """state_prob_daily 的行 → 这个标的 20 / 60 天的摘要;没有 ⇒ None。"""
+    if not target:
+        return None
+    out: dict[str, Any] = {}
+    for r in rows:
+        if r.get("target") == target and r.get("n"):
+            out[str(r["h"])] = {k: r.get(k) for k in ("p_pos", "p_unc", "mean", "p10", "p90", "segs", "ex_mean", "ex_p_pos")
+                                if r.get(k) is not None}
+    if not out:
+        return None
+    out["calibration"] = next((r.get("calibration") for r in rows if r.get("target") == target), None)
+    return out
+
+
+def _pct(x: Optional[float]) -> str:
+    return "—" if x is None else f"{x * 100:.0f}%"
+
+
+def state_sentence(sv: Optional[dict]) -> str:
+    if not sv or "20" not in sv:
+        return "状态:读不到相似态。"
+    s = sv["20"]
+    ex = f",跑赢 ① 的概率 {_pct(s.get('ex_p_pos'))}" if s.get("ex_p_pos") is not None else ""
+    tag = "校准已过" if sv.get("calibration") == "passed" else "校准未过,只作描述"
+    return f"状态(相似历史之后 20 天):上涨概率 {_pct(s.get('p_pos'))}(无条件 {_pct(s.get('p_unc'))}){ex};{tag}。"
+
+
+def book_row(d: str, b: Any, desk_w: float, reason: Optional[str], sv: Optional[dict]) -> dict:
+    desk = f"风险台 {desk_w * 100:.0f}%" + (f":{reason}" if reason else "(当天没有理由行)")
+    why = f"{b.layer} · {b.name} —— {desk}。{state_sentence(sv)}预算 / 回撤止损:未定(第 3 步)。"
+    return {"d": d, "pod": b.id, "kind": "book", "layer": b.layer, "status": b.status, "cycle": b.cycle or None,
+            "desk_weight": desk_w, "desk_reason": reason, "state": sv, "real_weight": None, "rule": None,
+            "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF}
+
+
+def sleeve_row(d: str, t: dict, sv: Optional[dict]) -> dict:
+    sleeve = t["sleeve"]
+    target, rule = REAL_SLEEVES.get(sleeve, (None, "未登记的规则"))
+    w = t.get("target_w")
+    wtxt = "读不到" if w is None else (f"名义上限 {w * 100:.0f}%" if t.get("kind") == "gross_cap" else f"目标 {w * 100:.1f}%")
+    note = f"当天目标表:{t['why']}。" if t.get("why") else ""
+    why = (f"真钱 · {sleeve} —— {wtxt}。谁定的:{rule}。{note}这还不是风险台的结果(第 5 步切换要 Jazz 签)。"
+           + (state_sentence(sv) if target else ""))
+    return {"d": d, "pod": f"real:{sleeve}", "kind": "real_sleeve", "layer": "真钱", "status": "live", "cycle": None,
+            "desk_weight": None, "desk_reason": None, "state": sv, "real_weight": w, "rule": rule,
+            "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF}
+
+
+def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Optional[dict], books: list[Any],
+             targets: list[dict], tickets: dict) -> tuple[dict, list[dict]]:
+    """纯函数:一天的输入 → (decision_day 行, decision_pods_daily 行)。"""
+    weights = {alloc["book"]: float(alloc.get("weight") or 0)} if alloc else {}
+    reasons, desk_rest = desk_reasons((alloc or {}).get("why") or [])
+    pods = [book_row(d, b, weights.get(b.id, 0.0), reasons.get(b.id), state_view(state_rows, BOOK_STATE.get(b.id)))
+            for b in books if b.status in POD_STATUS]
+    real = {}
+    for t in targets:
+        if not t.get("sleeve"):
+            continue
+        real[t["sleeve"]] = {k: t.get(k) for k in ("target_w", "kind", "instrument", "executable", "why")}
+        pods.append(sleeve_row(d, t, state_view(state_rows, REAL_SLEEVES.get(t["sleeve"], (None, ""))[0])))
+    state = {t: state_view(state_rows, t) for t in ("crypto_core", "majors", "alts", "global_equities", "gold")}
+    notes = []
+    off = [f"{b.id}({b.status})" for b in books if b.status not in POD_STATUS]
+    if off:
+        notes.append("名册里不进配置的书:" + "、".join(off))
+    notes += [f"风险台:{x}" for x in desk_rest]
+    if not alloc:
+        notes.append("风险台读不到(allocation_daily 当天及之前没有行)")
+    if not targets:
+        notes.append("真钱目标读不到(portfolio_targets_daily 当天没有行)")
+    if not state_rows:
+        notes.append("状态概率读不到(state_prob_daily 当天没有行)")
+    if case.get("missing"):
+        notes.append(f"⓪ 案卷读不到的维度:{', '.join(case['missing'])}")
+    day = {"d": d, "case_file": case, "zero_call": {k: call.get(k) for k in _CALL_KEYS if k in call}, "state": state,
+           "real_money": {"targets": real, "tickets": tickets}, "notes": notes, "code_ref": CODE_REF}
+    return day, pods
+
+
+# ── 读库 / 写库 ─────────────────────────────────────────────────────────────
+
+async def run_once(d: Optional[str] = None) -> dict[str, Any]:
+    from src.api.store import supabase_upsert_table
+    from src.data.accounting.registry import BOOKS
+    from src.data.execution.regime_call import call_view, governing_call, read_calls
+    from src.data.state import layer0_case
+    from src.data.style.header import _read_all
+    if d is None:
+        last = await _read_all("feature_matrix_daily", {"select": "d", "order": "d.desc", "limit": "1"})
+        if not last:
+            return {"ok": False, "why": "feature_matrix_daily 读不到"}
+        d = str(last[0]["d"])[:10]
+    done = await _read_all(DAY_TABLE, {"select": "d", "d": f"eq.{d}", "limit": "1"})
+    if done:
+        return {"ok": True, "status": "already_done", "why": f"{d} 已写过", "d": d}
+    state_rows = await _read_all("state_prob_daily", {"select": "*", "d": f"eq.{d}"})
+    give_up = dt.datetime.combine(dt.date.fromisoformat(d) + dt.timedelta(days=1), dt.time(WAIT_STATE_UNTIL_H), tzinfo=dt.timezone.utc)
+    if not state_rows and dt.datetime.now(dt.timezone.utc) < give_up:
+        return {"ok": True, "status": "skipped", "why": f"等 {d} 的状态概率(到 {give_up:%m-%d %H:%M} UTC 还没有就照写、写明读不到)", "d": d}
+    case = await layer0_case.run(dt.date.fromisoformat(d) + dt.timedelta(days=1))
+    calls = await read_calls()
+    call = call_view(governing_call(calls, dt.date.fromisoformat(d) + dt.timedelta(days=1)))
+    alloc_rows = await _read_all("allocation_daily", {"select": "d,book,weight,why", "d": f"lte.{d}", "book": "eq.core_cap",
+                                                      "order": "d.desc", "limit": "1"})
+    tgt_day = await _read_all("portfolio_targets_daily", {"select": "d", "d": f"lte.{(dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat()}",
+                                                          "book": "eq.t25_live", "order": "d.desc", "limit": "1"})
+    targets = []
+    if tgt_day:
+        targets = await _read_all("portfolio_targets_daily", {"select": "d,sleeve,kind,target_w,instrument,executable,why",
+                                                              "book": "eq.t25_live", "d": f"eq.{tgt_day[0]['d']}"})
+    tickets = {}
+    for name, table in (("r_v2_paper", "r_tickets_paper"), ("r_v4_paper", "r_tickets_paper_v4")):
+        try:
+            rows = await _read_all(table, {"select": "status", "status": "in.(pending,open)"})
+            tickets[name] = {"open_or_pending": len(rows)}
+        except Exception as e:                                   # noqa: BLE001 — 读不到就写读不到
+            tickets[name] = {"why": f"{type(e).__name__}"}
+    day, pods = assemble(d, case, call, state_rows, alloc_rows[0] if alloc_rows else None, list(BOOKS), targets, tickets)
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    w1 = await supabase_upsert_table(POD_TABLE, [{**p, "computed_at": now} for p in pods], on_conflict="d,pod")
+    if not w1.ok:
+        return {"ok": False, "why": f"写 {POD_TABLE} 失败:{(w1.why or '')[:200]}", "d": d}
+    w2 = await supabase_upsert_table(DAY_TABLE, [{**day, "computed_at": now}], on_conflict="d")
+    if not w2.ok:
+        return {"ok": False, "why": f"写 {DAY_TABLE} 失败:{(w2.why or '')[:200]}", "d": d}
+    return {"ok": True, "d": d, "pods": len(pods), "zero_call": call.get("state"), "notes": day["notes"]}

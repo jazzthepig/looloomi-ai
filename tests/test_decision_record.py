@@ -1,0 +1,93 @@
+"""交易决策记录(整体交易升级第 1 步):每本 paper 书 / 每条真钱腿一行,写明风险台、状态、真钱由谁定;读不到写明。"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from src.data.accounting.registry import BOOKS  # noqa: E402
+from src.data.execution import decision_record as DR  # noqa: E402
+
+ALLOC = {"book": "core_cap", "weight": 1.0, "why": [
+    "① core_cap: 100.0% —— 默认持有,其余权重从这里拨出",
+    "tom_overlay_10: 0 —— 超额 +58.9%/年,任意时刻下界 -55.6% 不 > 0(39 天)",
+    "multiplier: 0 —— 状态 retired_by_design",
+    "敞口 1.00 —— 默认;无人工偏置",
+]}
+TARGETS = [
+    {"sleeve": "crypto_x1v", "kind": "weight", "target_w": 0.246, "why": "东京执行器在跑(X1V)"},
+    {"sleeve": "equity", "kind": "weight", "target_w": 0.325, "executable": False, "why": "持有不动"},
+    {"sleeve": "rv2", "kind": "gross_cap", "target_w": 0.8},
+]
+STATE = [{"target": "crypto_core", "h": 20, "n": 150, "p_pos": 0.43, "p_unc": 0.53, "mean": -0.03, "calibration": "failed"},
+         {"target": "tom_overlay_10", "h": 20, "n": 150, "p_pos": 0.5, "p_unc": 0.5, "ex_p_pos": 0.57, "calibration": "failed"}]
+CALL = {"state": "on", "conviction": 1, "source": "system_default", "why": "没有生效的 Jazz 判断", "sig": "x", "signed": {"a": 1}}
+
+
+def _run(**kw):
+    args = dict(d="2026-12-02", case={"missing": ["liquidity"]}, call=CALL, state_rows=STATE, alloc=ALLOC,
+                books=list(BOOKS), targets=TARGETS, tickets={"r_v2_paper": {"open_or_pending": 3}})
+    args.update(kw)
+    return DR.assemble(**args)
+
+
+def test_one_row_per_paper_book_and_per_real_sleeve():
+    day, pods = _run()
+    books = [p for p in pods if p["kind"] == "book"]
+    assert {p["pod"] for p in books} == {b.id for b in BOOKS if b.status == "paper"}
+    assert {p["pod"] for p in pods if p["kind"] == "real_sleeve"} == {"real:crypto_x1v", "real:equity", "real:rv2"}
+    cols = {"decision_day": set(DR.WRITES_COLUMNS["decision_day"]), "decision_pods_daily": set(DR.WRITES_COLUMNS["decision_pods_daily"])}
+    assert set(day) <= cols["decision_day"] and all(set(p) <= cols["decision_pods_daily"] for p in pods)
+    assert all(p["why"] for p in pods)
+
+
+def test_desk_weight_and_reason_come_from_the_allocator_line():
+    _, pods = _run()
+    by = {p["pod"]: p for p in pods}
+    assert by["core_cap"]["desk_weight"] == 1.0 and by["core_cap"]["desk_reason"].startswith("默认持有")
+    assert by["tom_overlay_10"]["desk_weight"] == 0.0 and by["tom_overlay_10"]["desk_reason"].startswith("超额 +58.9%")
+    assert "跑赢 ① 的概率 57%" in by["tom_overlay_10"]["why"] and "校准未过" in by["tom_overlay_10"]["why"]
+    assert by["core_cap"]["budget"] is None and by["core_cap"]["max_dd_stop"] is None      # 第 3 步才填
+
+
+def test_real_money_rows_say_which_rule_sets_them_and_that_it_is_not_the_desk():
+    _, pods = _run()
+    by = {p["pod"]: p for p in pods}
+    x = by["real:crypto_x1v"]
+    assert x["real_weight"] == 0.246 and "X1V" in x["rule"] and "还不是风险台的结果" in x["why"]
+    assert "名义上限 80%" in by["real:rv2"]["why"]
+    assert by["real:equity"]["desk_weight"] is None
+
+
+def test_unreadable_inputs_are_named_not_zeroed_and_signature_is_not_copied():
+    day, pods = _run(state_rows=[], targets=[], alloc=None)
+    notes = " ".join(day["notes"])
+    assert "真钱目标读不到" in notes and "状态概率读不到" in notes and "风险台读不到" in notes and "liquidity" in notes
+    assert all(p["state"] is None for p in pods) and not [p for p in pods if p["kind"] == "real_sleeve"]
+    assert "sig" not in day["zero_call"] and "signed" not in day["zero_call"] and day["zero_call"]["state"] == "on"
+    day2, _ = _run()
+    assert any("敞口 1.00" in n for n in day2["notes"]) and any("名册里不进配置的书" in n for n in day2["notes"])
+
+
+def test_texts_use_positioning_language_only():
+    _, pods = _run()
+    banned = ("BUY", "SELL", "ACCUMULATE", "AVOID", "REDUCE", "买入", "卖出")
+    assert not [p["pod"] for p in pods if any(w in p["why"].upper() for w in banned)]
+
+
+def test_loop_endpoint_and_liveness_are_wired():
+    main = (ROOT / "src/api/main.py").read_text(encoding="utf-8")
+    i_sp, i_dr = main.index("from src.data.state.state_prob import run_once"), main.index("from src.data.execution.decision_record import run_once")
+    assert i_sp < i_dr and main.count('"_decision_record_loop"') >= 3
+    assert '@router.get("/internal/decision/today")' in (ROOT / "src/api/routers/executor.py").read_text(encoding="utf-8")
+    from src.api.liveness import LIVENESS_SLOS
+    assert DR.LOOP_NAME in LIVENESS_SLOS
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+    print("ok")

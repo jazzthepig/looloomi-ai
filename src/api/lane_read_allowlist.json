@@ -130,6 +130,7 @@
 "stablecoin_issuer_daily",
 "state_daily",
 "state_map_daily",
+"state_prob_daily",
 "strategy_params",
 "strategy_records",
 "style_index_pit_daily",

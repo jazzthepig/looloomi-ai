@@ -7,6 +7,7 @@
     POST /internal/regime-call       X-Internal-Token   Jazz ⓪ 开关:提交一条判断(on / off / flat、信心、战场)
     GET  /internal/regime-call       X-Internal-Token   生效的判断、最近 20 条、在持 J 票、记分卡
     GET  /internal/regime-call/brief X-Internal-Token   ⓪ 战场简报(HL 前 N 永续的趋势 / 第二段形态 / 资金费,只读)
+    GET  /internal/decision/today    X-Internal-Token   一天的交易决策记录(⓪ 案卷 + ⓪ 判断 + 状态概率 + 每个 pod / 真钱腿;只读)
 
 ## 为什么用单独的 EXECUTOR_TOKEN
 
@@ -244,6 +245,25 @@ async def regime_call_get(x_internal_token: Optional[str] = Header(None, alias="
             "recent_calls": [call_view(c) for c in calls[-20:]][::-1],
             "j_live": [j for j in js if j.get("status") in ("pending", "open")],
             "scorecard": card}
+
+
+@router.get("/internal/decision/today")
+async def decision_today(d: Optional[str] = None, x_internal_token: Optional[str] = Header(None, alias="X-Internal-Token")):
+    """交易决策记录(`execution/decision_record`,整体交易升级第 1 步):最新一天(或 d)的 decision_day + 每个 pod / 真钱腿。
+    只读;读不到 ⇒ 404 并说明,不返回空壳。"""
+    require_internal_token(x_internal_token)
+    from src.data.style.header import _read_all
+    if d is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", d):
+        raise HTTPException(status_code=400, detail="d 要是 YYYY-MM-DD")
+    q = {"select": "*", "order": "d.desc", "limit": "1"} | ({"d": f"eq.{d}"} if d else {})
+    day = await _read_all("decision_day", q)
+    if not day:
+        raise HTTPException(status_code=404, detail=f"decision_day 没有 {d or '任何一天'} 的记录")
+    pods = await _read_all("decision_pods_daily", {"select": "*", "d": f"eq.{day[0]['d']}", "order": "kind.asc,pod.asc"})
+    return {"d": day[0]["d"], "day": day[0], "pods": pods,
+            "how_to_read": "d = 数据日(收盘),记录管 d + 1 的计划。state 的 calibration = failed ⇒ 只作描述,风险台不读(S-962)。"
+                           "real_sleeve 行写明真钱由哪条规则定 —— 还不是风险台的结果(第 5 步切换要 Jazz 签)。",
+            "compliance": "Positioning language only; descriptive readings, not investment advice."}
 
 
 @router.get("/internal/regime-call/brief")

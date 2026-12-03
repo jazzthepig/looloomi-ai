@@ -161,6 +161,13 @@ REFUSAL_POLICY = {
         "stale_after_days": 2,
         "escalate_after_n_refusals": 30,
     },
+    "_decision_record_loop": {
+        "reason": "12-03 整体交易升级 — 交易决策记录等同一天的状态概率(state_prob_daily);到 d + 1 12:00 UTC 还没有就照写、写明读不到。",
+        "clears_when": "state_prob_daily 写下最新数据日(feature_matrix_daily 落表后的那一轮);每小时重看。",
+        "owner": "Seth",
+        "stale_after_days": 2,
+        "escalate_after_n_refusals": 30,
+    },
     "_agent_judgment_loop": {
         "reason": "S-725 / S-862 — 判断臂排在 ③ 决定之后:昨天的决定还没落表、或决定里没有 BTC 收盘,就不写。"
                   "模型不通是故障,不走这条。",
