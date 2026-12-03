@@ -1,0 +1,640 @@
+{
+ "prereg": "S-966(REFUTATION_LEDGER.md,2026-12-03 预注册 + 宇宙补登 19 链)",
+ "house_rules": {
+  "layer": "② 面板内倾斜的来源候选(读因:稳定币是链上的干火药,30 天里流进哪条链 = 边际资金去了哪);⓪ 案卷只作读数",
+  "ruler": "每周 Spearman IC(S_c = ln(流通量_{t−1}/流通量_{t−31}), x_c = 代币 t→t+30 对数收益减截面等权),NW t(滞后 5);周内打乱 S 的分位;残差版检验「因不是影」",
+  "uses": [
+   "TILT_SOURCE"
+  ],
+  "rulings": {
+   "① 只做多现货": "没碰:只量一个链级读数与之后 30 天收益的关系,不下单、不定仓位",
+   "条件 = 盯不是单": "没碰:过了也只开一本纸面倾斜的前向记录(另立预注册),不动钱",
+   "空单是票、要 ⓪ 签名": "没碰",
+   "不提前止盈": "没碰"
+  },
+  "varies": {
+   "读的因": "S-966:稳定币**按链**的流通量变化(S-738 机构国库 ❌ / S-776 / S-778 / S-790 / S-965 ❌ 之后的第 3 个原因层因子)",
+   "宇宙": "S-966 补登:19 条有原生代币的链(DeFiLlama 链名;`OP Mainnet`=Optimism;`Hyperliquid L1`=HYPE);Base 无代币不在宇宙"
+  },
+  "lookbacks": {
+   "stablecoin_30d": [
+    30,
+    "signal"
+   ],
+   "stablecoin_7d": [
+    7,
+    "report"
+   ],
+   "past_ret_30d": [
+    30,
+    "resid"
+   ],
+   "horizon": [
+    30,
+    "target"
+   ]
+  }
+ },
+ "data_gate_db": {
+  "per_chain": {
+   "Ethereum": {
+    "min_d": "2017-11-29",
+    "max_d": "2026-12-03",
+    "rows": 3292,
+    "span_days": 3292
+   },
+   "Tron": {
+    "min_d": "2019-04-16",
+    "max_d": "2026-12-03",
+    "rows": 2789,
+    "span_days": 2789
+   },
+   "Solana": {
+    "min_d": "2021-09-10",
+    "max_d": "2026-12-03",
+    "rows": 1668,
+    "span_days": 1911
+   },
+   "BSC": {
+    "min_d": "2020-08-29",
+    "max_d": "2026-12-03",
+    "rows": 2237,
+    "span_days": 2288
+   },
+   "Arbitrum": {
+    "min_d": "2021-06-25",
+    "max_d": "2026-12-03",
+    "rows": 1988,
+    "span_days": 1988
+   },
+   "Avalanche": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Polygon": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "OP Mainnet": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Sui": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Aptos": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Near": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "TON": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Sei": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Mantle": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Hedera": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Cardano": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Stellar": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Algorand": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   },
+   "Hyperliquid L1": {
+    "min_d": null,
+    "max_d": null,
+    "rows": 0,
+    "span_days": 0
+   }
+  },
+  "chains_total": 19,
+  "chains_with_history": 5,
+  "need": 15,
+  "ok_chains": [
+   "Ethereum",
+   "Tron",
+   "Solana",
+   "BSC",
+   "Arbitrum"
+  ],
+  "missing_chains": [
+   "Avalanche",
+   "Polygon",
+   "OP Mainnet",
+   "Sui",
+   "Aptos",
+   "Near",
+   "TON",
+   "Sei",
+   "Mantle",
+   "Hedera",
+   "Cardano",
+   "Stellar",
+   "Algorand",
+   "Hyperliquid L1"
+  ],
+  "pass": false,
+  "extra_chains_in_table": [
+   "Base"
+  ],
+  "table": "stablecoin_chain_daily",
+  "fetch": {
+   "rows": 13181,
+   "server_total": 13181
+  }
+ },
+ "circ_fetch_db": {
+  "rows": 13181,
+  "server_total": 13181
+ },
+ "mirror": {
+  "chains": [
+   "Avalanche",
+   "Polygon",
+   "OP Mainnet",
+   "Sui",
+   "Aptos",
+   "Near",
+   "TON",
+   "Sei",
+   "Mantle",
+   "Hedera",
+   "Cardano",
+   "Stellar",
+   "Algorand",
+   "Hyperliquid L1"
+  ],
+  "per_chain": {
+   "Avalanche": {
+    "rows": 2130,
+    "min_d": "2021-02-03",
+    "max_d": "2026-12-03"
+   },
+   "Polygon": {
+    "rows": 2318,
+    "min_d": "2020-04-01",
+    "max_d": "2026-12-03"
+   },
+   "OP Mainnet": {
+    "rows": 1848,
+    "min_d": "2021-11-12",
+    "max_d": "2026-12-03"
+   },
+   "Sui": {
+    "rows": 1046,
+    "min_d": "2024-01-23",
+    "max_d": "2026-12-03"
+   },
+   "Aptos": {
+    "rows": 1501,
+    "min_d": "2022-10-25",
+    "max_d": "2026-12-03"
+   },
+   "Near": {
+    "rows": 1608,
+    "min_d": "2022-07-10",
+    "max_d": "2026-12-03"
+   },
+   "TON": {
+    "rows": 913,
+    "min_d": "2024-06-04",
+    "max_d": "2026-12-03"
+   },
+   "Sei": {
+    "rows": 645,
+    "min_d": "2025-02-27",
+    "max_d": "2026-12-03"
+   },
+   "Mantle": {
+    "rows": 869,
+    "min_d": "2024-07-18",
+    "max_d": "2026-12-03"
+   },
+   "Hedera": {
+    "rows": 1666,
+    "min_d": "2022-05-12",
+    "max_d": "2026-12-03"
+   },
+   "Cardano": {
+    "rows": 1471,
+    "min_d": "2022-11-24",
+    "max_d": "2026-12-03"
+   },
+   "Stellar": {
+    "rows": 1666,
+    "min_d": "2022-05-12",
+    "max_d": "2026-12-03"
+   },
+   "Algorand": {
+    "rows": 1668,
+    "min_d": "2021-09-10",
+    "max_d": "2026-12-03"
+   },
+   "Hyperliquid L1": {
+    "rows": 731,
+    "min_d": "2024-12-01",
+    "max_d": "2026-12-03"
+   }
+  },
+  "rows": 20080,
+  "path_identity_check": {
+   "chains_checked": [
+    "Ethereum",
+    "Tron",
+    "Solana",
+    "BSC",
+    "Arbitrum"
+   ],
+   "rows_identical": 3755,
+   "rows_differ": 8219,
+   "max_rel_diff": "2.620e+00",
+   "rows_only_in_db": 21287,
+   "rows_only_in_chart": 0,
+   "examples_of_difference": [
+    {
+     "chain": "Ethereum",
+     "d": "2020-12-31",
+     "db": 19515910223.0,
+     "chart": 19515904376.0
+    },
+    {
+     "chain": "Ethereum",
+     "d": "2021-01-01",
+     "db": 19886288300.0,
+     "chart": 19886313759.0
+    },
+    {
+     "chain": "Ethereum",
+     "d": "2021-01-02",
+     "db": 20566303474.0,
+     "chart": 20566309606.0
+    },
+    {
+     "chain": "Ethereum",
+     "d": "2021-01-03",
+     "db": 20602688270.0,
+     "chart": 20602604739.0
+    },
+    {
+     "chain": "Ethereum",
+     "d": "2021-01-04",
+     "db": 20710518454.0,
+     "chart": 20710326353.0
+    }
+   ],
+   "note": "镜像行与回填会写进表的行同源(同一 chart_rows + 同一 API);表里的历史值与今天的图表值有极小的相对差(DeFiLlama 会修订历史),最大相对差见 max_rel_diff"
+  }
+ },
+ "data_gate_used": {
+  "per_chain": {
+   "Ethereum": {
+    "min_d": "2017-11-29",
+    "max_d": "2026-12-03",
+    "rows": 3292,
+    "span_days": 3292
+   },
+   "Tron": {
+    "min_d": "2019-04-16",
+    "max_d": "2026-12-03",
+    "rows": 2789,
+    "span_days": 2789
+   },
+   "Solana": {
+    "min_d": "2021-09-10",
+    "max_d": "2026-12-03",
+    "rows": 1668,
+    "span_days": 1911
+   },
+   "BSC": {
+    "min_d": "2020-08-29",
+    "max_d": "2026-12-03",
+    "rows": 2237,
+    "span_days": 2288
+   },
+   "Arbitrum": {
+    "min_d": "2021-06-25",
+    "max_d": "2026-12-03",
+    "rows": 1988,
+    "span_days": 1988
+   },
+   "Avalanche": {
+    "min_d": "2021-02-03",
+    "max_d": "2026-12-03",
+    "rows": 2130,
+    "span_days": 2130
+   },
+   "Polygon": {
+    "min_d": "2020-04-01",
+    "max_d": "2026-12-03",
+    "rows": 2318,
+    "span_days": 2438
+   },
+   "OP Mainnet": {
+    "min_d": "2021-11-12",
+    "max_d": "2026-12-03",
+    "rows": 1848,
+    "span_days": 1848
+   },
+   "Sui": {
+    "min_d": "2024-01-23",
+    "max_d": "2026-12-03",
+    "rows": 1046,
+    "span_days": 1046
+   },
+   "Aptos": {
+    "min_d": "2022-10-25",
+    "max_d": "2026-12-03",
+    "rows": 1501,
+    "span_days": 1501
+   },
+   "Near": {
+    "min_d": "2022-07-10",
+    "max_d": "2026-12-03",
+    "rows": 1608,
+    "span_days": 1608
+   },
+   "TON": {
+    "min_d": "2024-06-04",
+    "max_d": "2026-12-03",
+    "rows": 913,
+    "span_days": 913
+   },
+   "Sei": {
+    "min_d": "2025-02-27",
+    "max_d": "2026-12-03",
+    "rows": 645,
+    "span_days": 645
+   },
+   "Mantle": {
+    "min_d": "2024-07-18",
+    "max_d": "2026-12-03",
+    "rows": 869,
+    "span_days": 869
+   },
+   "Hedera": {
+    "min_d": "2022-05-12",
+    "max_d": "2026-12-03",
+    "rows": 1666,
+    "span_days": 1667
+   },
+   "Cardano": {
+    "min_d": "2022-11-24",
+    "max_d": "2026-12-03",
+    "rows": 1471,
+    "span_days": 1471
+   },
+   "Stellar": {
+    "min_d": "2022-05-12",
+    "max_d": "2026-12-03",
+    "rows": 1666,
+    "span_days": 1667
+   },
+   "Algorand": {
+    "min_d": "2021-09-10",
+    "max_d": "2026-12-03",
+    "rows": 1668,
+    "span_days": 1911
+   },
+   "Hyperliquid L1": {
+    "min_d": "2024-12-01",
+    "max_d": "2026-12-03",
+    "rows": 731,
+    "span_days": 733
+   }
+  },
+  "chains_total": 19,
+  "chains_with_history": 19,
+  "need": 15,
+  "ok_chains": [
+   "Ethereum",
+   "Tron",
+   "Solana",
+   "BSC",
+   "Arbitrum",
+   "Avalanche",
+   "Polygon",
+   "OP Mainnet",
+   "Sui",
+   "Aptos",
+   "Near",
+   "TON",
+   "Sei",
+   "Mantle",
+   "Hedera",
+   "Cardano",
+   "Stellar",
+   "Algorand",
+   "Hyperliquid L1"
+  ],
+  "missing_chains": [],
+  "pass": true,
+  "extra_chains_in_table": [
+   "Base"
+  ]
+ },
+ "data_sources": {
+  "Ethereum": "db",
+  "Tron": "db",
+  "Solana": "db",
+  "BSC": "db",
+  "Arbitrum": "db",
+  "Avalanche": "chart_mirror",
+  "Polygon": "chart_mirror",
+  "OP Mainnet": "chart_mirror",
+  "Sui": "chart_mirror",
+  "Aptos": "chart_mirror",
+  "Near": "chart_mirror",
+  "TON": "chart_mirror",
+  "Sei": "chart_mirror",
+  "Mantle": "chart_mirror",
+  "Hedera": "chart_mirror",
+  "Cardano": "chart_mirror",
+  "Stellar": "chart_mirror",
+  "Algorand": "chart_mirror",
+  "Hyperliquid L1": "chart_mirror"
+ },
+ "price_meta": {
+  "fetch": {
+   "rows": 35834,
+   "server_total": 35834
+  },
+  "from_d": "2020-12-05",
+  "symbols": {
+   "ADA": 2189,
+   "ALGO": 2189,
+   "APT": 1507,
+   "ARB": 1352,
+   "AVAX": 2189,
+   "BNB": 2189,
+   "ETH": 2189,
+   "HBAR": 2189,
+   "HYPE": 735,
+   "MATIC": 1623,
+   "MNT": 1236,
+   "NEAR": 2189,
+   "OP": 1648,
+   "POL": 2012,
+   "SEI": 1207,
+   "SOL": 2189,
+   "SUI": 1311,
+   "TON": 2189,
+   "TRX": 2189,
+   "XLM": 2189
+  }
+ },
+ "panel": {
+  "n_weeks": 230,
+  "first_week": "2022-06-13",
+  "last_week": "2026-11-02",
+  "cross_n_min": 10,
+  "cross_n_max": 19
+ },
+ "a_main": {
+  "mean_ic": 0.010812,
+  "nw_t": 0.4658,
+  "nw_se": 0.023211,
+  "n_weeks": 230
+ },
+ "b_halves": {
+  "first_mean_ic": 0.001337,
+  "second_mean_ic": 0.020288,
+  "n": [
+   115,
+   115
+  ]
+ },
+ "c_perm": {
+  "actual_mean_ic": 0.010812,
+  "percentile": 0.732,
+  "null_mean": 0.000476,
+  "null_p95": 0.028275,
+  "n_perm": 1000,
+  "seed": 966
+ },
+ "d_residual": {
+  "mean_ic": 0.022561,
+  "nw_t": 1.0155,
+  "nw_se": 0.022217,
+  "n_weeks": 230
+ },
+ "gates": {
+  "a_mean_ic_pos_and_nw_t_ge_2": false,
+  "b_both_halves_pos": true,
+  "c_shuffle_percentile_ge_0.95": false,
+  "d_residual_ic_pos_and_nw_t_ge_1.5": false,
+  "pass": false
+ },
+ "report_only": {
+  "tercile_x_diff": {
+   "n_weeks": 230,
+   "mean_x_diff": 0.010257,
+   "median_x_diff": 0.003523,
+   "frac_weeks_positive": 0.5217,
+   "mean_x_top_tercile": 0.007784,
+   "mean_x_bottom_tercile": -0.002474
+  },
+  "ic_ex_eth_trx": {
+   "mean_ic": 0.02037,
+   "nw_t": 0.8077,
+   "n_weeks": 230
+  },
+  "window_7d": {
+   "t-1 vs t-8": {
+    "mean_ic": 0.01063,
+    "nw_t": 0.596,
+    "n_weeks": 230
+   },
+   "t-7 vs t-37": {
+    "mean_ic": 0.012449,
+    "nw_t": 0.5332,
+    "n_weeks": 229
+   }
+  }
+ },
+ "verdict": "❌",
+ "robustness": {
+  "entry_shift_1d": {
+   "n_weeks": 229,
+   "mean_ic": 0.000185,
+   "nw_t": 0.0078,
+   "halves": [
+    -0.004166,
+    0.004499
+   ],
+   "perm_percentile": 0.494,
+   "resid_mean_ic": 0.002629,
+   "resid_nw_t": 0.1156,
+   "gates": {
+    "a_mean_ic_pos_and_nw_t_ge_2": false,
+    "b_both_halves_pos": false,
+    "c_shuffle_percentile_ge_0.95": false,
+    "d_residual_ic_pos_and_nw_t_ge_1.5": false,
+    "pass": false
+   }
+  },
+  "mirror_all_19": {
+   "n_weeks": 230,
+   "mean_ic": 0.00807,
+   "nw_t": 0.3613,
+   "halves": [
+    0.002019,
+    0.01412
+   ],
+   "perm_percentile": 0.684,
+   "resid_mean_ic": 0.018277,
+   "resid_nw_t": 0.8444,
+   "gates": {
+    "a_mean_ic_pos_and_nw_t_ge_2": false,
+    "b_both_halves_pos": true,
+    "c_shuffle_percentile_ge_0.95": false,
+    "d_residual_ic_pos_and_nw_t_ge_1.5": false,
+    "pass": false
+   }
+  }
+ }
+}

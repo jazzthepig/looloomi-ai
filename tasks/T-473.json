@@ -1,7 +1,7 @@
 {
   "id": "T-473",
   "owner": "lane-c",
-  "status": "open",
+  "status": "in_review",
   "created": "2026-12-03",
   "title": "跑 S-966:稳定币按链 30 天流入 → 那条链的原生代币之后 30 天的截面超额(② 倾斜来源候选),口径一字不改",
   "source": "台账 S-966 预注册(2026-12-03)+ 同日「宇宙补登」(19 条有代币的链;DeFiLlama 名 OP Mainnet / TON / Hyperliquid L1)。数据:stablecoin_chain_daily(src/data/market/stablecoin_chains.py,12-03 起扩到 20 条链,每 6 小时最多回填 6 条链的历史)+ asset_mcap_daily(coingecko,代币映射见 stablecoin_chains.NATIVE_TOKEN;POL 在 2023-10-24 之前用 MATIC 的价)。",
@@ -24,6 +24,6 @@
     "expect": "docs/research/s966_stablecoin_chains.py + s966_results.json + T-473 报告(docs/research/T-473_s966.md);不改 src/。"
   },
   "prior_value": "「因」这条路在台账里 S-738 / S-776 / S-778 / S-790 / S-965 全部 ❌;稳定币按链是最后一个没检验过、又在设计内核里点名的边际资金读数。过了 ⇒ 名册第一次有一本读因的 ② 倾斜候选;不过 ⇒ 这一族在现有免费数据上收卷。",
-  "notes": "2026-12-03 Seth 开卡。数据要等回填(每 6 小时 6 条链);第一轮叫醒若数据不够,按 ⓪ 停下报数即可。",
+  "notes": "2026-12-03 Seth 开卡。数据要等回填(每 6 小时 6 条链);第一轮叫醒若数据不够,按 ⓪ 停下报数即可。 | 2026-12-03 16:45 UTC Seth T-473 verdict:内容 MERGE(无前视、四门照卡、两项稳健同判 ❌;镜像口径接受,5 db / 14 镜像记台账),但 lane-c/T-473 基于 f88de955、与 main 上本卡 add/add 冲突 ⇒ 重切 lane-c/T-473-v2,细节 §Seth-1203f。 | 2026-12-04 lane-c 按 §Seth-1203f 重切 lane-c/T-473-v2(基于 origin/main 1b320e3a),内容照旧不重算。样本 230 个周一(2022-06-13→2026-11-02,截面 10–19 条链)。① IC 均值 +0.0108 / NW t 0.466(要 ≥2)❌;② 两半 +0.0013 / +0.0203 都 >0 ✅;③ 周内打乱 S 1,000 次(种子 966)分位 0.732(要 ≥0.95;零分布均值 +0.000476 / p95 +0.0283)❌;④ 残差 IC +0.0226 / NW t 1.016(要 ≥1.5)❌ ⇒ 四条只过一条,判 ❌。只报:最高/最低三分之一 x 均值差 +0.0103(中位 +0.0035);去掉 ETH/TRX 后 IC +0.0204(NW t 0.808);7 天窗口 t−1 vs t−8 +0.0106(t 0.596)、t−7 vs t−37 +0.0124(t 0.533)。两项稳健同判 ❌:① 入口整体挪一天 ⇒ IC +0.000185 / t 0.0078 / 打乱分位 0.494 / 残差 IC +0.002629(t 0.116),0 过;② 19 链统一镜像口径(不混库里的旧值)⇒ IC +0.00807 / t 0.3613 / 分位 0.684 / 残差 IC +0.018277(t 0.844),1 过。⓪ 门复核(12-04 01:45 JST 实查库):库里仍只有 5/19 条链有 ≥365 天历史 —— 20 链扩链改动已进 main(1b320e3a),但回填尚未落库;缺 Avalanche、Polygon、OP Mainnet、Sui、Aptos、Near、TON、Sei、Mantle、Hedera、Cardano、Stellar、Algorand、Hyperliquid L1(源侧 DeFiLlama 图表端点对这 14 条全部可用,每条 ≥365 天)。CI:Lane gate 全局红 —— 所有 lane 分支(lane-a/T-419、lane-a/T-472、lane-b/T-471、lane-a/T-468)的 preflight 都 failure,不是本卡四个文件的问题(本卡 scope / compliance 两个 job 都 success);需 @seth 在 src/ 或 scripts/ 侧修。",
   "verified": null
 }
