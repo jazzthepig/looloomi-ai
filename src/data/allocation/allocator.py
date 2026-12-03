@@ -29,7 +29,20 @@
    「全委托」= 不设偏置,敞口交给 L3。
 8. **每天一份「为什么」**,写在 ① 那一行。
 
-纸面 NAV:当天收益 = 敞口 × Σ(前一天定的权重 × 账本当天收益)。1 − 敞口 的部分是零收益现金;
+9. **l3-v4(12-03,整体交易升级第 4 步,台账 S-964):风险台读 pod 规格与 ⓪**(`accounting/pods.py`,S-963):
+   - **谁能从 ① 拿钱**由规格定,不再靠 caveat 文字:对照臂不配;按「自身尺」记的书(资金费套息、单票钱曲线)不从 ① 拨
+     —— 它们对 ① 的「超额」主要是 ① 自己的涨跌,拿它当证据等于在跌市里自动择时;套息改由下面的现金袖用。
+   - **止损回收资本**:pod 当天 `stopped`(回撤过了同规则回放 / 模拟里最深的那一次)⇒ 0;`review`(到复查线或前向上界 < 0)⇒ 减半。
+   - **⓪ 压过一切**:生效的 Jazz 判断 `flat` ⇒ 敞口 0;`off` ⇒ 不加新多头(敞口封顶 1.0,人工加仓偏置不生效);
+     **大盘红旗**(① 面板跌破 200 日线,`state_daily` 的 dist_200,与 ⓪ 案卷同一读数)同样只挡、不减仓
+     —— 200 日线只许挡,不许触发(12-01 周期口径);减仓是 ⓪ 的判断,不是红旗的。② 倾斜与 ③ 叠加不算「新多头」
+     (前者换成分、后者只减),红旗不挡它们的准入。
+   - **现金袖**(Jazz 12-03「套息……如果在 bear market 我认为是可以的」):1 − 敞口 那一份不再是零收益,
+     而是资金费套息(`carry_hl` 的 carry_b)—— 只要它没触发止损、且前向对稳定币借贷的任意时刻上界不 < 0(S-749:套息真正的对手是借贷);
+     否则放稳定币借贷(`stable_lend`);两条都读不到才是零收益现金。按状态概率分预算不做:S-962 校准没过。
+   - 杠杆仍只来自人工通道(≤ 1.3);真钱不跟这里(第 5 步要 Jazz 签)。
+
+纸面 NAV:当天收益 = 敞口 × Σ(前一天定的权重 × 账本当天收益)+ max(0, 1 − 敞口) × 现金袖当天收益(l3-v4 起;之前零收益);
 敞口为负 = 整本组合反向。各账本自身已扣成本;**配置层再平衡成本 v0 不计**。
 账本缺某天的 NAV:当天按 0 计并计数,下一个有数的日子把缺口期间的变动一次补上(收益不丢)。
 """
@@ -57,7 +70,10 @@ CS_RHO_DAYS = 60
 PRIOR_EXCESS_SD_ANN = 0.10
 EXPOSURE_RANGE = (-0.3, 1.3)
 HORIZONS = {"7d": 7, "14d": 14, "1m": 30, "delegate": 0}
-CODE_REF = "l3-v3"
+#: l3-v4:pod 到复查线时的权重系数;现金袖的两条候选(carry_hl_daily 的臂)
+REVIEW_FACTOR = 0.5
+CASH_TABLE, CASH_CARRY_ARM, CASH_LEND_ARM = "carry_hl_daily", "carry_b", "stable_lend"
+CODE_REF = "l3-v4"
 #: schema_manifest 从这里读表名(写入经 forward_lock.write_locked,调用点的表名是参数,AST 看不见)。
 WRITES_TABLES = ("allocation_daily", "allocation_nav_daily")
 
@@ -134,12 +150,33 @@ def book_cap(bid: str) -> float:
     return SINGLE_BOOK_CAP if bid == CORE else min(SINGLE_BOOK_CAP, SINGLE_ASSET_CAP)
 
 
-def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Override]) -> dict[str, Any]:
-    """一天的配置。`books`:{id: {layer, status, caveat, evidence}}。纯函数。"""
+def pod_gate(bid: str, pod: Optional[Mapping[str, Any]]) -> Optional[str]:
+    """l3-v4:按 pod 规格不能从 ① 拿钱的理由;能拿 ⇒ None。没有规格(旧调用)⇒ None(走原来的 caveat 规则)。"""
+    if not pod:
+        return None
+    if pod.get("role") in ("core", "control"):
+        return "对照臂,不配资"
+    if pod.get("ruler") == "own":
+        return "按自身尺记的书(套息 / 单票)不从 ① 拨钱 —— 它对 ① 的超额主要是 ① 自己的涨跌;套息走现金袖"
+    if pod.get("stop_state") == "stopped":
+        return f"止损触发,回收资本({pod.get('why') or '回撤过线'})"
+    return None
+
+
+def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Override],
+           zero: Optional[Mapping[str, Any]] = None, prev: Optional[Mapping[str, float]] = None,
+           red_flag: bool = False, cash: Optional[Mapping[str, Any]] = None) -> dict[str, Any]:
+    """一天的配置。`books`:{id: {layer, status, caveat, evidence, sim, pod}}。纯函数。
+    l3-v4 的输入(都可省,省了就是 l3-v3 的行为):zero = 生效的 ⓪ 判断视图(`regime_call.call_view`);prev = 前一天的权重(留作记录);
+    red_flag = 大盘红旗当天亮着;cash = 现金袖的选择(`cash_choice`)。"""
     why: list[str] = []
     raw: dict[str, float] = {}
     for bid, b in books.items():
         if bid == CORE:
+            continue
+        gate = pod_gate(bid, b.get("pod"))
+        if gate:
+            why.append(f"{bid}: 0 —— {gate}")
             continue
         ev = b.get("evidence") or {}
         n = ev.get("n_days", 0)
@@ -171,6 +208,12 @@ def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Over
             raw[bid] = w
             why.append(f"{bid}: {w:.1%} —— 超额 {ev['mu']:+.1%}/年(收缩后 {ev['mu_post']:+.1%}),σ {ev['sigma']:.1%},"
                        f"任意时刻下界 {ev['mu_lo_cs']:+.1%},{n} 天" + (f";触上限 {cap:.0%}" if w >= cap else ""))
+    for bid in list(raw):
+        pod = books[bid].get("pod") or {}
+        if pod.get("stop_state") == "review" and raw[bid] > 0:
+            raw[bid] *= REVIEW_FACTOR
+            why.append(f"{bid}: 到复查线 ⇒ 权重减半到 {raw[bid]:.1%}({pod.get('why') or ''})")
+    zstate = (zero or {}).get("state") or "on"
     tot = sum(raw.values())
     if tot > 1.0:
         raw = {k: v / tot for k, v in raw.items()}
@@ -187,9 +230,39 @@ def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Over
     if not lo <= exp <= hi:
         why.append(f"敞口 {exp:.2f} 超出 [{lo}, {hi}],截到边界")
         exp = min(hi, max(lo, exp))
-    if not act:
-        why.append("敞口 1.00 —— 默认;无人工偏置;状态驱动的择时未接入(M-196 FAIL)")
-    return {"d": d.isoformat(), "weights": weights, "exposure": exp, "why": why}
+    if zstate == "flat":
+        exp = 0.0
+        why.append(f"⓪ flat(Jazz 判断 {(zero or {}).get('id')})⇒ 敞口 0:全部进现金袖")
+    elif zstate == "off" or red_flag:
+        tag = f"⓪ off(Jazz 判断 {(zero or {}).get('id')})" if zstate == "off" else "大盘红旗(① 面板跌破 200 日线)"
+        if exp > 1.0:
+            why.append(f"{tag} ⇒ 不加新多头:敞口 {exp:.2f} 封顶到 1.00(加仓偏置不生效)")
+            exp = 1.0
+        else:
+            why.append(f"{tag} ⇒ 不加新多头(敞口封顶 1.00);不减仓 —— 减仓是 ⓪ 的判断,不是红旗的")
+    if not act and zstate == "on":
+        why.append("敞口 1.00 —— 默认;无人工偏置;状态驱动的择时未接入(M-196 FAIL;S-962 状态概率校准没过)")
+    out = {"d": d.isoformat(), "weights": weights, "exposure": exp, "why": why}
+    if cash is not None:
+        out["cash"] = dict(cash)
+        if exp < 1.0:
+            why.append(f"现金袖 {1 - exp:.0%} → {cash.get('sleeve') or '零收益现金'}:{cash.get('why')}")
+    return out
+
+
+def cash_choice(carry_ev: Optional[Mapping[str, Any]], carry_stop: Optional[str], has_carry: bool,
+                has_lend: bool) -> dict[str, Any]:
+    """纯函数。现金袖今天放哪:套息(没止损、对借贷的前向任意时刻上界不 < 0)> 稳定币借贷 > 零收益现金。
+    carry_ev = 套息减借贷的日收益证据(`evidence(carry, lend)`);carry_stop = 套息 pod 当天的 stop_state。"""
+    if has_carry and carry_stop != "stopped":
+        hi = (carry_ev or {}).get("mu_hi_cs")
+        if hi is None or hi >= 0 or not has_lend:
+            return {"sleeve": "carry", "why": "资金费套息:没触发止损,前向没被证明输给借贷"
+                    + ("" if hi is None else f"(对借贷上界 {hi:+.1%}/年)")}
+        return {"sleeve": "lend", "why": f"套息前向对借贷的任意时刻上界 {hi:+.1%}/年 < 0 ⇒ 改放稳定币借贷"}
+    if has_lend:
+        return {"sleeve": "lend", "why": "套息止损触发或读不到 ⇒ 稳定币借贷" if has_carry else "套息读不到 ⇒ 稳定币借贷"}
+    return {"sleeve": None, "why": "套息与借贷都读不到 ⇒ 零收益现金"}
 
 
 def nav_path(days: list[date], decisions: Mapping[date, dict],
@@ -208,10 +281,19 @@ def nav_path(days: list[date], decisions: Mapping[date, dict],
                     continue
                 ret += w * float(v)
             ret *= dec["exposure"]
+            sleeve = (dec.get("cash") or {}).get("sleeve")
+            if sleeve and dec["exposure"] < 1.0:
+                rc = book_returns.get(f"cash:{sleeve}")
+                vc = rc.get(pd.Timestamp(d)) if rc is not None else None
+                if vc is None or pd.isna(vc):
+                    missing.append(f"cash:{sleeve}")
+                else:
+                    ret += (1.0 - max(0.0, dec["exposure"])) * float(vc)
             nav *= 1 + ret
         rows.append({"d": d.isoformat(), "nav": nav, "ret": ret, "exposure": decisions[d]["exposure"],
                      "core_weight": decisions[d]["weights"].get(CORE, 0.0),
                      "n_books": sum(1 for w in decisions[d]["weights"].values() if w > 0),
+                     "cash_sleeve": (decisions[d].get("cash") or {}).get("sleeve") if decisions[d]["exposure"] < 1.0 else None,
                      "missing_returns": missing, "code_ref": CODE_REF})
         prev = d
     return rows
@@ -273,6 +355,74 @@ async def _core_replay_nav(lo: str) -> pd.Series:
     return pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in rows}).sort_index()
 
 
+def pod_state(bid: str, navs: Mapping[str, Any], ts: pd.Timestamp, core_w: Optional[pd.Series]) -> Optional[dict]:
+    """l3-v4:这本书当天的 pod 检查(与决策记录同一组函数:`accounting/pods`)。没有规格 ⇒ None。"""
+    from src.data.accounting import pods as P
+    spec = P.PODS.get(bid)
+    if spec is None:
+        return None
+    out = {"role": spec.role, "ruler": spec.ruler}
+    if spec.role in ("core", "control"):
+        return {**out, "stop_state": "n/a"}
+    nav = forward_window(navs.get(bid), ts)
+    if nav is None or not len(nav.dropna()):
+        return {**out, "stop_state": "unreadable"}
+    if spec.ruler == "own":
+        curve, ev_kill = P.own_curve(nav), evidence(nav, pd.Series(1.0, index=nav.index))
+    else:
+        if core_w is None:
+            return {**out, "stop_state": "unreadable"}
+        curve, ev_kill = P.excess_curve(nav, core_w), evidence(nav, core_w)
+    return {**out, **P.check(spec, curve, ev_kill)}
+
+
+def red_flag_on(series: Optional[pd.Series], d: date) -> bool:
+    """纯函数。① 面板 dist_200 在 d 当天(或之前 3 天内最近一个读数)< 0 ⇒ 红旗亮。读不到 ⇒ 不亮(不当成信号)。"""
+    if series is None or series.empty:
+        return False
+    s = series[(series.index <= pd.Timestamp(d)) & (series.index >= pd.Timestamp(d) - pd.Timedelta(days=3))]
+    return bool(len(s)) and float(s.iloc[-1]) < 0
+
+
+def desk_day(d: date, desk_in: Mapping[str, Any], carry_pod: Optional[Mapping[str, Any]]) -> tuple[dict, bool, dict]:
+    """一天的风险台输入:生效的 ⓪(管 d 的那条)、红旗、现金袖选择。"""
+    from src.data.execution.regime_call import call_view, governing_call
+    zero = call_view(governing_call(desk_in.get("calls") or [], d))
+    red = red_flag_on(desk_in.get("dist_200"), d)
+    carry, lend = (desk_in.get("cash") or {}).get("carry"), (desk_in.get("cash") or {}).get("lend")
+    ts = pd.Timestamp(d)
+    c = carry[carry.index <= ts] if carry is not None else None
+    l = lend[lend.index <= ts] if lend is not None else None
+    ev = evidence(c, l) if c is not None and l is not None and len(c) > 1 and len(l) > 1 else None
+    cash = cash_choice(ev, (carry_pod or {}).get("stop_state"), c is not None and len(c) > 1, l is not None and len(l) > 1)
+    return zero, red, cash
+
+
+async def load_desk_inputs() -> dict[str, Any]:
+    """l3-v4 风险台的外部输入:⓪ 判断全表、① 面板 dist_200(state_daily)、现金袖两条 NAV。读不到的项为空,不当成信号。"""
+    from src.data.style.header import _read_all
+    out: dict[str, Any] = {"calls": [], "dist_200": None, "cash": {}}
+    try:
+        from src.data.execution.regime_call import read_calls
+        out["calls"] = await read_calls()
+    except Exception as e:                                   # noqa: BLE001 — 读不到 ⓪ ⇒ 系统默认,写进 why
+        out["calls_error"] = f"{type(e).__name__}: {str(e)[:80]}"
+    lo = (pd.Timestamp(INCEPTION) - pd.Timedelta(days=10)).date().isoformat()
+    try:
+        rows = await _read_all("state_daily", {"select": "d,value", "entity": "eq.panel", "feature": "eq.dist_200",
+                                               "d": f"gte.{lo}", "order": "d.asc"})
+        out["dist_200"] = pd.Series({pd.Timestamp(r["d"]): float(r["value"]) for r in rows if r.get("value") is not None}).sort_index()
+    except Exception:                                        # noqa: BLE001
+        pass
+    for key, arm in (("carry", CASH_CARRY_ARM), ("lend", CASH_LEND_ARM)):
+        try:
+            rows = await _read_all(CASH_TABLE, {"select": "d,nav", "arm": f"eq.{arm}", "order": "d.asc"})
+            out["cash"][key] = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in rows if r.get("nav") is not None}).sort_index()
+        except Exception:                                    # noqa: BLE001
+            out["cash"][key] = None
+    return out
+
+
 async def run_once() -> dict[str, Any]:
     """从 INCEPTION 起逐日整条重算(无状态、幂等),写 allocation_daily 与 allocation_nav_daily。"""
     from datetime import datetime, timezone
@@ -290,19 +440,29 @@ async def run_once() -> dict[str, Any]:
     ovs = await load_overrides()
     sims = await load_sim_evidence(core)
     returns = {k: v.dropna().sort_index().pct_change() for k, v in navs.items() if v is not None}
+    desk_in = await load_desk_inputs()
+    returns.update({f"cash:{k}": v.pct_change() for k, v in desk_in["cash"].items() if v is not None and len(v)})
     decisions, alloc_rows = {}, []
+    prev_w: Optional[dict] = None
     for d in days:
         ts = pd.Timestamp(d)
         core_w = forward_window(core, ts)
         books = {b.id: {"layer": b.layer, "status": b.status, "caveat": b.caveat,
                         "evidence": evidence(forward_window(navs.get(b.id), ts), core_w),
-                        "sim": sims.get(b.id)}
+                        "sim": sims.get(b.id), "pod": pod_state(b.id, navs, ts, core_w)}
                  for b in BOOKS}
-        dec = decide(d, books, ovs)
+        zero, red, cash = desk_day(d, desk_in, books.get("carry_hl", {}).get("pod"))
+        dec = decide(d, books, ovs, zero=zero, prev=prev_w, red_flag=red, cash=cash)
         decisions[d] = dec
+        prev_w = dec["weights"]
         for bid, w in dec["weights"].items():
             _sim = books.get(bid, {}).get("sim") or {}
             _ev = dict(books.get(bid, {}).get("evidence") or {})
+            _pod = books.get(bid, {}).get("pod")
+            if _pod:
+                _ev["pod"] = {k: _pod.get(k) for k in ("role", "ruler", "stop_state", "dd", "uw_days")}
+            if bid == CORE:
+                _ev["desk"] = {"zero": zero.get("state"), "zero_source": zero.get("source"), "red_flag": red, "cash": cash}
             if _sim:
                 _ev["sim"] = {k: _sim.get(k) for k in ("sealed", "pct_vs_random")}
                 _ev["evidence_path"] = "simulated" if (w > 0 and sim_admits(_sim)) else "forward"
@@ -330,6 +490,6 @@ async def run_once() -> dict[str, Any]:
         return {"ok": False, "reason": f"allocation_nav_daily 写入失败:{w2['why']}"}
     ld = decisions[days[-1]]
     return {"ok": True, "days": len(days), "last": days[-1].isoformat(), "nav": nav_rows[-1]["nav"],
-            "weights": ld["weights"], "exposure": ld["exposure"], "why": ld["why"],
+            "weights": ld["weights"], "exposure": ld["exposure"], "why": ld["why"], "cash": ld.get("cash"),
             "reason": (f"配置 {len(days)} 天至 {days[-1]};① {ld['weights'][CORE]:.0%};"
                        f"敞口 {ld['exposure']:.2f};NAV {nav_rows[-1]['nav']:.4f}")}

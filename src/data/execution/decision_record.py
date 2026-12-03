@@ -7,7 +7,8 @@
 - `decision_day`(一天一行):⓪ 案卷(读因:流动性 / 拥挤 / 风格 / 跨资产 / 盯盘清单 / 红旗)、Jazz 生效的 ⓪ 判断、
   状态概率(`state_prob_daily`,S-962;**校准未过 ⇒ 只作描述**)、真钱今天的目标(`portfolio_targets_daily`)与单票数。
 - 第 3 步(12-03「继续」,S-963):每本书带 pod 规格(`accounting/pods.py`:角色 —— 来源 / 执行细节 / 对照、读的是因还是
-  反射、假设、止损与复查线及其依据、尺)和当天检查(回撤、水下、到不到线、退场条件);**风险台第 4 步才读,今天只记**。
+  反射、假设、止损与复查线及其依据、尺)和当天检查(回撤、水下、到不到线、退场条件);风险台 l3-v4(S-964)用同一组函数
+  按它回收资本(stopped ⇒ 0、review ⇒ 减半)—— **这里只记录,配置由风险台写****。
 - `decision_pods_daily`(一天 × 名册里每本 paper 书 / 每条真钱腿一行):层、名册状态、周期口径、风险台权重与理由、状态概率、
   真钱权重与「是谁定的」、预算 / 回撤止损(第 3 步填)、一句人话。
 
@@ -174,7 +175,7 @@ def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Opti
         notes.append("pod 检查读不到(账本 NAV 没读到;止损 / 复查这一天没有算)")
     hit = [f"{r['pod']}({r['stop_state']})" for r in rows if r.get("stop_state") in ("stopped", "review")]
     if hit:
-        notes.append("pod 到线:" + "、".join(hit) + " —— 风险台第 4 步才读止损,今天只记")
+        notes.append("pod 到线:" + "、".join(hit) + " —— 风险台(l3-v4)按同一组函数回收资本:stopped ⇒ 0、review ⇒ 减半")
     day = {"d": d, "case_file": case, "zero_call": {k: call.get(k) for k in _CALL_KEYS if k in call}, "state": state,
            "real_money": {"targets": real, "tickets": tickets}, "notes": notes, "code_ref": CODE_REF}
     return day, rows

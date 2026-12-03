@@ -198,3 +198,84 @@ def test_core_against_itself_is_strict_json_and_scores_zero():
     out = decide(D, {CORE: _book("①"), "twin": {"layer": "②", "status": "paper", "caveat": "", "evidence": ev}}, [])
     assert out["weights"] == {CORE: 1.0}
     json.dumps(out, allow_nan=False)
+
+
+# ── l3-v4(S-964,整体交易升级第 4 步):风险台读 pod 规格、止损、⓪ 与红旗、现金袖 ──────────────────────────────
+
+def _pod(role="source", ruler="excess", stop="ok"):
+    return {"role": role, "ruler": ruler, "stop_state": stop, "why": "测试"}
+
+
+def test_v4_pod_spec_decides_who_can_take_money_from_core():
+    strong = dict(mu=5.0, sigma=0.1)
+    books = {CORE: _book("①"),
+             "src": {**_book(**strong), "pod": _pod()},
+             "ctl": {**_book(**strong), "pod": _pod(role="control")},
+             "own": {**_book(**strong), "pod": _pod(ruler="own")},
+             "stp": {**_book(**strong), "pod": _pod(stop="stopped")}}
+    out = decide(D, books, [])
+    assert set(out["weights"]) == {CORE, "src"}
+    why = " ".join(out["why"])
+    assert "对照臂" in why and "自身尺" in why and "止损触发" in why
+
+
+def test_v4_review_halves_the_weight():
+    full = decide(D, {CORE: _book("①"), "x": {**_book(mu=0.02, sigma=0.5, lo=0.001), "pod": _pod()}}, [])["weights"]["x"]
+    half = decide(D, {CORE: _book("①"), "x": {**_book(mu=0.02, sigma=0.5, lo=0.001), "pod": _pod(stop="review")}}, [])["weights"]["x"]
+    assert half == pytest.approx(full * al.REVIEW_FACTOR)
+
+
+def test_v4_zero_call_and_red_flag():
+    books = {CORE: _book("①")}
+    up = [Override(D, 0.3, "7d", "加杠杆")]
+    assert decide(D, books, up, zero={"state": "on"})["exposure"] == pytest.approx(1.3)
+    off = decide(D, books, up, zero={"state": "off", "id": 3})
+    assert off["exposure"] == 1.0 and any("封顶" in w for w in off["why"])
+    red = decide(D, books, up, zero={"state": "on"}, red_flag=True)
+    assert red["exposure"] == 1.0
+    down = [Override(D, -0.4, "7d", "减")]
+    assert decide(D, books, down, zero={"state": "on"}, red_flag=True)["exposure"] == pytest.approx(0.6)   # 红旗不挡减仓
+    flat = decide(D, books, up, zero={"state": "flat", "id": 4}, cash={"sleeve": "carry", "why": "x"})
+    assert flat["exposure"] == 0.0 and flat["cash"]["sleeve"] == "carry" and any("现金袖 100%" in w for w in flat["why"])
+    strong = {CORE: _book("①"), "x": {**_book(mu=5.0, sigma=0.1), "pod": _pod()}}
+    assert decide(D, strong, [], zero={"state": "on"}, red_flag=True)["weights"]["x"] > 0          # ② 倾斜不算新多头
+
+
+def test_v4_cash_choice_prefers_carry_unless_stopped_or_proven_worse_than_lending():
+    assert al.cash_choice({"mu_hi_cs": 0.02}, "ok", True, True)["sleeve"] == "carry"
+    assert al.cash_choice(None, "ok", True, True)["sleeve"] == "carry"
+    assert al.cash_choice({"mu_hi_cs": -0.01}, "ok", True, True)["sleeve"] == "lend"
+    assert al.cash_choice({"mu_hi_cs": 0.05}, "stopped", True, True)["sleeve"] == "lend"
+    assert al.cash_choice(None, None, False, False)["sleeve"] is None
+
+
+def test_v4_idle_cash_earns_the_sleeve():
+    days = [date(2026, 12, 1), date(2026, 12, 2)]
+    dec = {days[0]: {"weights": {CORE: 1.0}, "exposure": 0.0, "cash": {"sleeve": "carry"}},
+           days[1]: {"weights": {CORE: 1.0}, "exposure": 0.0, "cash": {"sleeve": "carry"}}}
+    core = pd.Series([-0.10], index=pd.to_datetime(["2026-12-02"]))
+    carry = pd.Series([0.001], index=pd.to_datetime(["2026-12-02"]))
+    rows = nav_path(days, dec, {CORE: core, "cash:carry": carry})
+    assert rows[1]["ret"] == pytest.approx(0.001) and rows[1]["cash_sleeve"] == "carry"
+    rows = nav_path(days, dec, {CORE: core})
+    assert rows[1]["ret"] == 0.0 and rows[1]["missing_returns"] == ["cash:carry"]
+
+
+def test_v4_red_flag_reads_the_panel_dist_200():
+    s = pd.Series([0.05, -0.02], index=pd.to_datetime(["2026-12-01", "2026-12-02"]))
+    assert al.red_flag_on(s, date(2026, 12, 2)) and not al.red_flag_on(s, date(2026, 12, 1))
+    assert not al.red_flag_on(s, date(2026, 12, 9))                 # 读数过期 ⇒ 不亮(读不到不是信号)
+    assert not al.red_flag_on(None, date(2026, 12, 2))
+
+
+def test_v4_pod_state_uses_the_same_kernel_as_the_decision_record():
+    idx = pd.date_range("2026-10-01", "2026-12-02", freq="D")
+    core = pd.Series(np.linspace(1.0, 1.2, len(idx)), index=idx)
+    navs = {CORE: core, "multiplier_c1": core.where(idx < "2026-11-20", core * 0.85), "carry_hl": pd.Series(1.0, index=idx)}
+    ts = pd.Timestamp("2026-12-02")
+    cw = al.forward_window(core, ts)
+    assert al.pod_state("multiplier_c1", navs, ts, cw)["stop_state"] == "stopped"
+    c = al.pod_state("carry_hl", navs, ts, cw)
+    assert c["ruler"] == "own" and c["dd"] == 0.0
+    assert al.pod_state("core_cap_c40", navs, ts, cw)["stop_state"] == "n/a"
+    assert al.pod_state("not_a_book", navs, ts, cw) is None
