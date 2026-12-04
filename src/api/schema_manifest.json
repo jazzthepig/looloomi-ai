@@ -543,6 +543,7 @@
       "z"
     ],
     "live_account_daily": [
+      "account_fp",
       "account_mode",
       "d",
       "equity_usd",
@@ -556,6 +557,7 @@
       "ret",
       "rule",
       "spot_usd",
+      "subaccount",
       "usdc"
     ],
     "macro_briefs": [
@@ -1025,6 +1027,7 @@
       "cash_usd",
       "d",
       "equity_usd",
+      "flows_usd",
       "manual_equity_usd",
       "n_fills",
       "nav",
@@ -1032,6 +1035,7 @@
       "perp_mark_usd",
       "ret",
       "rule",
+      "source",
       "tokens_usd",
       "written_at"
     ]

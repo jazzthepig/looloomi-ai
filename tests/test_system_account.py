@@ -98,3 +98,39 @@ def test_loader_scales_after_the_split_and_fails_closed_when_capital_is_unreadab
     monkeypatch.setattr(hdr, "_read_all", make(True))
     p = asyncio.run(TP.load_ticket_plan(asof))
     assert p["enter"] == [] and "读不到" in p["system_capital"]["why"]
+
+
+# ── 12-04 搬进子账户(Jazz:「开了 sub account(to-infininity),可以把实盘策略在那里跑了」)────────────────────
+
+def test_live_account_restarts_on_account_switch_and_stores_only_a_fingerprint():
+    from src.data.accounting import live_account as LA
+    fp = LA.account_fp("0xABCDEF0000000000000000000000000000000001")
+    assert fp and len(fp) == 10 and "0x" not in fp
+    assert LA.switched_account({"subaccount": None}, fp, True) is True          # 历史行没有标记 = 主账户
+    assert LA.switched_account({"subaccount": True, "account_fp": fp}, fp, True) is False
+    assert LA.switched_account({"subaccount": True, "account_fp": "x" * 10}, fp, True) is True
+    beats = [{"at": "2026-12-05T23:00:00Z", "detail": {"balances": {"USDC": 211.25, "XAUT0": 0.03},
+                                                       "account": {"spot_values": {"XAUT0": 111.0}, "mode": "unifiedAccount"}}}]
+    prev = {"d": "2026-12-04", "equity_usd": 2972.6, "nav": 2.23}
+    r = LA.snapshot_row("2026-12-05", beats, {}, 322.25, [], prev, switched=True)
+    assert r["nav"] == 1.0 and r["ret"] is None and "换了" in r["note"]
+    assert "account_fp" in LA.WRITES_COLUMNS["live_account_daily"] and "subaccount" in LA.WRITES_COLUMNS["live_account_daily"]
+
+
+def test_system_ledger_treats_the_move_as_internal_then_follows_the_subaccount():
+    prev = {"d": "2026-12-04", "equity_usd": 463.47, "nav": 0.7349}
+    live = {"equity_usd": 465.0, "usdc": 211.25, "spot_usd": {"SPYX": 142.0, "XAUT0": 111.75}, "perp_upnl": 0.0, "flows_usd": 463.0}
+    r = SA.sub_row("2026-12-05", live, prev, first_day=True)
+    assert r["flows_usd"] == 0.0 and r["ret"] == pytest.approx(465.0 / 463.47 - 1, abs=1e-7) and r["source"] == "subaccount"
+    assert r["manual_equity_usd"] is None and "搬家" in r["note"]
+    bad = SA.sub_row("2026-12-05", {**live, "equity_usd": 1000.0}, prev, first_day=True)
+    assert "对不上" in bad["note"]                                              # 多转 / 少转 ⇒ 写明
+    nxt = SA.sub_row("2026-12-06", {**live, "equity_usd": 570.0, "flows_usd": 100.0}, r, first_day=False)
+    assert nxt["flows_usd"] == 100.0 and nxt["ret"] == pytest.approx((570.0 - 100.0) / 465.0 - 1, abs=1e-7)
+    assert set(r) | {"written_at"} == set(SA.WRITES_COLUMNS["system_account_daily"])
+
+
+def test_capital_rebalances_when_capital_is_added_to_the_subaccount():
+    cap, flow, src = PT.system_capital({"d": "2026-12-06", "equity_usd": 570.0, "recent_flows": [("2026-12-06", 100.0)]},
+                                       "2026-12-07")
+    assert cap == 570.0 and flow is True and "再平衡" in src

@@ -27,7 +27,9 @@ Railway 自己再向 HL 公开接口(`spotClearinghouseState`,只要地址,不�
 手动交易也会在这里露出来(Jazz 11-01:以后不在这个账户手动交易)。
 
 **12-04(Jazz):主账户里他在主动交易(12-01 起)** ⇒ 这张表从 12-01 起是「系统 + 手动」的账户整体(12-03 +202% 就是入金之后的手动盈亏),
-不再是系统的业绩;系统的部分在 `system_account_daily`(`accounting/system_account`),下单资本也从那里取。这张表照旧写,口径不改。
+不再是系统的业绩;系统的部分在 `system_account_daily`(`accounting/system_account`),下单资本也从那里取。
+**同日 Jazz 开了子账户(to-infininity),实盘搬过去**:主机设 `HL_SUBACCOUNT_ADDRESS` 后心跳里 `subaccount = true`、`trade_account` = 子账户;
+这张表记**执行账户**,换账户那天(`account_fp` / `subaccount` 变了)从 1 重新起算。地址只存指纹(sha256 前 10 位)。
 
 判活:`select d, equity_usd, nav, account_mode, note from live_account_daily order by d desc limit 3`。
 """
@@ -41,7 +43,22 @@ OPEN_DATE = "2026-10-29"           # 主机 10-29 14:48 UTC 恢复;这一天有�
 RULE = "live_account_v1:P1(当天最后一次心跳;现货按当日收盘;nav 扣外部出入金;认不出的出入金类型 ⇒ nav 留空)"
 WRITES_TABLES = (TABLE,)
 WRITES_COLUMNS = {"live_account_daily": ("d", "equity_usd", "usdc", "spot_usd", "perp_upnl", "perp_positions", "account_mode",
-                          "flows_usd", "nav", "ret", "heartbeat_at", "n_heartbeats", "note", "rule")}
+                          "flows_usd", "nav", "ret", "heartbeat_at", "n_heartbeats", "note", "rule", "account_fp", "subaccount")}
+
+
+def account_fp(addr: str) -> Optional[str]:
+    """地址的指纹(sha256 前 10 位)—— 只用来认出「换了账户」,地址本身不进表。"""
+    import hashlib
+    return hashlib.sha256(addr.strip().lower().encode()).hexdigest()[:10] if addr and addr.strip() else None
+
+
+def switched_account(prev: Optional[dict], fp: Optional[str], sub: bool) -> bool:
+    """纯函数。执行账户换了没有:子账户标记变了(历史行没有标记 = 主账户),或两边指纹都有且不同。"""
+    if prev is None:
+        return False
+    if bool(prev.get("subaccount")) != bool(sub):
+        return True
+    return bool(prev.get("account_fp") and fp and prev["account_fp"] != fp)
 #: HL 现货代币 → 估值用的符号(与 dry_run.SPOT_TOKENS 同一张表,反过来查)
 INTERNAL_TYPES = frozenset({"accountClassTransfer"})
 FLOW_TYPES = frozenset({"deposit", "withdraw", "send", "spotTransfer", "internalTransfer", "subAccountTransfer"})
@@ -88,8 +105,10 @@ def flows_of(updates: list[dict], addr: str) -> tuple[float, list[str]]:
 
 
 def snapshot_row(d: str, beats: list[dict], closes: dict[str, float], flows: Optional[float], unknown: list[str],
-                 prev: Optional[dict]) -> Optional[dict[str, Any]]:
-    """纯函数。d 这天的心跳(按时间升序,detail 已解开)+ d 的收盘 + 出入金 + 前一天的行 → 一行;没心跳 ⇒ None。"""
+                 prev: Optional[dict], switched: bool = False) -> Optional[dict[str, Any]]:
+    """纯函数。d 这天的心跳(按时间升序,detail 已解开)+ d 的收盘 + 出入金 + 前一天的行 → 一行;没心跳 ⇒ None。
+    switched = 执行账户这天换了(12-04 Jazz 开子账户):这本账从 1 重新起算(前一天是另一个账户的净值,接着乘没有意义);
+    系统的连续业绩在 `system_account_daily`。"""
     from src.data.execution.dry_run import SPOT_TOKENS
     beats = [b for b in beats if isinstance((b.get("detail") or {}).get("balances"), dict)
              and "error" not in (b.get("detail") or {}).get("balances")]
@@ -129,7 +148,10 @@ def snapshot_row(d: str, beats: list[dict], closes: dict[str, float], flows: Opt
     if prev is not None and str(prev.get("d") or "")[:10] and str(prev["d"])[:10] != (
             dt.date.fromisoformat(d) - dt.timedelta(days=1)).isoformat():
         notes.append(f"上一份快照是 {str(prev['d'])[:10]}(中间主机没有心跳)—— 收益跨这几天算")
-    if not unpriced and not unknown and flows is not None:
+    if switched and not unpriced:
+        nav = 1.0
+        notes.append("执行账户这天换了(主账户 → 子账户)—— 这本账从 1 重新起算;系统的连续业绩看 system_account_daily")
+    elif not unpriced and not unknown and flows is not None:
         if d == OPEN_DATE or prev is None:
             nav = 1.0 if d == OPEN_DATE else None
             if nav is None:
@@ -230,7 +252,7 @@ async def run_once(now: Optional[dt.datetime] = None, max_days: int = 7) -> dict
     yday = (now.date() - dt.timedelta(days=1)).isoformat()
     if yday < OPEN_DATE:
         return {"ok": True, "waiting": f"第一份快照 {OPEN_DATE} 收盘后"}
-    have = await _read_all(TABLE, {"select": "d,equity_usd,nav", "order": "d.asc"})
+    have = await _read_all(TABLE, {"select": "d,equity_usd,nav,account_fp,subaccount", "order": "d.asc"})
     done = {str(r["d"])[:10]: r for r in have or []}
     todo, cur = [], dt.date.fromisoformat(OPEN_DATE)
     while cur.isoformat() <= yday and len(todo) < max_days:
@@ -263,10 +285,13 @@ async def run_once(now: Optional[dt.datetime] = None, max_days: int = 7) -> dict
         bars = await _read_all("ohlcv_daily", {"select": "symbol,close", "source": "eq.binance_hist",
                                                "trade_date": f"eq.{d}"})
         closes = {b["symbol"]: float(b["close"]) for b in bars or [] if b.get("close")}
-        row = snapshot_row(d, beats, closes, flows, unknown, prev)
+        sub = bool((beats[-1].get("detail") or {}).get("subaccount"))
+        fp = account_fp(addr)
+        row = snapshot_row(d, beats, closes, flows, unknown, prev, switched_account(prev, fp, sub))
         if row is None:
             skipped.append(f"{d}: 心跳里没有余额")
             continue
+        row["account_fp"], row["subaccount"] = fp, sub
         if d == yday and addr:
             xc = await _xcheck(addr, beats[-1], now)
             xchecks[d] = xc

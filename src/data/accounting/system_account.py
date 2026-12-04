@@ -17,6 +17,14 @@
 - 系统净值 = 现金 + 代币 + 永续盯市;`nav` 从分账前一天真钱的 nav 接着乘(业绩记录不断);手动部分 = 账户净值 − 系统净值(只记录)。
 - 读不到当天的真钱快照 ⇒ 那天不写(读不到 ≠ 0);写过的日子不改(前向记录)。
 
+## 搬进子账户之后(Jazz 12-04「我现在已经开了 sub account 了(to-infininity),可以把实盘策略在那里跑了」)
+
+真钱快照那天的心跳是子账户(`live_account_daily.subaccount = true`)⇒ **整个子账户就是系统**:净值 = 子账户净值,
+现金 / 代币 / 永续浮动直接取快照,手动部分不再在这里(主账户 = Jazz 自己的,配 `HL_SPEC_ADDRESS` 后记在 spec_account)。
+- 换账户那天:转进子账户的钱是系统**自己搬家**(主账户里系统的 USDC + SPYX + XAUT0),不算出入金 ⇒ 收益 = 子账户净值 ÷ 前一天系统净值 − 1;
+  偏离超过 5% ⇒ note 写「转进来的不等于系统子账,核一下」(多转 / 少转都会落在这里)。
+- 之后:子账户的出入金(快照的 `flows_usd`)就是系统资本的变化,`flows_usd` 列记下来,resolve_capital 据此判断要不要再平衡。
+
 判活:`select d, equity_usd, nav, manual_equity_usd, note from system_account_daily order by d desc limit 3`。
 """
 from __future__ import annotations
@@ -27,7 +35,10 @@ from typing import Any, Optional
 TABLE = "system_account_daily"
 WRITES_TABLES = (TABLE,)
 WRITES_COLUMNS = {"system_account_daily": ("d", "cash_usd", "tokens_usd", "perp_mark_usd", "equity_usd", "nav", "ret",
-                                           "account_equity_usd", "manual_equity_usd", "n_fills", "note", "rule", "written_at")}
+                                           "account_equity_usd", "manual_equity_usd", "n_fills", "note", "rule", "written_at",
+                                           "flows_usd", "source")}
+#: 换账户那天系统收益偏离超过这个数 ⇒ 转进来的与系统子账对不上,写进 note
+SWITCH_TOL = 0.05
 SPLIT_FROM = "2026-12-01"
 BASE_D = "2026-11-30"
 BASE_CASH = 211.25195972
@@ -91,11 +102,36 @@ def day_row(d: str, live: dict, cash: float, perp_pos: dict[str, float], closes:
             "note": "; ".join(notes) or None, "rule": RULE}
 
 
+def sub_row(d: str, live: dict, prev: Optional[dict], first_day: bool) -> Optional[dict]:
+    """纯函数(搬进子账户之后):整个子账户就是系统。first_day = 换账户那天(转入算系统搬家,不算出入金)。"""
+    if not live or live.get("equity_usd") is None:
+        return None
+    equity = float(live["equity_usd"])
+    flows = 0.0 if first_day else float(live.get("flows_usd") or 0.0)
+    notes = []
+    if live.get("flows_usd") is None and not first_day:
+        notes.append("子账户出入金读不到 —— 收益不算")
+    nav = ret = None
+    if prev and prev.get("nav") is not None and prev.get("equity_usd") and (first_day or live.get("flows_usd") is not None):
+        ret = (equity - flows) / float(prev["equity_usd"]) - 1
+        nav = float(prev["nav"]) * (1 + ret)
+        if first_day and abs(ret) > SWITCH_TOL:
+            notes.append(f"换账户那天收益 {ret:+.1%}:转进子账户的与系统子账({float(prev['equity_usd']):.2f})对不上,核一下")
+    if first_day:
+        notes.append("这天起系统在子账户里跑:整个子账户 = 系统;转进来的是系统搬家,不算出入金")
+    return {"d": d, "cash_usd": round(float(live.get("usdc") or 0.0), 4), "tokens_usd": live.get("spot_usd") or {},
+            "perp_mark_usd": round(float(live.get("perp_upnl") or 0.0), 4), "equity_usd": round(equity, 4),
+            "nav": None if nav is None else round(nav, 8), "ret": None if ret is None else round(ret, 8),
+            "account_equity_usd": round(equity, 4), "manual_equity_usd": None, "n_fills": 0,
+            "note": "; ".join(notes) or None, "rule": RULE, "flows_usd": round(flows, 4), "source": "subaccount"}
+
+
 async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     from src.api.store import supabase_upsert_table
     from src.data.style.header import _read_all
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
-    lives = await _read_all("live_account_daily", {"select": "d,equity_usd,spot_usd,nav", "d": f"gte.{BASE_D}", "order": "d.asc"})
+    lives = await _read_all("live_account_daily", {"select": "d,equity_usd,usdc,spot_usd,perp_upnl,flows_usd,nav,subaccount",
+                                                   "d": f"gte.{BASE_D}", "order": "d.asc"})
     done = {str(r["d"])[:10]: r for r in await _read_all(TABLE, {"select": "d,equity_usd,nav", "order": "d.asc"})}
     base = next((r for r in lives if str(r["d"])[:10] == BASE_D), None)
     if base is None:
@@ -126,6 +162,14 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         if d in done:
             prev = {**done[d], "d": d}
             continue
+        if lv.get("subaccount"):
+            was_sub = any(x.get("subaccount") for x in lives if str(x["d"])[:10] < d)
+            row = sub_row(d, lv, prev, first_day=not was_sub)
+            if row is None:
+                break
+            rows.append({**row, "written_at": now.isoformat()})
+            prev = row
+            continue
         end = (dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat()
         flows = float(SYSTEM_FLOWS.get(d, 0.0))
         flows_cum += flows
@@ -138,9 +182,11 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         row = day_row(d, lv, cash + flows_cum, pos, closes, prev, n, flows)
         if row is None:
             break                                              # 读不到 ⇒ 这天和之后都等下一轮(nav 不能跳过一天接着乘)
-        rows.append({**row, "written_at": now.isoformat()})
+        rows.append({**row, "written_at": now.isoformat(), "flows_usd": round(flows, 4), "source": "main_split"})
         prev = row
     if rows:
+        cols = WRITES_COLUMNS[TABLE]
+        rows = [{c: r.get(c) for c in cols} for r in rows]                # 一批里键必须一致(PGRST102)
         w = await supabase_upsert_table(TABLE, rows, on_conflict="d")
         if not w.ok:
             return {"ok": False, "why": f"写 {TABLE} 失败:{(w.why or '')[:200]}"}
@@ -150,7 +196,9 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
 
 
 async def latest_equity(before_d: str) -> Optional[dict]:
-    """resolve_capital 用:d 之前最近一行系统子账(读不到 ⇒ None,调用方决定怎么办)。"""
+    """resolve_capital 用:d 之前最近一行系统子账,带最近两行里的系统出入金(读不到 ⇒ None,调用方决定怎么办)。"""
     from src.data.style.header import _read_all
-    rows = await _read_all(TABLE, {"select": "d,equity_usd", "d": f"lt.{before_d}", "order": "d.desc", "limit": "1"})
-    return rows[0] if rows else None
+    rows = await _read_all(TABLE, {"select": "d,equity_usd,flows_usd", "d": f"lt.{before_d}", "order": "d.desc", "limit": "2"})
+    if not rows:
+        return None
+    return {**rows[0], "recent_flows": [(str(r["d"])[:10], float(r.get("flows_usd") or 0.0)) for r in rows]}

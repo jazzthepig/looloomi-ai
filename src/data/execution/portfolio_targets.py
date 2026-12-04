@@ -239,7 +239,8 @@ def system_capital(row: Optional[dict], d: str) -> tuple[float, bool, str]:
     系统子账最近一行的净值;读不到 ⇒ 分账起点(11-30 的 459.79),不退回账户总额。记给系统的出入金(3 天内)⇒ 今天再平衡。"""
     from src.data.accounting import system_account as SA
     cutoff = (dt.date.fromisoformat(d) - dt.timedelta(days=3)).isoformat()
-    flowed = [k for k, v in SA.SYSTEM_FLOWS.items() if cutoff <= k < d and abs(v) >= 1.0]
+    recent = list(SA.SYSTEM_FLOWS.items()) + list((row or {}).get("recent_flows") or [])
+    flowed = sorted({k for k, v in recent if cutoff <= k < d and abs(v) >= 1.0})
     if not row or row.get("equity_usd") is None:
         return round(SA.BASE_EQUITY, 2), bool(flowed), f"系统子账读不到 ⇒ 用分账起点 {SA.BASE_D} 的 {SA.BASE_EQUITY:.2f}"
     return (round(float(row["equity_usd"]), 2), bool(flowed),
