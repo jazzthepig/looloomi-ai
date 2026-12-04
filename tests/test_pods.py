@@ -31,7 +31,7 @@ def test_roles_follow_question_0b():
 
 def test_stops_come_from_the_replay_or_say_they_are_defaults():
     for p in P.PODS.values():
-        if p.role in ("core", "control"):
+        if p.role in ("core", "control", "zero"):                 # S-968:⓪ 不设止损,停不停是 Jazz 的签
             assert p.stop_excess_dd is None and p.review_uw_days is None
             continue
         assert 0 < p.stop_excess_dd < 1 and p.review_uw_days > 0

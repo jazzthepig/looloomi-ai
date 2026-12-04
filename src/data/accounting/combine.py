@@ -30,7 +30,8 @@ MIN_DAYS = 20
 #: 这种数字摆在页面上就是误导。波动率可以年化(按实际观测频率),收益 / Sharpe / 年化 α 不行。
 ANNUALISE_DAYS = 365
 LAYER_SOURCE = {"①": "beta", "②": "beta_plus", "③": "multiplier", "ⓠ": "regime_override", "④": "alpha", "①+③": "beta_and_multiplier",
-                "组合层": "portfolio_layer", "事件": "event", "单票": "other", "—": "other"}   # 单票(S-960)前端没有专门标签,先归 other
+                "组合层": "portfolio_layer", "事件": "event", "单票": "other", "—": "other",   # 单票(S-960)前端没有专门标签,先归 other
+                "⓪": "other"}            # S-968:⓪ 进名册;前端没有专门标签(加标签要重建 dashboard/dist),先归 other,同 单票
 #: 对外的名字与一句话说明(页面是英文的;登记表里的中文名与内部编号不出站)
 PUBLIC = {
     "core_cap": ("Core holding", "24 names, market-cap weighted, no single-name cap (until 2026-10-12: no name above 40%) — holding the market."),
@@ -63,6 +64,8 @@ PUBLIC = {
     "beta_plus_60w": ("Momentum tilt, 60-day (weekly)", "Overweights names with the strongest trends over the past 14, 28 and 56 days and near their 60-day highs, inside the panel."),
     "beta_plus_60m": ("Momentum tilt, 60-day (monthly)", "The 60-day momentum tilt, rebalanced monthly."),
     "r_v2": ("Breakout tickets", "Single-name long tickets after a deep drawdown and a high-volume breakout, each with a fixed risk stop; opened only while large caps and the coin itself sit above their 200-day averages."),
+    "zero_chk": ("Cycle checklist (layer zero)", "The core held, or moved to cash for the following week when its weekly structure has broken and stablecoin supply has shrunk over 30 days; back in once the structure repairs and liquidity returns. Its ruler is drawdown cut and time under water against holding the core; acting on it is a human decision."),
+    "zero_jazz": ("Manager's cycle call (layer zero)", "The core held, or moved to cash from the next day while the manager's recorded call is off or flat; scored with the same ruler as the checklist."),
     "r_v4": ("Breakout tickets, large-cap red flag only", "The same tickets without the coin's own 200-day filter; the only trend condition left is the large-cap red flag (no new tickets while large caps sit below their 200-day average)."),
 }
 

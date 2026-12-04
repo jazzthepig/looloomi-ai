@@ -144,6 +144,14 @@ BOOKS: tuple[Book, ...] = (
     Book("r_v4", "单票", "R-v2 v4(去掉单币 200 日线,只留大币 200 日线红旗)",
          "同 R-v2;200 日线是红旗线、不是机会线 —— 单币自己的 200 日线不再挡;12-01 起纸面前向,真钱不动",
          "r_money_daily_v4", "dnav", benchmark="core", caveat="与 R-v2 的比法事先写死:≥ 20 张已平仓后,同段钱曲线与回本时间"),
+    # S-968(Jazz 12-04「继续开发 回到高维」):⓪ 进名册 —— 设计内核的第一层,之前只记在 cis_default 的 RB 账户臂里,名册看不到。
+    # 只有加密腿(① × 在场 / 现金),与 ① 直接可比;pod 角色 zero:永不从 ① 拨钱,动手是 Jazz 的签(11-30「清单 + 你签」)。
+    Book("zero_chk", "⓪", "⓪ 系统盯盘清单(D1:周日周线结构坏 且 稳定币 30 日供应 ≤ 0 ⇒ 下周 ① 换现金;结构修好且流动性回来才回)",
+         "⓪ 的尺是在崩塌里削掉多少回撤、回本多快;边际流动性在抽 × 结构坏 = 转向(S-928);11-30 收盘起前向",
+         "forward_book_nav", "arms", arm="ZERO_CHK", filters={"book": "eq.zero"}),
+    Book("zero_jazz", "⓪", "⓪ 管理人的判断(Jazz 的 off / flat ⇒ ① 换现金;on 或没有生效的判断 ⇒ 持有)",
+         "人的「何时在场」判断,与系统的清单并排、用同一把尺记分;11-30 收盘起前向",
+         "forward_book_nav", "arms", arm="ZERO_JAZZ", filters={"book": "eq.zero"}),
 )
 
 
@@ -217,16 +225,17 @@ async def load_navs() -> tuple[dict[str, pd.Series], dict[str, pd.Series]]:
         if b.id == "beta_core":
             bench[b.id] = core_bench
             continue
-        if b.table not in cache:
+        key = b.table + "?" + "&".join(f"{k}={v}" for k, v in sorted(b.filters.items()))   # S-968:同一张表、不同过滤 ⇒ 分开缓存
+        if key not in cache:
             if b.shape == "plain":
                 sel = ("mark_date,nav" + (",inception_id" if b.table == "fusion_paper_nav" else "")
                        + (",daily_return" if b.nav_from_returns else ""))
-                cache[b.table] = await _read_all(b.table, {"select": sel, "order": "mark_date.asc", **b.filters})
+                cache[key] = await _read_all(b.table, {"select": sel, "order": "mark_date.asc", **b.filters})
             elif b.shape == "arms":
-                cache[b.table] = await _read_all(b.table, {"select": "d,arm,nav", "order": "d.asc"})
+                cache[key] = await _read_all(b.table, {"select": "d,arm,nav", "order": "d.asc", **b.filters})
             else:
-                cache[b.table] = await _read_all(b.table, {"select": "d,nav", "order": "d.asc"})
-        rows = cache[b.table]
+                cache[key] = await _read_all(b.table, {"select": "d,nav", "order": "d.asc", **b.filters})
+        rows = cache[key]
         if not rows:
             continue
         if b.shape == "plain":

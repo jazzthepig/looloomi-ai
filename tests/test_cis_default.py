@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -70,7 +71,7 @@ def _wire(monkeypatch, cis, feats, eq, gold):
 
     async def get_all(tail):
         if tail.startswith("forward_book_nav"):
-            assert f"book=eq.{cd.BOOK}" in tail
+            assert f"book=eq.{cd.BOOK}" in tail or f"book=eq.{cd.ZERO_BOOK}" in tail      # S-968:⓪ 的两条腿另一本
             return []
         if tail.startswith("cis_tilt_daily"):
             assert f"arm=eq.{cd.CIS_ARM}" in tail
@@ -87,7 +88,7 @@ def _wire(monkeypatch, cis, feats, eq, gold):
 
     async def upsert(table, rows, on_conflict):
         assert on_conflict == {"forward_book_nav": "book,arm,d", "forward_book_holdings": "book,arm,as_of,key"}[table]
-        assert all(set(r) == set(fb.WRITES_COLUMNS[table]) and r["book"] == cd.BOOK for r in rows)
+        assert all(set(r) == set(fb.WRITES_COLUMNS[table]) and r["book"] in (cd.BOOK, cd.ZERO_BOOK) for r in rows)
         written.extend((table, r) for r in rows)
         return _W()
     async def calls():
@@ -118,7 +119,13 @@ def test_writes_both_arms_append_only_and_the_weekly_checklist(monkeypatch):
     written = _wire(monkeypatch, close, feats, eq, gold)
     r = asyncio.run(cd.run_cis_default("2026-12-15"))
     assert r["ok"] and r["checklist"]["state"] in ("防守", "持有")
-    nav = {(row["arm"], row["d"]): row["nav"] for t, row in written if t == "forward_book_nav"}
+    nav = {(row["arm"], row["d"]): row["nav"] for t, row in written if t == "forward_book_nav" and row["book"] == cd.BOOK}
+    zero = {(row["arm"], row["d"]): row["nav"] for t, row in written if t == "forward_book_nav" and row["book"] == cd.ZERO_BOOK}
+    # S-968:⓪ 的两条只有加密腿的臂,START = 1;Jazz 12-03 的 off 从 12-04 起把 ① 换成现金,清单臂 = ① 清单腿重定基
+    assert {a for a, _ in zero} == {cd.ARM_ZERO_CHK, cd.ARM_ZERO_JAZZ} and min(d for _, d in zero) == cd.START
+    assert zero[(cd.ARM_ZERO_CHK, cd.START)] == 1.0 and zero[(cd.ARM_ZERO_JAZZ, cd.START)] == 1.0
+    zj = [zero[(cd.ARM_ZERO_JAZZ, d)] for d in ("2026-12-04", "2026-12-05", "2026-12-06")]
+    assert zj[1] == zj[2] and zero[(cd.ARM_ZERO_JAZZ, "2026-12-03")] == pytest.approx(close.loc["2026-12-03"] / close.loc[cd.START])
     assert min(d for _, d in nav) == cd.START and max(d for _, d in nav) <= "2026-12-15"
     c = close[close.index <= pd.Timestamp("2026-12-15")]
     from src.data.universe import flex_alloc as fa

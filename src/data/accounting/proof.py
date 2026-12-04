@@ -66,6 +66,11 @@ def proof_rows(books: list, navs: Mapping[str, Optional[pd.Series]], core: Optio
             "l3_weight": a.get("weight", 0.0 if b.id != CORE else None),
             "l3_as_of": a.get("d"),
         })
+        if b.layer == "⓪":                                 # S-968:⓪ 的尺 —— 回撤削掉多少、水下多久,对 ① 同一段
+            from src.data.accounting.pods import zero_view
+            z = zero_view(w, core_w)
+            row["zero_ruler"] = None if z.get("stop_state") == "unreadable" else \
+                {k: z.get(k) for k in ("max_dd", "core_max_dd", "dd_cut", "uw_days", "core_uw_days")}
         out.append(row)
     return out
 
@@ -85,4 +90,8 @@ HOW_TO_READ = {
                       "not reliable) | retired | frozen (no new rows since the freeze date; the record is kept) | "
                       "no_record (could not be read - not a zero).",
     "l3_weight": "Weight the allocation layer gave this book on its latest day; the core takes the rest.",
+    "zero_ruler": "Layer-zero books only (the core held or moved to cash by a cycle call - the system's checklist, or the "
+                  "owner's own call). Their ruler is how much drawdown they cut and how long they stay under water, against "
+                  "holding the core over the same days: max_dd vs core_max_dd, dd_cut (positive = shallower), uw_days vs "
+                  "core_uw_days. They never take capital from the core automatically; acting on them is a human decision.",
 }

@@ -17,7 +17,12 @@ book = `cis_default`,臂(都从 START 收盘起,只追加、写过不改):
   **且** 稳定币 30 日供应 ≤ 0 ⇒ 下周一起防守;结构修好且(稳定币转正 或 主动买盘 ≥ 0.5)才回。读数 = `state_daily`(entity panel),7 天内最新。
   每个周日一行 `forward_book_holdings`(key = crypto_leg,weight = 0 / 1,note = 当周读数)。
 
-判活:`select arm, min(d), max(d), count(*) from forward_book_nav where book = 'cis_default' group by arm`;
+**⓪ 进名册(12-04,S-968)**:同一轮另写 book `zero`(`ZERO_BOOK`)的两条**只有加密腿**的臂 —— 不混 RB 配比,与 ① 直接可比:
+- **ZERO_CHK**:① × D1 清单在场 / 现金(`chk_position`,进出 10bp)—— 系统的 ⓪;
+- **ZERO_JAZZ**:① × Jazz 的 ⓪(`call_position`:off / flat ⇒ 现金,其余持有)。
+都从 START 收盘起 = 1。名册 `zero_chk` / `zero_jazz`(pod 角色 zero:永不从 ① 拨钱,动手是 Jazz 的签)。
+
+判活:`select arm, min(d), max(d), count(*) from forward_book_nav where book in ('cis_default', 'zero') group by arm`;
 ③ 每小时循环 `_multiplier_loop` 的 detail 里 `tom_trader.cis_default`。台账:「③ 默认改为 CIS select」「2025 – 26 诊断更正」。
 """
 from __future__ import annotations
@@ -36,6 +41,12 @@ ARM_CORE, ARM_CORE_CHK, CORE_ARM = "RB_CORE", "RB_CORE_CHK", "core_u_replay"
 CHECKLIST_ARM = ARM_CORE_CHK
 #: Jazz 的 ⓪(`regime_calls`)作用到加密腿的纸面口径:off / flat ⇒ 现金;on 或没有生效的判断 ⇒ 持有 CIS select。
 Z0_OUT_STATES = ("off", "flat")
+#: S-968:⓪ 的两条加密腿(名册 zero_chk / zero_jazz 读这里)
+ZERO_BOOK, ARM_ZERO_CHK, ARM_ZERO_JAZZ = "zero", "ZERO_CHK", "ZERO_JAZZ"
+RULE_ZERO_CHK = ("zero_chk_v1:只有加密腿 = 持有 ①(multiplier_daily.core_u_replay),按 S-928 D1 清单在场 / 现金,进出 10bp;"
+                 "自 START 收盘 = 1;系统的 ⓪(动手要 Jazz 签,这里只记账)")
+RULE_ZERO_JAZZ = ("zero_jazz_v1:只有加密腿 = 持有 ①,按 Jazz 的 ⓪(regime_calls,governing_call 同一规则):管 d−1 的判断 off / flat ⇒ 现金,"
+                  "其余(含没有判断)持有;进出 10bp;自 START 收盘 = 1")
 SWITCH = 0.001
 HIST_FROM = "2023-01-01"
 RULE_HOLD = ("cis_default_v2:Jazz 11-30「没有主观选择前按 CIS select」;配比 = 生产 RB_T25 的 RBv2(rb_weights,BASE_T25 / BOUNDS,"
@@ -121,6 +132,12 @@ def leg_nav(close: "Any", pos: "Any") -> "Any":
     return nav / nav.iloc[0]
 
 
+def from_start(nav: "Any", start: "Any") -> "Any":
+    """纯函数。整段算出的腿 → 只留 START 及以后、START = 1(位置用整段历史定,收益从 START 收盘起算)。"""
+    seg = nav[nav.index >= start]
+    return seg / float(seg.iloc[0]) if len(seg) else seg
+
+
 # ── 读库 / 写入 ────────────────────────────────────────────────────────────
 
 async def run_cis_default(cutoff: str) -> dict[str, Any]:
@@ -157,17 +174,32 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
         notes.append(f"{ARM_CORE} / {ARM_CORE_CHK}: ①({CORE_ARM})还没有 {START} 之后的行,这一轮不写")
     else:
         wk_core = chk_weekly(core, stable, taker)
-        legs += [(ARM_CORE, core, RULE_CORE), (ARM_CORE_CHK, leg_nav(core, chk_position(core.index, wk_core)), RULE_CORE_CHK)]
+        core_chk = leg_nav(core, chk_position(core.index, wk_core))
+        legs += [(ARM_CORE, core, RULE_CORE), (ARM_CORE_CHK, core_chk, RULE_CORE_CHK)]
+    zero_legs = []                                     # S-968:⓪ 的两条加密腿(不混配比,与 ① 直接可比)
+    if wk_core:
+        zero_legs.append((ARM_ZERO_CHK, from_start(core_chk, pd.Timestamp(START)), RULE_ZERO_CHK))
     try:
-        legs.append((ARM_Z0, leg_nav(cis, call_position(cis.index, await _calls())), RULE_Z0))
+        calls = await _calls()
+        legs.append((ARM_Z0, leg_nav(cis, call_position(cis.index, calls)), RULE_Z0))
+        if wk_core:
+            zero_legs.append((ARM_ZERO_JAZZ, from_start(leg_nav(core, call_position(core.index, calls)), pd.Timestamp(START)),
+                              RULE_ZERO_JAZZ))
     except Exception as e:  # noqa: BLE001 —— 读不到 Jazz 的判断 ⇒ 这一臂这一轮不写(不把「读不到」记成「持有」)
-        notes.append(f"{ARM_Z0}: regime_calls 读不到({type(e).__name__}),这一轮不写")
+        notes.append(f"{ARM_Z0} / {ARM_ZERO_JAZZ}: regime_calls 读不到({type(e).__name__}),这一轮不写")
     if tf["equity"].empty or tf["gold"].empty:
         notes.append("股 / 金腿还没有前向数据")
     else:
         for arm, leg, rule in legs:
             nav = rb_nav(leg, tf["equity"], tf["gold"], pd.Timestamp(START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
             rows += px.append_rows(BOOK, arm, nav, last.get(arm), START, rule, cutoff)
+    if zero_legs:
+        zhave = await fb._get_all(f"forward_book_nav?select=arm,d&book=eq.{ZERO_BOOK}&order=d")
+        zlast: dict = {}
+        for r in zhave:
+            zlast[r["arm"]] = max(zlast.get(r["arm"], ""), r["d"])
+        for arm, nav, rule in zero_legs:
+            rows += px.append_rows(ZERO_BOOK, arm, nav, zlast.get(arm), START, rule, cutoff)
     holds = [{"book": BOOK, "arm": arm, "as_of": d.date().isoformat(), "key": "crypto_leg",
               "weight": 0.0 if v["defend"] else 1.0,
               "note": f"周线结构坏={v['flag']};稳定币30日={v['stable']};主动买盘30日={v['taker']}", "rule": rule}

@@ -41,6 +41,8 @@
      而是资金费套息(`carry_hl` 的 carry_b)—— 只要它没触发止损、且前向对稳定币借贷的任意时刻上界不 < 0(S-749:套息真正的对手是借贷);
      否则放稳定币借贷(`stable_lend`);两条都读不到才是零收益现金。按状态概率分预算不做:S-962 校准没过。
    - 杠杆仍只来自人工通道(≤ 1.3);真钱不跟这里(第 5 步要 Jazz 签)。
+   - **⓪ 进名册(12-04,S-968)**:`zero_chk`(系统清单)/ `zero_jazz`(Jazz 的判断)= ① × 在场 / 现金,pod 角色 zero ——
+     `pod_gate` 永不从 ① 拨钱(动手是 Jazz 的签),`pod_state` 给 ⓪ 的尺(`pods.zero_view`)。
 
 纸面 NAV:当天收益 = 敞口 × Σ(前一天定的权重 × 账本当天收益)+ max(0, 1 − 敞口) × 现金袖当天收益(l3-v4 起;之前零收益);
 敞口为负 = 整本组合反向。各账本自身已扣成本;**配置层再平衡成本 v0 不计**。
@@ -156,6 +158,8 @@ def pod_gate(bid: str, pod: Optional[Mapping[str, Any]]) -> Optional[str]:
         return None
     if pod.get("role") in ("core", "control"):
         return "对照臂,不配资"
+    if pod.get("role") == "zero":
+        return "⓪ 的记录,不从 ① 拨钱 —— 动手是 Jazz 的签(11-30「清单 + 你签」);Jazz 的 ⓪ 经 regime_calls 管敞口"
     if pod.get("ruler") == "own":
         return "按自身尺记的书(套息 / 单票)不从 ① 拨钱 —— 它对 ① 的超额主要是 ① 自己的涨跌;套息走现金袖"
     if pod.get("stop_state") == "stopped":
@@ -364,6 +368,8 @@ def pod_state(bid: str, navs: Mapping[str, Any], ts: pd.Timestamp, core_w: Optio
     out = {"role": spec.role, "ruler": spec.ruler}
     if spec.role in ("core", "control"):
         return {**out, "stop_state": "n/a"}
+    if spec.role == "zero":                            # S-968:⓪ 的尺(对 ①);不进配置,只记
+        return {**out, **P.zero_view(forward_window(navs.get(bid), ts), core_w)}
     nav = forward_window(navs.get(bid), ts)
     if nav is None or not len(nav.dropna()):
         return {**out, "stop_state": "unreadable"}

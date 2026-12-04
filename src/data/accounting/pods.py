@@ -10,6 +10,9 @@
               前向照记。风险台(l3-v4)仍按同一条前向超额证据准入它 —— 回本时间这把尺要比 40–60 天长得多的前向
               才量得出,还没接;它挣到的钱在归因里记成「① 的持有方式」,不记成来源。
 - `control`   为判一个决定留的对照臂,永远不配资。
+- `zero`      ⓪(S-968,12-04):① × 在场 / 现金 —— 系统的盯盘清单与 Jazz 的判断各一条。**永不从 ① 拨钱**:动手是 Jazz 的签
+              (11-30「清单 + 你签」),Jazz 的 ⓪ 照旧经 `regime_calls` 管风险台敞口。不设止损 / 复查线(停不停是人的判断);
+              尺 = ⓪ 的尺(`zero_view`):同窗口最大回撤对 ①、削掉的回撤、两边当前水下天数、对 ① 的超额。
 
 **两把尺(`ruler`):** 多头倾斜与叠加按对 ① 的超额曲线;④ 套息与单票钱曲线按**自己的 NAV**(它们对 ① 的「超额」
 主要是 ① 自己的涨跌 —— RULEBOOK:对冲 / 套息按整个账户看)。
@@ -32,8 +35,8 @@ import math
 from dataclasses import dataclass
 from typing import Any, Optional
 
-ROLES = ("core", "source", "execution", "control")
-RULERS = ("excess", "own")
+ROLES = ("core", "source", "execution", "control", "zero")
+RULERS = ("excess", "own", "zero")
 READ_KINDS = ("cause", "reflection", "thesis")
 REPLAY_WINDOW = ("2023-01-02", "2026-10-01")
 DEFAULT_STOP_EXCESS_DD = 0.15
@@ -118,6 +121,16 @@ PODS: dict[str, Pod] = {p.id: p for p in (
         "真钱票源的纸面钱曲线:凸性单票,2.5×ATR 止损、破 SMA20 出。只读价格。",
         0.2703, 436, "同规则模拟 S-956 的 P(2020-08 → 2026-11,扣资金费,账户口径):最深回撤 27.0%、最长水下 436 天",
         {"sim": "S-956 P (s200_on)", "worst_own_dd": -0.2703, "longest_own_uw_days": 436}, "own"),
+    Pod("zero_chk", "zero", (("周线结构(10 周均线、4 周前)", "reflection"), ("稳定币 30 日供应", "cause"),
+                             ("主动买盘 30 日", "cause")),
+        "边际流动性在抽 × 结构坏 = 转向:防守到结构修好且流动性回来。回放(S-950 / S-951,RB 账户)里是最好的一条加密腿写法,"
+        "代价是顶部确认晚、牛市里少拿一点。", None, None,
+        "⓪ 不设止损:动手是 Jazz 的签;尺 = 在崩塌里削掉多少回撤、回本多快(对 ①)",
+        {"sim": "S-951 RB_T25", "window": ("2019-07-22", "2026-11-27"), "with_checklist": "+342% / −27%",
+         "hold_core": "+221% / −32%"}, ruler="zero"),
+    Pod("zero_jazz", "zero", (("Jazz 的 ⓪ 判断(regime_calls)", "thesis"),),
+        "人读风格 / 流动性周期给出「何时在场」;与系统的清单并排记分,同一把尺。", None, None,
+        "⓪ 不设止损:这条记的就是人的判断;尺同上", ruler="zero"),
     Pod("r_v4", "execution", (("深跌筑底后放量突破", "reflection"), ("ATR / SMA20", "reflection"),
                               ("大币 200 日线(只挡)", "reflection")),
         "同 R-v2,去掉单币 200 日线。",
@@ -146,9 +159,40 @@ def excess_curve(nav, bench):
     return pd.concat([pd.Series([1.0], index=[start]), (1 + ex).cumprod()])
 
 
+def _dd_uw(s) -> tuple[float, float, int]:
+    """(最大回撤, 当前回撤, 当前水下天数) —— 水下天数 = 最近一次新高到最后一天的日历日。"""
+    vals = [float(v) for v in s.values]
+    peak, peak_d, mdd = vals[0], s.index[0], 0.0
+    for d, v in zip(s.index, vals):
+        if v >= peak - 1e-12:
+            peak, peak_d = v, d
+        mdd = min(mdd, v / peak - 1)
+    cur = vals[-1] / peak - 1
+    return mdd, cur, (0 if cur >= -1e-12 else (s.index[-1].date() - peak_d.date()).days)
+
+
+def zero_view(nav, core) -> dict[str, Any]:
+    """纯函数。⓪ 的尺(S-968):同一段日期上 ⓪ 腿与 ① 的最大回撤、削掉的回撤(正 = 浅了多少)、当前水下天数、对 ① 的超额。
+    少于 2 个共同日 ⇒ unreadable。"""
+    import pandas as pd
+    if nav is None or core is None:
+        return {"stop_state": "unreadable", "why": "⓪ 腿或 ① 读不到"}
+    df = pd.concat([nav.dropna().rename("z"), core.dropna().rename("c")], axis=1, join="inner").sort_index()
+    if len(df) < 2:
+        return {"stop_state": "unreadable", "why": "共同日少于 2 天"}
+    z, c = df["z"] / df["z"].iloc[0], df["c"] / df["c"].iloc[0]
+    zm, zc, zu = _dd_uw(z)
+    cm, cc, cu = _dd_uw(c)
+    return {"stop_state": "n/a", "ruler": "zero", "since": str(df.index[0].date()), "days": int(len(df) - 1),
+            "max_dd": round(zm, 5), "core_max_dd": round(cm, 5), "dd_cut": round(zm - cm, 5),
+            "uw_days": zu, "core_uw_days": cu, "dd": round(zc, 5), "core_dd": round(cc, 5),
+            "excess": round(float(z.iloc[-1] / c.iloc[-1] - 1), 5)}
+
+
 def check(pod: Pod, curve, evidence: Optional[dict]) -> dict[str, Any]:
-    """一个 pod 当天的检查:超额回撤、当前这一段超额水下天数、止损 / 复查 / 退场。读不到 ⇒ unreadable。"""
-    if pod.role in ("core", "control"):
+    """一个 pod 当天的检查:超额回撤、当前这一段超额水下天数、止损 / 复查 / 退场。读不到 ⇒ unreadable。
+    ⓪(role zero)不在这里查 —— 它的尺是 `zero_view`(要 ⓪ 腿与 ① 两条水平,不是超额曲线)。"""
+    if pod.role in ("core", "control", "zero"):
         return {"stop_state": "n/a"}
     if curve is None or len(curve) < 2:
         return {"stop_state": "unreadable", "why": "前向超额曲线读不到(少于 2 天)"}
@@ -189,4 +233,5 @@ def role_sentence(pod: Pod) -> str:
     if pod.role == "execution":
         return "只读反射 ⇒ ① 的执行细节,不是来源(问题 0b)。" if not causes else \
             f"执行 pod(反射为主,另有 {'、'.join(causes)})。"
-    return {"core": "① 本身。", "control": "对照臂,不配资。"}.get(pod.role, "")
+    return {"core": "① 本身。", "control": "对照臂,不配资。",
+            "zero": "⓪ 的记录:不从 ① 拨钱,动手是 Jazz 的签。"}.get(pod.role, "")
