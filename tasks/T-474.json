@@ -1,0 +1,29 @@
+{
+  "id": "T-474",
+  "owner": "lane-b",
+  "status": "in_review",
+  "created": "2026-12-04",
+  "title": "复核 S-967 等权基准:core_pit_ew_daily / ew_pit24 与 cap_btceth 是否照登记的规则算 —— 不改判、不改码,只报偏差",
+  "source": "台账 S-967 登记(Seth · 高维线 2026-12-04 05:20 UTC,规则写于算出任何一天的指数之前)。代码 src/data/signals/core_pit.py + migrations/2026-12-04_core_pit_ew.sql + tests/test_core_pit.py;库表 core_variants_daily 臂 ew_pit24(2019-01-01 → 2026-12-03,2894 行)与 cap_btceth(2019-01-02 →,2893 行),12-04 Seth 实查。",
+  "allowed_paths": [
+    "docs/research/",
+    "tests/",
+    "tasks/T-474.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "migrations/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "① 从 asset_mcap_daily(coingecko)与 core_pit_members 独立重建 ew_pit24(不 import core_pit 的计算函数;取数可以复用),逐日对比库里的 NAV:报最大绝对差、差 > 1e-6 的天数与前 10 个日期。② 逐条核登记的规则:每月第一天按上月末市值取前 24 / 排稳定币·包裹·代币化债权 / 成交额÷市值 ≥ 1% / 含后来死掉的币;月初等权、月内漂移;没价 = 沿用最后一个价;月初基准价 = 上月最后一天(或之前最近)的价;不扣成本。每条写「照做 / 不照做(位置 file:line + 一个实例日期)」。③ 偷看未来:选成员只用上月末及以前的数据?沿用价有没有用到当天之后的值?各给一个可复现的检验(而不是读代码说没有)。④ cap_btceth:按前一日市值加权、每日再平衡,同法独立重建、报最大差。⑤ 已知的事(登记里写了 2023 起等权大幅跑输市值加权)不算发现,不要当结论报。⑥ 结论只许:照规则 / 有偏差(列出)/ 数据不够。",
+    "expect": "docs/research/T-474_s967_review.md + 重建脚本(docs/research/t474_s967_rebuild.py)+ 结果 JSON;不改 src/、不改库。"
+  },
+  "prior_value": "S-967 是对外的尺:每天写进决策记录(decision_day.real_money.benchmark),前向起点 12-04、之后 forward_lock 冻结 ⇒ 冻结前发现口径错还能改,冻结后只能另起新指数。",
+  "notes": "2026-12-04 lane-b 交付(独立重建;不 import core_pit 的计算函数,取数走 PostgREST:每页 ≤1000、必带 order=、count=exact 核总行数;asset_mcap_daily 790,314 行,core_pit_members 2,304 行=96 月 × 24,core_variants_daily 24,433 行)。① ew_pit24:与库里 NAV 逐日不一致 —— 最大绝对差 2.4254937927460105(2021-05-11),差 > 1e-6 的天数 2863(≈全样本);差额在 2021-05-11 出现一次并从此不收敛(NAV 是复利链),形状像『那天的价被改过/被补过』。② cap_btceth:照规则 —— 复刻(pandas 并集 shift(1))与登记字面(日历前一日)给出同一条曲线,与库最大绝对差 4.998e-09、>1e-6 天数 0(落库 round(ret,8) 的噪声);BTC/ETH 这 8 年日线无缺口。③ 成员名单:我的 SQL 复刻 96/96 月与库函数逐字相同(差异月 0);但相对登记字面有一处偏差 —— core_pit_members 先在 WHERE 里过滤 1% 地板再 row_number(),取的是『窗口内最后一个通过地板的行』,不是登记的『选成员那天』那一行;59/96 月名单与严格读法不同。④ 偷看未来:没有 —— asof 2,304 行全部 < m 且全在 [m-10, m-1];截断检验(原始数据在 2021-06-30 / 2024-06-30 / 2026-06-30 之后全删)重算,ew 的最大差三档完全相同(2.4254937927460105),cap 三档 0 天 > 1e-6。⑤ 未定位(下一轮的活):2.425 的根因两种解释 —— (a) 库里的历史行不在 forward_lock 内(该臂 computed_at=2026-12-04T07:18:19Z,冻结只从 12-04 起),写完后 asset_mcap_daily 对 2021-05 附近被回填/修订;(b) 边界处理差异。决定性检验 = 比 2021-05 前后成员价行的 recorded_at(该表有这一列)+ 重跑 core_pit_ew_daily('2021-05-01','2021-05-31',24) 与库里同区间比。结论:cap_btceth 照规则;ew_pit24 有偏差、根因未定位;名单实现口径照 S-700、相对登记字面有偏差(地板读法)。交付:docs/research/T-474_s967_review.md + t474_s967_rebuild.py + t474_s967_results.json + t474_run.log;情景 docs/research/scenarios/lane-b-T-474.json(4 条,1 条自动结算)。注意:卡在 Seth 主目录里还没进 main,本分支带的是 lane-b 抄过来的同一份(改 status 与 notes)。"
+}

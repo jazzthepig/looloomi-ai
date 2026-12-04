@@ -1,0 +1,45 @@
+{
+  "author": "lane-b",
+  "entries": [
+    {
+      "id": "T-474-1",
+      "scenario": "T-474 S-967 复核",
+      "statement": "BTC 在 2026-12-18 的收盘价高于 100,000 USD(本轮无 BTC 价位信息,按无观点的校准基线登记)",
+      "variable": "close:BTC",
+      "op": "gt",
+      "lo": 100000,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-2",
+      "scenario": "T-474 S-967 复核",
+      "statement": "下一轮(2026-12-18 前)能定位 ew_pit24 与独立重建差 2.4254937927460105(2021-05-11)的根因,且根因是库里的历史行比数据旧(asset_mcap_daily 在 2026-12-04T07:18 之后被回填或修订),而不是当前 migration 的边界处理",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-3",
+      "scenario": "T-474 S-967 复核",
+      "statement": "2026-12-18 之前,core_pit_ew_daily 的实现或 S-967 的登记被改动至少一次(migration 变更、core_pit.py 变更、或另起新指数臂)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.45,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-4",
+      "scenario": "T-474 S-967 复核",
+      "statement": "2026-12-18 之前,core_pit_members 的 1% 成交额地板口径被改成登记字面(只看『选成员那天』那一行),或登记被改成实现口径(最后一个通过地板的行)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    }
+  ]
+}
