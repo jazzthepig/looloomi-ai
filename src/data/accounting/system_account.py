@@ -211,3 +211,18 @@ async def latest_equity(before_d: str) -> Optional[dict]:
     if not rows:
         return None
     return {**rows[0], "recent_flows": [(str(r["d"])[:10], float(r.get("flows_usd") or 0.0)) for r in rows]}
+
+
+async def system_rows(start: Optional[str] = None, cols: tuple[str, ...] = ("d", "nav")) -> list[dict]:
+    """系统业绩的唯一读法(12-05:公开的真钱线、周信、决策记录、投机仓对照都从这里取):分账日之前 = 真钱快照
+    (`live_account_daily`),之后 = 系统子账(nav 接着乘,不含 Jazz 的手动交易与他的本金)。`cols` 两张表都要有。"""
+    from src.data.style.header import _read_all
+    q = {"select": ",".join(cols), "order": "d.asc"} | ({"d": f"gte.{start}"} if start else {})
+    live = [r for r in await _read_all("live_account_daily", q) if str(r["d"])[:10] <= BASE_D]
+    sys_rows = await _read_all(TABLE, {**q, "d": f"gte.{max(start or SPLIT_FROM, SPLIT_FROM)}"})
+    return [{**{c: r.get(c) for c in cols}, "d": str(r["d"])[:10]} for r in live + sys_rows]
+
+
+async def system_nav_rows(start: Optional[str] = None) -> list[dict]:
+    """`system_rows` 只取 nav;nav 为空的那天不给。"""
+    return [{"d": r["d"], "nav": float(r["nav"])} for r in await system_rows(start) if r.get("nav") is not None]

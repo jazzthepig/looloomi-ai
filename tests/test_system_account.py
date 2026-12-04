@@ -153,3 +153,37 @@ def test_standard_mode_subaccount_counts_the_perp_account():
                                                                    "ticket_equity": 200.0, "upnl": 3.0}}}]
     r = LA.snapshot_row("2026-12-05", beats, {}, 0.0, [], {"d": "2026-12-04", "equity_usd": 461.0, "nav": 1.0})
     assert r["equity_usd"] == pytest.approx(151.0 + 110.0 + 200.0)                   # 永续净值另算进,不再加 upnl
+
+
+# ── 12-05 公开的真钱线(proof 上 t25_live 一度显示 +123%:读的是含手动交易的账户 nav)──────────────────────
+
+def test_system_nav_rows_is_the_only_reader_and_excludes_the_manual_account(monkeypatch):
+    import src.data.style.header as hdr
+
+    async def fake(table, params):
+        if table == "live_account_daily":
+            return [{"d": "2026-11-29", "nav": 0.72}, {"d": "2026-11-30", "nav": 0.73},
+                    {"d": "2026-12-03", "nav": 2.23}, {"d": "2026-12-04", "nav": 1.0}]       # 分账后的账户 nav 不进
+        if table == SA.TABLE:
+            assert params["d"] == f"gte.{SA.SPLIT_FROM}"
+            return [{"d": "2026-12-01", "nav": 0.731}, {"d": "2026-12-03", "nav": 0.735}, {"d": "2026-12-04", "nav": None}]
+        raise AssertionError(table)
+    monkeypatch.setattr(hdr, "_read_all", fake)
+    rows = asyncio.run(SA.system_nav_rows())
+    assert [r["d"] for r in rows] == ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-03"]
+    assert max(r["nav"] for r in rows) < 1.0                                         # 不再是 +123%
+    for p in ("src/data/accounting/other_lines.py", "src/data/accounting/spec_account.py", "src/data/execution/decision_record.py"):
+        src = (ROOT / p).read_text(encoding="utf-8")
+        assert "system_nav_rows" in src and '_read_all("live_account_daily"' not in src, p
+
+
+def test_weekly_letter_and_digest_read_the_system_ledger_not_the_account():
+    from src.data.ops import daily_digest as DD, weekly_letter as WL
+    wl = (ROOT / "src/data/ops/weekly_letter.py").read_text(encoding="utf-8")
+    assert "system_rows(d0" in wl and '_read_all("live_account_daily"' not in wl
+    w = WL.live_week([{"d": "2026-11-30", "equity_usd": 459.8, "nav": 0.729, "note": None},
+                      {"d": "2026-12-04", "equity_usd": 602.1, "nav": 0.735, "note": "x", "flows_usd": 139.75}])
+    assert w["flows"] is True and abs(w["ret"]) < 0.02                                # +139.75 是资本,周收益按 NAV
+    live = [{"d": "2026-12-04", "equity_usd": 602.1, "nav": 1.0, "ret": None, "usdc": 351.0, "spot_usd": {}}]
+    txt = DD.compose("2026-12-05", live, [], [], [], 0, system={"d": "2026-12-04", "nav": 0.7349})
+    assert "系统开账以来 -26.51%" in txt and "开账以来 +0.00%" not in txt

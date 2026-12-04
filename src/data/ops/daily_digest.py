@@ -2,7 +2,7 @@
 
 ## 内容(全部来自装置已经在记的表,不新算)
 
-1. 真钱:`live_account_daily` 最后两行 —— 净值、当日收益、开账以来、账户模式;两条腿与 USDC 的市值。
+1. 真钱:`live_account_daily` 最后两行 —— 净值、当日收益、账户模式;开账以来读系统子账(`system_account_daily`,12-05);两条腿与 USDC 的市值。
 2. 昨夜执行器三本账(X1V / T25 腿 / R-v2)各跑了没有、下了几单、有没有报错(`loop_attempt` 里 `executor_host` 非心跳行)。
 3. 执行质量累计(`execution_quality_daily` since_inception,live sleeve):笔数、成交率、滑点、差额。
 4. 不 ok 的循环(过去 24 小时每个循环最后一次 outcome = error 的)。
@@ -125,7 +125,7 @@ def decision_lines(d: str, equity: Optional[float], leg_targets: dict[str, float
 def compose(d: str, live: list[dict], exec_rows: list[dict], host_events: list[dict], bad_loops: list[dict],
             n_open_risks: Optional[int], unreadable: Optional[list[str]] = None,
             host_code: Optional[str] = None, railway_code: Optional[str] = None,
-            decisions: Optional[list[str]] = None) -> str:
+            decisions: Optional[list[str]] = None, system: Optional[dict] = None) -> str:
     """纯函数。`live` 按 d 升序(最后两行);`host_events` = 昨夜 executor_host 非心跳行;`bad_loops` = [{loop_name, reason}]。"""
     L = [f"CometCloud 日报 · {d}"]
     # 1 真钱
@@ -136,7 +136,10 @@ def compose(d: str, live: list[dict], exec_rows: list[dict], host_events: list[d
         legs = " ".join(f"{k} {_f(v):.0f}" for k, v in sorted(spot.items()) if _f(v) is not None)
         usdc = _f(cur.get("usdc"))
         L.append(f"真钱 {cur.get('d')}: 净值 {eq:.2f} USDC" if eq is not None else f"真钱 {cur.get('d')}: 净值读不到")
-        L.append(f"  当日 {_pct(ret)} · 开账以来 {_pct((nav - 1) if nav is not None else None)} · "
+        # 12-05:开账以来读系统子账(账户 nav 在 12-03 混进手动交易、12-04 换子账户后从 1 重开)
+        snav = _f((system or {}).get("nav"))
+        since = f"系统开账以来 {_pct(snav - 1)}" if snav is not None else f"开账以来 {_pct((nav - 1) if nav is not None else None)}"
+        L.append(f"  当日 {_pct(ret)} · {since} · "
                  f"USDC {usdc:.0f}" + (f" · {legs}" if legs else "") + (f" · {cur.get('account_mode')}" if cur.get("account_mode") else ""))
         if cur.get("note"):
             L.append(f"  注:{str(cur['note'])[:120]}")
@@ -219,6 +222,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     live = await _try("live_account_daily", _read_all("live_account_daily", {"select": "d,equity_usd,usdc,spot_usd,nav,ret,account_mode,note",
                                                                            "order": "d.desc", "limit": "2"}))
     live = sorted(live, key=lambda r: str(r.get("d")))
+    sysrow = await _try("system_account_daily", _read_all("system_account_daily", {"select": "d,nav", "order": "d.desc", "limit": "1"}))
     exec_rows = await _try("execution_quality_daily", _read_all("execution_quality_daily", {
         "select": "sleeve,d,n_intents,fill_rate,mean_slippage_bps,implementation_shortfall_bps,median_decision_to_fill_s",
         "span": "eq.since_inception",
@@ -270,7 +274,8 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     from src.api.loop_beat import build_sha
     text = compose(today, live, sorted(latest.values(), key=lambda r: r["sleeve"]), host, bad, n_risks, unreadable,
                    host_code=host_code, railway_code=build_sha() or None,
-                   decisions=checklist_lines(ck) + exposure_lines(xd) + decision_lines(today, eq, leg_t, dep) + calibration_lines(sc_entries, sc_scores))
+                   decisions=checklist_lines(ck) + exposure_lines(xd) + decision_lines(today, eq, leg_t, dep) + calibration_lines(sc_entries, sc_scores),
+                   system=sysrow[0] if sysrow else None)
     if not telegram_configured():
         return {"ok": False, "why": "TELEGRAM_BOT_TOKEN 未配", "text": text}
     sent_ok = await notify_telegram(text)

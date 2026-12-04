@@ -130,6 +130,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
 async def view() -> dict[str, Any]:
     from src.data.style.header import _read_all
     rows = await _read_all(TABLE, {"select": "d,ret,nav,n_reads,note", "order": "d.asc"})
-    core = await _read_all("live_account_daily", {"select": "d,nav", "order": "d.asc"})
+    from src.data.accounting.system_account import system_nav_rows
+    core = await system_nav_rows()                    # 12-05:系统业绩(不含 Jazz 在主账户里的手动交易)
     return {"ok": True, "configured": bool((os.environ.get(ENV) or "").strip()), "rule": RULE,
             "scorecard": scorecard(rows or [], core or []), "last": (rows or [])[-5:]}

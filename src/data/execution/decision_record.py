@@ -100,6 +100,14 @@ def pod_sentence(chk: Optional[dict], spec: Optional[dict]) -> str:
         return "pod 规格:没有登记(accounting/pods.PODS)。"
     if spec.get("role") in ("core", "control"):
         return ""
+    if spec.get("role") == "zero":
+        if not chk or chk.get("stop_state") == "unreadable":
+            return "⓪ 的尺:今天读不到(⓪ 腿或 ① 少于 2 个共同日)。"
+        cut = chk["dd_cut"] * 100
+        return (f"⓪ 的尺(自 {chk['since']},{chk['days']} 天):对 ① 超额 {chk['excess'] * 100:+.1f}%;最大回撤 {chk['max_dd'] * 100:.1f}% "
+                f"对 ① {chk['core_max_dd'] * 100:.1f}%(" + (f"浅 {cut:.1f} 个点" if cut > 0.05 else
+                                                           (f"深 {-cut:.1f} 个点" if cut < -0.05 else "相同"))
+                + f");水下 {chk['uw_days']} 天对 ① {chk['core_uw_days']} 天。")
     stop = spec.get("stop_excess_dd")
     ex = "超额" if spec.get("ruler") == "excess" else "自身"
     head = f"止损 = {ex}回撤 {stop * 100:.1f}%" if stop is not None else "没有止损"
@@ -251,6 +259,10 @@ def pod_views(navs: dict, books: list[Any], d: str) -> dict[str, dict]:
             continue
         nav = A.forward_window(navs.get(b.id), ts)
         ev = A.evidence(nav, core) if nav is not None and core is not None else {"n_days": 0}
+        if spec.role == "zero":                        # S-968:⓪ 的尺(对 ①),不配资
+            out[b.id] = {"spec": P.spec_view(spec), "check": P.zero_view(nav, core), "evidence": ev, "budget": 0.0,
+                         "sentence": P.role_sentence(spec)}
+            continue
         curve = None
         if nav is not None and spec.role not in ("core", "control"):
             curve = P.own_curve(nav) if spec.ruler == "own" else (P.excess_curve(nav, core) if core is not None else None)
@@ -271,12 +283,10 @@ async def benchmark_levels(start: str = "2026-09-01") -> dict:
 
     from src.data.accounting.registry import benchmark_nav, core_nav, exec_core_nav
     from src.data.style.header import _read_all
-    from src.data.accounting.system_account import BASE_D, SPLIT_FROM
+    from src.data.accounting.system_account import system_nav_rows
     desk = await _read_all("allocation_nav_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
-    # 12-04:主账户里有 Jazz 的手动交易 ⇒ 真钱这一层 = 分账日之前的账户净值 + 之后的系统子账(nav 接着乘,不含手动)
-    live = await _read_all("live_account_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
-    live = [r for r in live if str(r["d"])[:10] <= BASE_D]
-    live += await _read_all("system_account_daily", {"select": "d,nav", "d": f"gte.{SPLIT_FROM}", "order": "d.asc"})
+    # 12-04:主账户里有 Jazz 的手动交易 ⇒ 真钱这一层 = 系统业绩(分账前账户 nav + 之后系统子账,不含手动)
+    live = await system_nav_rows(start)
 
     def ser(rows: list) -> Optional[pd.Series]:
         x = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in rows or [] if r.get("nav") is not None}).sort_index()

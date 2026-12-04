@@ -63,7 +63,9 @@ LINES: tuple[Line, ...] = (
          "The account itself, marked once a day from the host's own readings and anchored. All four legs are live since "
          "2026-10-30 (crypto on the trend rules, global equities and gold as tokenised spot, cash held as a stablecoin; the "
          "yield part of cash is not built yet); the R-v2 ticket sleeve trades inside the same account. The gap to the paper "
-         "tier is the implementation shortfall, shown as it is.",
+         "tier is the implementation shortfall, shown as it is. From 2026-12-01 the line is the system's own sub-ledger: the "
+         "account also carried the owner's discretionary trades until the system moved to a dedicated sub-account on 2026-12-04, "
+         "and those trades and their capital are excluded.",
          "live:T25", "flex_x1v:T25", ("flex_x1v:H_T25",), LIVE_OPEN),
     Line("tom_core_x1v", "tom_trader", "Trend trader on the crypto core: add on profit, out on a 20-day low, smaller when volatility runs hot",
          "Long and adding only while the core is making money; out entirely on a 20-day low; exposure scaled down when volatility is "
@@ -161,9 +163,11 @@ async def load_other_navs() -> dict[str, pd.Series]:
         for k, pts in groups.items():
             s = pd.Series([v for _, v in pts], index=pd.to_datetime([d for d, _ in pts]))
             out[k] = s[~s.index.duplicated(keep="last")].sort_index()
-    # 真钱账户(只出收益,不出美元额):nav 为空的那天不画(链断 / 出入金认不出,note 里写着)
-    rows = await _read_all("live_account_daily", {"select": "d,nav", "order": "d.asc"})
-    pts = [(r["d"], float(r["nav"])) for r in rows or [] if r.get("nav") is not None]
+    # 真钱账户(只出收益,不出美元额):nav 为空的那天不画(链断 / 出入金认不出,note 里写着)。
+    # 12-05:读系统业绩(`system_account.system_nav_rows`)—— 12-01 起账户里有 Jazz 的手动交易与他的本金,
+    # 账户整体的 nav(12-03 +202%)不是系统的业绩,不能挂在公开的真钱线上。
+    from src.data.accounting.system_account import system_nav_rows
+    pts = [(r["d"], r["nav"]) for r in await system_nav_rows()]
     if pts:
         out["live:T25"] = pd.Series([v for _, v in pts], index=pd.to_datetime([d for d, _ in pts])).sort_index()
     return out

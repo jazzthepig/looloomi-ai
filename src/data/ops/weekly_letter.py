@@ -3,7 +3,7 @@
 ## 内容(每一段都只读装置已记的表;读不到的段写「读不到」,不编)
 
 1. 一句话:本周我们的加密腿在场几天、金 / 股腿照常,净值相对「持有面板」怎么样。
-2. 真钱账:`live_account_daily` 周起止净值与周收益;对照 `core_variants_daily` 的 `cap_pit24`(按时点前 24 大持有)同期收益。
+2. 真钱账:系统业绩(`system_account.system_rows`:12-01 前账户快照、之后系统子账)周起止净值与周收益;对照 `core_variants_daily` 的 `cap_pit24`(按时点前 24 大持有)同期收益。
 3. ③ 每日决定:`exposure_decision_daily` 本周每天的敞口、基率、近邻基率、分歧标记。
 4. 记分表:`scenario_ledger` × `scenario_scores` 本周结算的命题,按作者:条数、命中率、平均 Brier(0 = 全对、0.25 = 乱猜);
    还没结算的列「等待」。**这是信的主角**:我们事前写、事后公开结算。
@@ -57,7 +57,8 @@ def live_week(rows: list[dict]) -> dict[str, Any]:
     navs = [_f(r.get("nav")) for r in rows if _f(r.get("nav"))]
     ret = (navs[-1] / navs[0] - 1.0) if len(navs) >= 2 and navs[0] else None
     return {"ok": True, "d0": str(rows[0]["d"])[:10], "d1": str(rows[-1]["d"])[:10], "equity0": e0, "equity1": e1, "ret": ret,
-            "days": len(rows), "flows": any(r.get("note") and "流" in str(r.get("note")) for r in rows)}
+            "days": len(rows), "flows": any((r.get("note") and "流" in str(r.get("note"))) or abs(_f(r.get("flows_usd")) or 0.0) > 0.01
+                                            for r in rows)}
 
 
 def panel_week(rows: list[dict]) -> Optional[float]:
@@ -240,7 +241,9 @@ async def build(week_end: str, graveyard: Optional[list[str]] = None, note: str 
         except Exception as e:                                            # noqa: BLE001
             unreadable.append(f"{name}: {type(e).__name__}")
             return []
-    live_rows = await _try("live_account_daily", _read_all("live_account_daily", {"select": "d,equity_usd,nav,note", "d": f"gte.{d0}", "order": "d.asc"}))
+    # 12-05:系统业绩(分账前 = 账户快照,之后 = 系统子账)—— 12-01 起主账户里有 Jazz 的手动交易与本金,周信不带它
+    from src.data.accounting.system_account import system_rows
+    live_rows = await _try("system_account", system_rows(d0, ("d", "equity_usd", "nav", "note", "flows_usd")))
     live_rows = [r for r in live_rows if str(r.get("d"))[:10] <= d1]
     panel_rows = await _try("core_variants_daily", _read_all("core_variants_daily", {"select": "d,ret", "arm": f"eq.{CORE_ARM}", "d": f"gte.{d0}", "order": "d.asc"}))
     panel_rows = [r for r in panel_rows if str(r.get("d"))[:10] <= d1]
