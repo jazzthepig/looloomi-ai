@@ -154,6 +154,7 @@
     "style_membership",
     "style_pit_coverage_daily",
     "style_universe_broad",
+    "system_account_daily",
     "text_vectors",
     "token_holders_daily",
     "tokenization_tilt_daily",
@@ -1018,6 +1019,21 @@
       "status",
       "stop_state",
       "why"
+    ],
+    "system_account_daily": [
+      "account_equity_usd",
+      "cash_usd",
+      "d",
+      "equity_usd",
+      "manual_equity_usd",
+      "n_fills",
+      "nav",
+      "note",
+      "perp_mark_usd",
+      "ret",
+      "rule",
+      "tokens_usd",
+      "written_at"
     ]
   },
   "rpc_functions": [

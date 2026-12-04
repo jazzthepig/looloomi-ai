@@ -2329,6 +2329,14 @@ async def _live_account_loop():
                                                detail={k: _sp.get(k) for k in ("written", "ret", "nav", "n_reads")}, writer="src.data.accounting.spec_account")
             except Exception as _e2:
                 await _record_loop_attempt("_spec_account", "error", reason=f"{type(_e2).__name__}: {str(_e2)[:300]}", writer="src.data.accounting.spec_account")
+            try:                                   # 12-04:系统子账(主账户里有 Jazz 的手动交易;系统按自己的子账下单),同一轮、失败不挡上面
+                from src.data.accounting.system_account import run_once as _sa_run
+                _sa = await _sa_run()
+                await _record_loop_attempt("_system_account", "ok" if _sa.get("ok") else "error", reason=str(_sa.get("why") or "")[:300] or None,
+                                           detail={k: _sa.get(k) for k in ("written", "last_d", "equity_usd", "manual_equity_usd", "n_system_fills")},
+                                           writer="src.data.accounting.system_account")
+            except Exception as _e3:
+                await _record_loop_attempt("_system_account", "error", reason=f"{type(_e3).__name__}: {str(_e3)[:300]}", writer="src.data.accounting.system_account")
         except Exception as _e:
             print(f"[LIVE-ACCT] ⚠️  pass FAILED: {_e}")
             await _beat("_live_account_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")

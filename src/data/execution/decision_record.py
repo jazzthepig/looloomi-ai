@@ -183,7 +183,7 @@ def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Opti
 
 #: S-967:基准 → ① → 风险台 → 可执行核心 → 真钱。真钱的第一天(开账)= 归因窗口的起点
 BENCH_LAYERS = (("benchmark", "等权基准(24 名,按时点)"), ("core", "① 市值加权"), ("desk", "风险台(纸面)"),
-                ("exec", "可执行核心(BTC + ETH)"), ("real", "真钱账户"))
+                ("exec", "可执行核心(BTC + ETH)"), ("real", "真钱(12-01 起只算系统子账)"))
 REAL_START = "2026-10-30"
 SUSPECT_DAY_RET = 0.5
 
@@ -271,8 +271,12 @@ async def benchmark_levels(start: str = "2026-09-01") -> dict:
 
     from src.data.accounting.registry import benchmark_nav, core_nav, exec_core_nav
     from src.data.style.header import _read_all
+    from src.data.accounting.system_account import BASE_D, SPLIT_FROM
     desk = await _read_all("allocation_nav_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
+    # 12-04:主账户里有 Jazz 的手动交易 ⇒ 真钱这一层 = 分账日之前的账户净值 + 之后的系统子账(nav 接着乘,不含手动)
     live = await _read_all("live_account_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
+    live = [r for r in live if str(r["d"])[:10] <= BASE_D]
+    live += await _read_all("system_account_daily", {"select": "d,nav", "d": f"gte.{SPLIT_FROM}", "order": "d.asc"})
 
     def ser(rows: list) -> Optional[pd.Series]:
         x = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in rows or [] if r.get("nav") is not None}).sort_index()

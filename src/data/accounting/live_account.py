@@ -26,6 +26,9 @@ Railway 自己再向 HL 公开接口(`spotClearinghouseState`,只要地址,不�
 **不一致也照写**(快照仍是心跳口径,规则写在 `rule`),但写着「与 HL 对不上」—— 这是报警不是修正。
 手动交易也会在这里露出来(Jazz 11-01:以后不在这个账户手动交易)。
 
+**12-04(Jazz):主账户里他在主动交易(12-01 起)** ⇒ 这张表从 12-01 起是「系统 + 手动」的账户整体(12-03 +202% 就是入金之后的手动盈亏),
+不再是系统的业绩;系统的部分在 `system_account_daily`(`accounting/system_account`),下单资本也从那里取。这张表照旧写,口径不改。
+
 判活:`select d, equity_usd, nav, account_mode, note from live_account_daily order by d desc limit 3`。
 """
 from __future__ import annotations

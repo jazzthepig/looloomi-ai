@@ -125,6 +125,38 @@ def make_ticket_plan(rows: list[dict], last_d: Optional[str], asof: str, closes:
             "exit": exit_, "skipped_cap": skipped, "bad_stop": bad}
 
 
+#: 主机侧 R-v2 净值的上限(主机环境变量 EXECUTOR_TICKETS_MAX_EQUITY_USD,默认 1000;cycle 回报里写着「上限 1000」)
+HOST_TICKETS_EQUITY_CAP = 1000.0
+
+
+def scale_to_system(plan: dict[str, Any], system_capital: float, host_raw_equity: Optional[float],
+                    host_cap: float = HOST_TICKETS_EQUITY_CAP) -> dict[str, Any]:
+    """纯函数(Jazz 12-04「留在主账户,系统按固定额度下单」)。主机按「账户总额 ∧ 上限」给 R-v2 定净值,账户里有 Jazz 的手动交易;
+    主机不改代码也能守住:把每票风险、名义上限、加密总敞口上限都乘 s = min(1, 系统资本 ÷ 主机净值),等于按系统资本下单。
+    主机净值读不到 ⇒ 按上限算(s 最小,偏保守)。只缩不放。"""
+    basis = min(float(host_raw_equity), host_cap) if host_raw_equity and host_raw_equity > 0 else host_cap
+    s = 1.0 if basis <= 0 else max(0.0, min(1.0, float(system_capital) / basis))
+    out = dict(plan)
+    for k in ("risk_frac", "gross_cap_frac", "crypto_gross_cap_frac"):
+        if out.get(k) is not None:
+            out[k] = round(float(out[k]) * s, 6)
+    out["system_capital"] = {"system_capital_usd": round(float(system_capital), 2), "host_equity_basis_usd": round(basis, 2),
+                             "scale": round(s, 4),
+                             "why": "主账户里有 Jazz 的手动交易(12-04):每票风险 / 名义上限 / 加密总敞口上限按系统子账缩放"}
+    return out
+
+
+async def host_raw_ticket_equity() -> Optional[float]:
+    """最近一次主机心跳里的 R-v2 账户净值(未封顶)。读不到 ⇒ None。"""
+    from src.data.style.header import _read_all
+    rows = await _read_all("loop_attempt", {"select": "detail", "loop_name": "eq.executor_host",
+                                            "detail->>kind": "eq.heartbeat", "order": "at.desc", "limit": "1"})
+    try:
+        return float(((rows[0].get("detail") or {}).get("account") or {}).get("ticket_equity"))
+    except (IndexError, TypeError, ValueError):
+        return None
+
+
 async def load_ticket_plan(asof: str, risk_frac: Optional[float] = None,
                            now: Optional[dt.datetime] = None) -> dict[str, Any]:
     """读账本(`r_tickets_paper` 全部、`r_tickets_state.last_d`)+ 信号日收盘 → 计划。读不到就抛,不当 0 行。"""
@@ -187,4 +219,19 @@ async def load_ticket_plan(asof: str, risk_frac: Optional[float] = None,
     except Exception as e:                                       # noqa: BLE001
         return {**plan, "ready": False, "enter": [], "exit": [], "hold": plan.get("hold") or [],
                 "why": f"Jazz ⓪(regime_calls / j_tickets)读不到 —— 这一轮不开不平:{type(e).__name__}: {str(e)[:200]}"}
-    return overlay(plan, governing_call(calls, asof), j_rows)
+    plan = overlay(plan, governing_call(calls, asof), j_rows)
+    # Jazz 12-04:系统按固定额度下单(主账户里有他的手动交易,分账日 12-01 起)。系统资本读不到 ⇒ 这一轮不开新票(fail closed),
+    # 持有与出场照常。分账日之前账户 = 系统,不缩放。
+    from src.data.accounting.system_account import SPLIT_FROM
+    if asof < SPLIT_FROM:
+        return plan
+    try:
+        from src.data.execution.portfolio_targets import resolve_capital
+        today = (dt.date.fromisoformat(asof) + dt.timedelta(days=1)).isoformat()
+        cap_usd, _, _src = await resolve_capital(today)
+        plan = scale_to_system(plan, cap_usd, await host_raw_ticket_equity())
+        plan["system_capital"]["source"] = _src
+    except Exception as e:                                       # noqa: BLE001
+        plan = {**plan, "enter": [], "skipped_system_capital": plan.get("enter") or [],
+                "system_capital": {"why": f"系统资本读不到 —— 这一轮不开新票:{type(e).__name__}: {str(e)[:160]}"}}
+    return plan

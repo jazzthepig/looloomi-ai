@@ -234,9 +234,26 @@ def capital_from_snapshots(rows: list[dict], d: str) -> tuple[float, bool, str]:
     return round(eq, 2), flow_event, src
 
 
+def system_capital(row: Optional[dict], d: str) -> tuple[float, bool, str]:
+    """纯函数(Jazz 12-04「留在主账户,系统按固定额度下单」)。分账日之后系统只按自己的子账下单:
+    系统子账最近一行的净值;读不到 ⇒ 分账起点(11-30 的 459.79),不退回账户总额。记给系统的出入金(3 天内)⇒ 今天再平衡。"""
+    from src.data.accounting import system_account as SA
+    cutoff = (dt.date.fromisoformat(d) - dt.timedelta(days=3)).isoformat()
+    flowed = [k for k, v in SA.SYSTEM_FLOWS.items() if cutoff <= k < d and abs(v) >= 1.0]
+    if not row or row.get("equity_usd") is None:
+        return round(SA.BASE_EQUITY, 2), bool(flowed), f"系统子账读不到 ⇒ 用分账起点 {SA.BASE_D} 的 {SA.BASE_EQUITY:.2f}"
+    return (round(float(row["equity_usd"]), 2), bool(flowed),
+            f"系统子账 {row.get('d')} 净值 {float(row['equity_usd']):.2f}(主账户里的手动交易与它的本金不计,Jazz 12-04)"
+            + (f";{flowed[0]} 记给系统的出入金 ⇒ 今天再平衡" if flowed else ""))
+
+
 async def resolve_capital(d: str) -> tuple[float, bool, str]:
-    """读最近两份真钱快照(d 之前)。读不到抛 —— 读不到 ≠ 没有钱。"""
+    """读最近两份真钱快照(d 之前)。读不到抛 —— 读不到 ≠ 没有钱。
+    12-04 起(分账日之后):按系统子账(`accounting/system_account`),不按账户总额 —— 主账户里有 Jazz 的手动交易。"""
+    from src.data.accounting import system_account as SA
     from src.data.style.header import _read_all
+    if d > SA.SPLIT_FROM:
+        return system_capital(await SA.latest_equity(d), d)
     rows = await _read_all("live_account_daily", {"select": "d,equity_usd,flows_usd", "d": f"lt.{d}", "order": "d.desc", "limit": "2"})
     return capital_from_snapshots(rows, d)
 
@@ -285,7 +302,11 @@ async def plan_fields_live(d: Optional[str] = None) -> dict[str, Any]:
     try:
         cap, flow, src = await resolve_capital(d)
     except Exception as e:                                   # noqa: BLE001
-        cap, flow, src = CAPITAL_FALLBACK_USD, False, f"真钱快照读不到({type(e).__name__}),用起始 600"
+        from src.data.accounting import system_account as _SA
+        if d > _SA.SPLIT_FROM:                               # 12-04:分账之后读不到 ⇒ 系统子账起点,不用 600(也不用账户总额)
+            cap, flow, src = round(_SA.BASE_EQUITY, 2), False, f"系统子账读不到({type(e).__name__}),用分账起点 {_SA.BASE_EQUITY:.2f}"
+        else:
+            cap, flow, src = CAPITAL_FALLBACK_USD, False, f"真钱快照读不到({type(e).__name__}),用起始 600"
     try:
         wts, wsrc = await flex_weights(d, flow or next_rebalance(OPEN_DATE, d) == d)
     except Exception as e:                                   # noqa: BLE001
