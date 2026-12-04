@@ -73,3 +73,27 @@ def test_migration_pins_exclusions_and_liquidity_floor():
         assert s in sql, s
     assert "p_cap" in sql and "greatest(w0 - p_cap, 0)" in sql, "单币上限与 core_alpha_daily 同一套公式"
     assert "ex as (select cw.d" not in sql, "上限的再分配用窗口函数,不自连接(自连接在 8 年上要几分钟)"
+
+
+# ── S-967:对外基准(等权 24)与可执行核心(BTC + ETH)────────────────────────────────
+
+def test_s967_arms_carry_their_own_names_and_inception():
+    rets = pd.Series([0.1, -0.05], index=pd.to_datetime(["2019-01-02", "2019-01-03"]))
+    rows = cp.nav_rows(rets, "now", cp.BENCH_ARM, cp.BENCH_INCEPTION, cp.BENCH_CODE_REF)
+    assert {r["arm"] for r in rows} == {"ew_pit24"} and rows[0]["inception"] == "2026-12-04" and rows[-1]["nav"] == pytest.approx(1.045)
+    assert cp.EXEC_ARM == "cap_btceth" and cp.EXEC_SYMBOLS == ("BTC", "ETH")
+
+
+def test_cap_weighted_returns_use_yesterdays_mcap_and_skip_missing_prices():
+    idx = pd.to_datetime(["2026-01-01", "2026-01-02", "2026-01-03"])
+    price = pd.DataFrame({"BTC": [100.0, 110.0, 110.0], "ETH": [10.0, 9.0, None]}, index=idx)
+    mcap = pd.DataFrame({"BTC": [300.0, 330.0, 330.0], "ETH": [100.0, 90.0, 90.0]}, index=idx)
+    r = cp.cap_weighted_returns(price, mcap)
+    assert r.loc["2026-01-02"] == pytest.approx(0.75 * 0.10 + 0.25 * -0.10)
+    assert r.loc["2026-01-03"] == pytest.approx(0.0)                       # ETH 那天没价 ⇒ 只剩 BTC,权重归一
+
+
+def test_s967_migration_is_equal_weight_monthly_with_drift_and_same_members():
+    sql = (ROOT / "migrations" / "2026-12-04_core_pit_ew.sql").read_text(encoding="utf-8")
+    assert "core_pit_members(p_start, p_end, p_n)" in sql and "avg(price / base_px)" in sql
+    assert "partition by f.m" in sql and "when f.d = f.m then f.fv - 1" in sql      # 月初回到等权、月内漂移

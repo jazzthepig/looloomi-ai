@@ -181,6 +181,58 @@ def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Opti
     return day, rows
 
 
+#: S-967:基准 → ① → 风险台 → 可执行核心 → 真钱。真钱的第一天(开账)= 归因窗口的起点
+BENCH_LAYERS = (("benchmark", "等权基准(24 名,按时点)"), ("core", "① 市值加权"), ("desk", "风险台(纸面)"),
+                ("exec", "可执行核心(BTC + ETH)"), ("real", "真钱账户"))
+REAL_START = "2026-10-30"
+SUSPECT_DAY_RET = 0.5
+
+
+def _level_on(s: Any, day: str) -> Optional[float]:
+    import pandas as pd
+    if s is None or not len(s):
+        return None
+    x = s[s.index <= pd.Timestamp(day)].dropna()
+    if not len(x) or (pd.Timestamp(day) - x.index[-1]).days > 3:
+        return None
+    return float(x.iloc[-1])
+
+
+def benchmark_block(levels: dict, d: str, since: str = REAL_START) -> dict[str, Any]:
+    """纯函数。各层的水平序列(pd.Series)→ 三个窗口(真钱开账以来 / 30 天 / 1 天)的总收益与逐层的差。
+    真钱窗口里有一天 |日收益| > 50% ⇒ 那个窗口的真钱不比(疑似出入金没扣全),写明原因。读不到的层写 None。"""
+    import datetime as _dt
+
+    import pandas as pd
+    day = _dt.date.fromisoformat(d)
+    wins = {"since_real_start": since, "30d": (day - _dt.timedelta(days=30)).isoformat(),
+            "1d": (day - _dt.timedelta(days=1)).isoformat()}
+    out: dict[str, Any] = {"d": d, "layers": dict(BENCH_LAYERS), "windows": {}, "notes": []}
+    for name, start in wins.items():
+        tot: dict[str, Optional[float]] = {}
+        for key, _ in BENCH_LAYERS:
+            s = levels.get(key)
+            a, b = _level_on(s, start), _level_on(s, d)
+            tot[key] = None if a is None or b is None or a == 0 else round(b / a - 1, 5)
+            if key == "real" and s is not None and tot[key] is not None:
+                seg = s[(s.index > pd.Timestamp(start)) & (s.index <= pd.Timestamp(d))].pct_change().dropna()
+                if len(seg) and float(seg.abs().max()) > SUSPECT_DAY_RET:
+                    tot[key] = None
+                    msg = f"真钱:{seg.abs().idxmax().date()} 日收益 {float(seg.loc[seg.abs().idxmax()]):+.0%} —— 疑似出入金没扣全,含这天的窗口不比"
+                    if msg not in out["notes"]:
+                        out["notes"].append(msg)
+
+        def diff(x: str, y: str) -> Optional[float]:
+            return None if tot.get(x) is None or tot.get(y) is None else round(tot[x] - tot[y], 5)
+        out["windows"][name] = {"from": start, "total": tot,
+                                "attribution": {"加权方式(① − 基准)": diff("core", "benchmark"),
+                                                "风险台(风险台 − ①)": diff("desk", "core"),
+                                                "流动性 / infra(可执行 − ①)": diff("exec", "core"),
+                                                "执行与规则(真钱 − 可执行)": diff("real", "exec")}}
+    out["notes"].append("真钱是整个多资产账户(加密腿 + 股票 / 黄金腿 + 现金 + 单票),不是只有加密 —— 对等权基准的差里包含配比")
+    return out
+
+
 def pod_views(navs: dict, books: list[Any], d: str) -> dict[str, dict]:
     """名册 NAV(`registry.load_navs`)→ 每本 paper 书的 pod 视图:规格、前向超额检查、配置层同口径的证据、预算。
     前向窗口与配置层同一个(`allocator.forward_window`,INCEPTION 起);基准 = ①(`allocator.CORE`)。"""
@@ -212,6 +264,23 @@ def pod_views(navs: dict, books: list[Any], d: str) -> dict[str, dict]:
 
 
 # ── 读库 / 写库 ─────────────────────────────────────────────────────────────
+
+async def benchmark_levels(start: str = "2026-09-01") -> dict:
+    """S-967 归因链的五条水平序列。读不到的层 = None。"""
+    import pandas as pd
+
+    from src.data.accounting.registry import benchmark_nav, core_nav, exec_core_nav
+    from src.data.style.header import _read_all
+    desk = await _read_all("allocation_nav_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
+    live = await _read_all("live_account_daily", {"select": "d,nav", "d": f"gte.{start}", "order": "d.asc"})
+
+    def ser(rows: list) -> Optional[pd.Series]:
+        x = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in rows or [] if r.get("nav") is not None}).sort_index()
+        return x if len(x) else None
+    return {"benchmark": await benchmark_nav(start), "core": await core_nav(start), "exec": await exec_core_nav(start),
+            "desk": ser(desk), "real": ser(live)}
+
+
 
 async def run_once(d: Optional[str] = None) -> dict[str, Any]:
     from src.api.store import supabase_upsert_table
@@ -257,6 +326,10 @@ async def run_once(d: Optional[str] = None) -> dict[str, Any]:
     except Exception as e:                                       # noqa: BLE001 — 读不到就写读不到,记录照写
         print(f"[DECISION] pod views unreadable: {type(e).__name__}: {str(e)[:160]}")
     day, pods = assemble(d, case, call, state_rows, alloc_rows[0] if alloc_rows else None, list(BOOKS), targets, tickets, pviews)
+    try:
+        day["real_money"]["benchmark"] = benchmark_block(await benchmark_levels(), d)
+    except Exception as e:                                       # noqa: BLE001 — 读不到就写读不到
+        day["notes"].append(f"基准归因读不到:{type(e).__name__}: {str(e)[:120]}")
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     pod_cols = WRITES_COLUMNS[POD_TABLE]
     w1 = await supabase_upsert_table(POD_TABLE, [{c: (now if c == "computed_at" else p.get(c)) for c in pod_cols} for p in pods],

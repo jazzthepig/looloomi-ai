@@ -97,6 +97,25 @@ def test_pod_views_fill_budget_stop_and_check_from_the_roster_navs():
     assert len({tuple(sorted(p)) for p in pods}) == 1
 
 
+def test_benchmark_block_attributes_layer_by_layer_and_refuses_a_suspect_real_day():
+    import pandas as pd
+    idx = pd.date_range("2026-10-29", "2026-12-03", freq="D")
+    n = len(idx)
+    lv = lambda g: pd.Series([(1 + g) ** i for i in range(n)], index=idx)          # noqa: E731
+    real = lv(0.0).copy()
+    real.loc["2026-12-03"] = 3.0                                                   # 一天 +200%:出入金没扣全
+    b = DR.benchmark_block({"benchmark": lv(-0.004), "core": lv(-0.003), "desk": lv(-0.003), "exec": lv(-0.0035), "real": real},
+                           "2026-12-03")
+    w = b["windows"]["since_real_start"]
+    assert w["total"]["benchmark"] < w["total"]["core"] < 0
+    assert w["attribution"]["加权方式(① − 基准)"] > 0 and w["attribution"]["风险台(风险台 − ①)"] == 0.0
+    assert w["attribution"]["流动性 / infra(可执行 − ①)"] < 0
+    assert w["total"]["real"] is None and w["attribution"]["执行与规则(真钱 − 可执行)"] is None
+    assert any("疑似出入金" in x for x in b["notes"])
+    b2 = DR.benchmark_block({"benchmark": None, "core": lv(0.0)}, "2026-12-03")
+    assert b2["windows"]["30d"]["total"]["benchmark"] is None                       # 读不到 ⇒ None,不当 0
+
+
 def test_texts_use_positioning_language_only():
     _, pods = _run()
     banned = ("BUY", "SELL", "ACCUMULATE", "AVOID", "REDUCE", "买入", "卖出")

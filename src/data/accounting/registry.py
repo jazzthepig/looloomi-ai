@@ -358,3 +358,27 @@ async def core_nav(start: str = "2026-06-01") -> Optional[pd.Series]:
     rets = pd.concat([rep_, seg_old, seg_new]).sort_index()
     rets = rets[~rets.index.duplicated(keep="first")]
     return (1 + rets).cumprod()
+
+
+#: S-967(Jazz 12-04「我们做一个等权指数来做 benchmark 的,实际交易因为有流动性和 infra 限制的问题」):
+#: 对外基准 = 按时点前 24 的等权指数(`core_pit.BENCH_ARM`);可执行核心 = 执行器今天真能持有的部分(`core_pit.EXEC_ARM`)。
+#: ① 仍是市值加权、风险台的证据仍对 ①;基准是对外的尺,不是配置的来源。全系统只从这两个函数读。
+async def _arm_nav(arm: str, start: str) -> Optional[pd.Series]:
+    from src.data.style.header import _read_all
+    rows = await _read_all(HISTORY_TABLE, {"select": "d,ret", "arm": f"eq.{arm}", "d": f"gte.{start}", "order": "d.asc"})
+    if not isinstance(rows, list) or not rows:
+        return None
+    r = pd.Series({pd.Timestamp(x["d"]): float(x["ret"]) for x in rows if x.get("ret") is not None}).sort_index()
+    return (1 + r).cumprod() if len(r) else None
+
+
+async def benchmark_nav(start: str = "2026-06-01") -> Optional[pd.Series]:
+    """对外基准的逐日水平(等权 24,S-967)。读不到 ⇒ None(不悄悄换成 ①)。"""
+    from src.data.signals.core_pit import BENCH_ARM
+    return await _arm_nav(BENCH_ARM, start)
+
+
+async def exec_core_nav(start: str = "2026-06-01") -> Optional[pd.Series]:
+    """可执行核心的逐日水平(BTC + ETH 市值加权,S-967)。"""
+    from src.data.signals.core_pit import EXEC_ARM
+    return await _arm_nav(EXEC_ARM, start)
