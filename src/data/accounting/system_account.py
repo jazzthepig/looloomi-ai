@@ -21,8 +21,10 @@
 
 真钱快照那天的心跳是子账户(`live_account_daily.subaccount = true`)⇒ **整个子账户就是系统**:净值 = 子账户净值,
 现金 / 代币 / 永续浮动直接取快照,手动部分不再在这里(主账户 = Jazz 自己的,配 `HL_SPEC_ADDRESS` 后记在 spec_account)。
-- 换账户那天:转进子账户的钱是系统**自己搬家**(主账户里系统的 USDC + SPYX + XAUT0),不算出入金 ⇒ 收益 = 子账户净值 ÷ 前一天系统净值 − 1;
-  偏离超过 5% ⇒ note 写「转进来的不等于系统子账,核一下」(多转 / 少转都会落在这里)。
+- 换账户那天:转进子账户的系统资产是**搬家**,不算出入金;但**现金多转 / 少转的那一截是系统资本的加减**
+  (12-04 实测:转了 USDC 351,系统现金是 211.25 ⇒ +139.75 记作系统资本;代币 SPYX / XAUT0 数量一个不差)。
+  出入金 = (子账户净值 − 代币) − (前一天系统现金 + 永续盯市);收益偏离超过 5% ⇒ note 写「代币少转 / 多转了,核一下」。
+- 子账户是标准模式(`default`,不是统一账户)时,永续账户里的钱不在现货 USDC 里 —— `live_account` 已把永续账户净值算进净值。
 - 之后:子账户的出入金(快照的 `flows_usd`)就是系统资本的变化,`flows_usd` 列记下来,resolve_capital 据此判断要不要再平衡。
 
 判活:`select d, equity_usd, nav, manual_equity_usd, note from system_account_daily order by d desc limit 3`。
@@ -109,6 +111,13 @@ def sub_row(d: str, live: dict, prev: Optional[dict], first_day: bool) -> Option
     equity = float(live["equity_usd"])
     flows = 0.0 if first_day else float(live.get("flows_usd") or 0.0)
     notes = []
+    tokens_now = sum(float(v) for v in (live.get("spot_usd") or {}).values() if v is not None)
+    if first_day and prev and prev.get("cash_usd") is not None:
+        # 12-04 实测:Jazz 转进子账户的 USDC($351)多于系统现金($211.25),代币一个不差 ⇒ 现金那一截的差是新加的系统资本,
+        # 不是收益。搬家那天没有系统成交,所以「子账户里代币以外的钱 − 系统原来的现金」就是这笔出入金(负 = 少转了)。
+        flows = (equity - tokens_now) - (float(prev["cash_usd"]) + float(prev.get("perp_mark_usd") or 0.0))
+        if abs(flows) >= 1.0:
+            notes.append(f"搬家时转进来的现金比系统现金{'多' if flows > 0 else '少'} {abs(flows):.2f} ⇒ 记作系统资本{'加' if flows > 0 else '减'}")
     if live.get("flows_usd") is None and not first_day:
         notes.append("子账户出入金读不到 —— 收益不算")
     nav = ret = None
@@ -116,11 +125,11 @@ def sub_row(d: str, live: dict, prev: Optional[dict], first_day: bool) -> Option
         ret = (equity - flows) / float(prev["equity_usd"]) - 1
         nav = float(prev["nav"]) * (1 + ret)
         if first_day and abs(ret) > SWITCH_TOL:
-            notes.append(f"换账户那天收益 {ret:+.1%}:转进子账户的与系统子账({float(prev['equity_usd']):.2f})对不上,核一下")
+            notes.append(f"换账户那天收益 {ret:+.1%}:转进子账户的代币与系统子账对不上(少转或多转了代币),核一下")
     if first_day:
-        notes.append("这天起系统在子账户里跑:整个子账户 = 系统;转进来的是系统搬家,不算出入金")
-    return {"d": d, "cash_usd": round(float(live.get("usdc") or 0.0), 4), "tokens_usd": live.get("spot_usd") or {},
-            "perp_mark_usd": round(float(live.get("perp_upnl") or 0.0), 4), "equity_usd": round(equity, 4),
+        notes.append("这天起系统在子账户里跑:整个子账户 = 系统;转进来的系统资产是搬家,不算出入金")
+    return {"d": d, "cash_usd": round(equity - tokens_now, 4), "tokens_usd": live.get("spot_usd") or {},
+            "perp_mark_usd": 0.0, "equity_usd": round(equity, 4),
             "nav": None if nav is None else round(nav, 8), "ret": None if ret is None else round(ret, 8),
             "account_equity_usd": round(equity, 4), "manual_equity_usd": None, "n_fills": 0,
             "note": "; ".join(notes) or None, "rule": RULE, "flows_usd": round(flows, 4), "source": "subaccount"}
@@ -132,7 +141,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     lives = await _read_all("live_account_daily", {"select": "d,equity_usd,usdc,spot_usd,perp_upnl,flows_usd,nav,subaccount",
                                                    "d": f"gte.{BASE_D}", "order": "d.asc"})
-    done = {str(r["d"])[:10]: r for r in await _read_all(TABLE, {"select": "d,equity_usd,nav", "order": "d.asc"})}
+    done = {str(r["d"])[:10]: r for r in await _read_all(TABLE, {"select": "d,equity_usd,nav,cash_usd,perp_mark_usd", "order": "d.asc"})}
     base = next((r for r in lives if str(r["d"])[:10] == BASE_D), None)
     if base is None:
         return {"ok": False, "why": f"真钱快照 {BASE_D} 读不到 —— 系统子账没有起点"}

@@ -118,13 +118,13 @@ def test_live_account_restarts_on_account_switch_and_stores_only_a_fingerprint()
 
 
 def test_system_ledger_treats_the_move_as_internal_then_follows_the_subaccount():
-    prev = {"d": "2026-12-04", "equity_usd": 463.47, "nav": 0.7349}
+    prev = {"d": "2026-12-04", "equity_usd": 463.47, "nav": 0.7349, "cash_usd": 211.25, "perp_mark_usd": 0.0}
     live = {"equity_usd": 465.0, "usdc": 211.25, "spot_usd": {"SPYX": 142.0, "XAUT0": 111.75}, "perp_upnl": 0.0, "flows_usd": 463.0}
     r = SA.sub_row("2026-12-05", live, prev, first_day=True)
-    assert r["flows_usd"] == 0.0 and r["ret"] == pytest.approx(465.0 / 463.47 - 1, abs=1e-7) and r["source"] == "subaccount"
-    assert r["manual_equity_usd"] is None and "搬家" in r["note"]
-    bad = SA.sub_row("2026-12-05", {**live, "equity_usd": 1000.0}, prev, first_day=True)
-    assert "对不上" in bad["note"]                                              # 多转 / 少转 ⇒ 写明
+    assert r["flows_usd"] == pytest.approx(0.0, abs=1e-6) and r["ret"] == pytest.approx(465.0 / 463.47 - 1, abs=1e-7)
+    assert r["source"] == "subaccount" and r["manual_equity_usd"] is None and "搬家" in r["note"]
+    bad = SA.sub_row("2026-12-05", {**live, "equity_usd": 465.0, "spot_usd": {"SPYX": 142.0}}, prev, first_day=True)
+    assert "对不上" in bad["note"]                                              # 代币少转 ⇒ 写明
     nxt = SA.sub_row("2026-12-06", {**live, "equity_usd": 570.0, "flows_usd": 100.0}, r, first_day=False)
     assert nxt["flows_usd"] == 100.0 and nxt["ret"] == pytest.approx((570.0 - 100.0) / 465.0 - 1, abs=1e-7)
     assert set(r) | {"written_at"} == set(SA.WRITES_COLUMNS["system_account_daily"])
@@ -134,3 +134,22 @@ def test_capital_rebalances_when_capital_is_added_to_the_subaccount():
     cap, flow, src = PT.system_capital({"d": "2026-12-06", "equity_usd": 570.0, "recent_flows": [("2026-12-06", 100.0)]},
                                        "2026-12-07")
     assert cap == 570.0 and flow is True and "再平衡" in src
+
+
+def test_switch_day_extra_cash_is_capital_not_return_with_the_real_12_04_numbers():
+    """12-04 自检:子账户 USDC 351.0 + SPYX 140.92 + XAUT0 110.18;系统子账 12-03 现金 211.25、净值 463.47。"""
+    prev = {"d": "2026-12-03", "equity_usd": 463.4742, "nav": 0.73492348, "cash_usd": 211.252, "perp_mark_usd": 0.0}
+    live = {"equity_usd": 351.0 + 140.92 + 110.18, "usdc": 351.0, "spot_usd": {"SPYX": 140.92, "XAUT0": 110.18}, "flows_usd": None}
+    r = SA.sub_row("2026-12-04", live, prev, first_day=True)
+    assert r["flows_usd"] == pytest.approx(351.0 - 211.252, abs=1e-3)               # +139.75 是加的资本
+    assert abs(r["ret"]) < 0.01 and "多" in r["note"]                                # 不是 +30% 的收益
+    assert r["cash_usd"] == pytest.approx(351.0)
+
+
+def test_standard_mode_subaccount_counts_the_perp_account():
+    from src.data.accounting import live_account as LA
+    beats = [{"at": "2026-12-05T23:00:00Z", "detail": {"balances": {"USDC": 151.0, "XAUT0": 0.03},
+                                                       "account": {"spot_values": {"XAUT0": 110.0}, "mode": "default",
+                                                                   "ticket_equity": 200.0, "upnl": 3.0}}}]
+    r = LA.snapshot_row("2026-12-05", beats, {}, 0.0, [], {"d": "2026-12-04", "equity_usd": 461.0, "nav": 1.0})
+    assert r["equity_usd"] == pytest.approx(151.0 + 110.0 + 200.0)                   # 永续净值另算进,不再加 upnl

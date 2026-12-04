@@ -138,6 +138,14 @@ def snapshot_row(d: str, beats: list[dict], closes: dict[str, float], flows: Opt
         notes.append(f"{sorted(host_valued)} 按最后一次心跳的 HL 中间价估值(不是日线收盘)")
     upnl = _f(acct.get("upnl")) or 0.0
     equity = usdc + sum(spot.values()) + upnl
+    # 12-04:子账户是标准模式(`default`,不是统一账户)⇒ 永续账户的钱不在现货 USDC 里;净值 = 现货 + 永续账户净值
+    # (accountValue 已含浮动盈亏,不再加 upnl)。统一账户照旧:现货 USDC 就是保证金。
+    mode = acct.get("mode")
+    perp_eq = _f(acct.get("ticket_equity"))
+    if mode and mode not in ("unifiedAccount", "portfolioMargin") and perp_eq is not None:
+        equity = usdc + sum(spot.values()) + perp_eq
+        if perp_eq:
+            notes.append(f"标准账户:永续账户净值 {perp_eq:.2f} 另算进净值")
     if unpriced:
         notes.append(f"没有收盘价的代币 {sorted(unpriced)} —— 净值不算")
     if unknown:
