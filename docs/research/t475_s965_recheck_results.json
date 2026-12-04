@@ -1,0 +1,340 @@
+{
+ "card": "T-475",
+ "verdict": "同意 ❌(a/b/c 三条都不过;(d) 退化恒过,去掉它结论不变)",
+ "data": {
+  "flow_rows": 742,
+  "flow_cr": "0-741/742",
+  "btc_rows": 1282,
+  "btc_cr": "1000-1281/1282",
+  "btc_last_d": "2026-12-03",
+  "core_rows": 1432,
+  "core_arms": null,
+  "n_mondays": 143,
+  "window": [
+   "2024-02-12",
+   "2026-11-02"
+  ]
+ },
+ "recompute": {
+  "a_main": {
+   "rho": -0.0209,
+   "p_upper": 0.5904,
+   "n": 143,
+   "n_perm": 1000,
+   "block": 8,
+   "seed": 965
+  },
+  "b_resid(F÷市值 = 预注册 = s965 的 (b))": {
+   "rho": -0.0607,
+   "p_upper": 0.7023,
+   "n": 143,
+   "n_perm": 1000,
+   "block": 8,
+   "seed": 966
+  },
+  "b_resid_raw_dollars(explore)": {
+   "rho": -0.0946,
+   "p_upper": 0.7682,
+   "n": 143,
+   "n_perm": 1000,
+   "block": 8,
+   "seed": 966
+  },
+  "c_halves": {
+   "first": -0.1138,
+   "second": -0.0944,
+   "n": [
+    73,
+    70
+   ]
+  },
+  "d_check": {
+   "cutoff_t_minus_1_identical_weeks": "143/143",
+   "cutoff_t_minus_1_max_abs_diff_usd": 0.0,
+   "window_shifted_1d_identical_weeks": "143/143",
+   "window_shifted_1d_max_abs_diff_usd": 0.0,
+   "note": "两个变体与原窗口逐周相同 ⇒ (d) 的「同号」恒真,不提供信息",
+   "explore_nondegenerate_one_week_back": {
+    "rho": -0.122,
+    "p_upper": 0.8272,
+    "n": 143,
+    "n_perm": 1000,
+    "block": 8,
+    "seed": 969
+   }
+  }
+ },
+ "look_ahead": {
+  "flow_row_weekday": {
+   "Fri": 147,
+   "Sat": 147,
+   "Thu": 151,
+   "Tue": 146,
+   "Wed": 151
+  },
+  "flow_rows_only_tue_to_sat": true,
+  "no_row_dated_monday_or_sunday": true,
+  "example_t": "2024-03-04",
+  "example_window": "(2024-03-04 − 28d, 2024-03-04] = 可得日 ∈ (2024-02-05, 2024-03-04]",
+  "example_rows": [
+   "2024-02-06",
+   "2024-02-07",
+   "2024-02-08",
+   "2024-02-09",
+   "2024-02-10",
+   "2024-02-13",
+   "2024-02-14",
+   "2024-02-15",
+   "2024-02-16",
+   "2024-02-17",
+   "2024-02-20",
+   "2024-02-21",
+   "2024-02-22",
+   "2024-02-23",
+   "2024-02-24",
+   "2024-02-27",
+   "2024-02-28",
+   "2024-02-29",
+   "2024-03-01",
+   "2024-03-02"
+  ],
+  "example_n_rows": 20,
+  "example_newest_row": "2024-03-02",
+  "example_row_dated_t_exists": false,
+  "example_last_trading_day_in_window": "2024-03-01",
+  "denominator_day": "mcap_daily 的 d = t(周一当天收盘市值);信号侧最新可得交易日 = t − 1",
+  "mcap_denominator_date_example": {
+   "t": "2024-03-04",
+   "mcap_bn": 1333.9134
+  },
+  "tftc_source_check": {
+   "tftc_rows": 743,
+   "tftc_weekday": {
+    "Fri": 147,
+    "Mon": 146,
+    "Thu": 148,
+    "Tue": 151,
+    "Wed": 151
+   },
+   "macro_rows": 742,
+   "macro_row_equals_tftc_prev_day": 742,
+   "macro_row_differs": 0,
+   "macro_row_without_tftc_prev_day": 0,
+   "macro_row_equals_tftc_same_day(若没做 +1 就会是这个数)": 2,
+   "mismatch_examples": [],
+   "verdict": "macro_d = TFTC 交易日 + 1"
+  }
+ },
+ "report_only": {
+  "reflexivity_rho_past30_vs_F_scaled(= s965 的 +0.78)": 0.7824,
+  "reflexivity_rho_past30_vs_raw_dollars(explore)": 0.766,
+  "reflexivity_rho_past30_vs_flow7_raw(explore)": 0.5905,
+  "reflexivity_rho_price_level_vs_raw_flow(explore)": 0.3524,
+  "reflexivity_rho_time_index_vs_raw_flow(explore)": -0.3124,
+  "reflexivity_perm_p_scaled(explore)": 0.001,
+  "flow7": {
+   "rho": 0.1224,
+   "p_upper": 0.1518,
+   "n": 143,
+   "n_perm": 1000,
+   "block": 8,
+   "seed": 967
+  },
+  "core_rho": {
+   "rho": -0.0029,
+   "p_upper": 0.4895,
+   "n": 143,
+   "n_perm": 1000,
+   "block": 8,
+   "seed": 968
+  },
+  "median_fwd_when_inflow": 0.002,
+  "median_fwd_when_outflow": 0.0127,
+  "n_inflow_outflow": [
+   99,
+   44
+  ],
+  "resid_beta_on_past30_raw_f28": [
+   17567.143557,
+   1154.009123
+  ],
+  "resid_beta_on_past30_scaled_F": [
+   0.011223,
+   0.000605
+  ]
+ },
+ "diff_vs_s965_results": {
+  "a_main": {
+   "rho": [
+    -0.0209,
+    -0.0209,
+    0.0
+   ],
+   "p_upper": [
+    0.5904,
+    0.5904,
+    0.0
+   ]
+  },
+  "b_resid": {
+   "rho": [
+    -0.0607,
+    -0.0611,
+    0.0004
+   ],
+   "p_upper": [
+    0.7023,
+    0.7023,
+    0.0
+   ],
+   "note": "同一口径(残差取自 ÷市值的 F);差 ≤ 4e-4 来自 Seth 那份 JSON 的取整(价格/市值 1 位小数、流入整数 $M)"
+  },
+  "b_resid_raw_dollars(explore)": {
+   "rho": [
+    -0.0946,
+    null,
+    null
+   ],
+   "p_upper": [
+    0.7682,
+    null,
+    null
+   ],
+   "note": "预注册没有这一版(是对原始美元流入做 OLS);只作探索性"
+  },
+  "c_halves": {
+   "first": [
+    -0.1138,
+    -0.1138,
+    0.0
+   ],
+   "second": [
+    -0.0944,
+    -0.0944,
+    0.0
+   ],
+   "n": [
+    [
+     73,
+     70
+    ],
+    [
+     73,
+     70
+    ]
+   ]
+  },
+  "report_only": {
+   "reflexivity_rho_past30_vs_flow": [
+    0.7824,
+    0.7824,
+    0.0
+   ],
+   "flow7_rho": [
+    0.1224,
+    0.1221,
+    0.0003
+   ],
+   "flow7_p_upper": [
+    0.1518,
+    0.1518,
+    0.0
+   ],
+   "median_fwd_when_inflow": [
+    0.002,
+    0.002
+   ],
+   "median_fwd_when_outflow": [
+    0.0127,
+    0.0127
+   ],
+   "n_inflow_outflow": [
+    [
+     99,
+     44
+    ],
+    [
+     99,
+     44
+    ]
+   ],
+   "resid_beta_on_past30(scaled F)": [
+    [
+     0.011223,
+     0.000605
+    ],
+    [
+     0.011223,
+     0.000605
+    ]
+   ],
+   "resid_beta_on_past30(raw dollars, explore)": [
+    [
+     17567.143557,
+     1154.009123
+    ],
+    null
+   ],
+   "core_rho": [
+    -0.0029,
+    -0.0029,
+    0.0
+   ]
+  },
+  "gate_s965": {
+   "a": false,
+   "b": false,
+   "c": false,
+   "d": true,
+   "pass": false
+  }
+ },
+ "data_crosscheck_vs_seth_json": {
+  "f28": {
+   "n": 143,
+   "max_abs_diff": 0.5,
+   "n_exact": 13,
+   "mean_abs_diff": 0.25746744611887823
+  },
+  "f7": {
+   "n": 143,
+   "max_abs_diff": 0.5,
+   "n_exact": 16,
+   "mean_abs_diff": 0.2506218626922969
+  },
+  "mcap_bn": {
+   "n": 143,
+   "max_abs_diff": 0.04917770692986778,
+   "n_exact": 0,
+   "mean_abs_diff": 0.02441981338716
+  },
+  "p0": {
+   "n": 143,
+   "max_abs_diff": 0.0495830435102107,
+   "n_exact": 0,
+   "mean_abs_diff": 0.025370749221708448
+  },
+  "p30": {
+   "n": 143,
+   "max_abs_diff": 0.04910519000259228,
+   "n_exact": 0,
+   "mean_abs_diff": 0.024705431477811474
+  },
+  "pm30": {
+   "n": 143,
+   "max_abs_diff": 0.04994671950407792,
+   "n_exact": 0,
+   "mean_abs_diff": 0.025995815229421838
+  },
+  "t_equal": true,
+  "source_sql": "S-965: Mondays 2024-02-12..2026-11-02; f28/f7 = sum(macro_daily btc_etf_net_flow_usd, d in (t-28,t] / (t-7,t]) in $M (d = availability date); BTC mcap/price = asset_mcap_daily coingecko_pro_market_chart; c = multiplier_daily core_u_replay nav; pulled 2026-12-03 16:0x UTC via MCP"
+ },
+ "gate": {
+  "a": false,
+  "b": false,
+  "c": false,
+  "d_vacuous": true,
+  "b_raw_dollars(explore)": false,
+  "pass_without_d": false
+ }
+}
