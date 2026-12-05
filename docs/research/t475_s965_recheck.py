@@ -16,9 +16,9 @@ Seth 那份周度聚合只在 --compare-json 传入时用来核同,不参与任�
   - multiplier_daily(arm=core_u_replay):① 回放 nav(只报不判的副目标)。
 
 用法(仓库根目录):
-    python3 docs/research/t475_recheck_s965.py --selftest
-    python3 docs/research/t475_recheck_s965.py --compare-json ~/Projects/looloomi-private/research_data/s965_weekly.json
-    python3 docs/research/t475_recheck_s965.py --out docs/research/t475_results.json
+    python3 docs/research/t475_s965_recheck.py --selftest
+    python3 docs/research/t475_s965_recheck.py --compare-json ~/Projects/looloomi-private/research_data/s965_weekly.json
+    python3 docs/research/t475_s965_recheck.py --out docs/research/t475_s965_recheck_results.json
 """
 from __future__ import annotations
 
@@ -419,7 +419,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--compare-json", default=None)
-    ap.add_argument("--out", default=os.path.join(REPO, "docs/research/t475_results.json"))
+    ap.add_argument("--out", default=os.path.join(REPO, "docs/research/t475_s965_recheck_results.json"))
     args = ap.parse_args()
     if args.selftest:
         selftest()

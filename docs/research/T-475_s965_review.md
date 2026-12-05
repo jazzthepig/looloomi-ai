@@ -2,7 +2,7 @@
 
 > 卡:`tasks/T-475.json`。预注册正文:台账 `REFUTATION_LEDGER.md` 的「S-965」段(第 37704 行起,2026-12-03 15:59 UTC);
 > 结果段第 37722 行起(16:01 UTC,**未复核**)。被复核对象:`docs/research/s965_etf_flows.py`(sha 前 12 位 `93eeac108dd4`)+ `docs/research/s965_results.json`。
-> 本卡产物:本文件 + `docs/research/t475_recheck_s965.py`(重算脚本)+ `docs/research/t475_s965_recheck_results.json`(结果 JSON)。
+> 本卡产物:本文件 + `docs/research/t475_s965_recheck.py`(重算脚本)+ `docs/research/t475_s965_recheck_results.json`(结果 JSON)。
 > lane-c,2026-12-04。
 
 ## 结论(先说)
@@ -28,7 +28,7 @@
 
 ## ① 四条判据:独立重算与逐项差
 
-重算脚本:`docs/research/t475_recheck_s965.py` —— **不 import s965 的任何函数**(Spearman、置换检验、窗口重建都自己写;另用 scipy 交叉核我自己的 Spearman,差 > 1e-9 就报错);
+重算脚本:`docs/research/t475_s965_recheck.py` —— **不 import s965 的任何函数**(Spearman、置换检验、窗口重建都自己写;另用 scipy 交叉核我自己的 Spearman,差 > 1e-9 就报错);
 唯一的公共件是 `src/data/evaluation/apparatus.py` 的零分布件(`block_permute` / `null_distribution` / `p_upper`)。
 数据走仓库自己的读库路径(只读 PostgREST):`macro_daily`(ETF 流)、`asset_mcap_daily`(BTC 价/市值)、`multiplier_daily`(① 回放 nav)。
 **周一集合是我自己按规则重建的**(28 天窗口整段有数据 + t/t±30 价格都在 + t+30 不超出数据末尾),重建出 **143 个周一,2024-02-12 → 2026-11-02,与预注册逐位相同**。
@@ -104,8 +104,8 @@
 
 ```bash
 # 仓库根目录
-python3 docs/research/t475_recheck_s965.py --selftest
-python3 docs/research/t475_recheck_s965.py --compare-json ~/Projects/looloomi-private/research_data/s965_weekly.json
+python3 docs/research/t475_s965_recheck.py --selftest
+python3 docs/research/t475_s965_recheck.py --compare-json ~/Projects/looloomi-private/research_data/s965_weekly.json
 ```
 
 产物:`docs/research/t475_s965_recheck_results.json`(逐项差、数据核同、零分布参数、种子)。只读库;**没改 `src/`、没改库、没改判、没换窗口、没换目标**。
