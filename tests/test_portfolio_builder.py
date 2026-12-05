@@ -215,3 +215,13 @@ def test_series_endpoint_serves_only_our_own_books() -> None:
         with pytest.raises(HTTPException) as e:
             asyncio.run(portfolio_series(**{"arm": None, "start": "2023-01-01", **bad}))
         assert e.value.status_code == 400
+
+
+def test_registry_labels_carry_no_team_or_person_names():
+    """Jazz 12-05「把带我们自己名字的标签去掉」:登记表的 name / cause / caveat 原样出现在证据面上(proof_rows 的 name、thesis)。
+    书的 id(hl_jev、tom_overlay_10…)是键,历史在用,不改;出门的文字不带人名。"""
+    import re
+    from src.data.accounting.registry import BOOKS
+    pat = re.compile(r"Jazz|Jev|Seth|Austin|Minimax|\bNic\b|\bTom\b|Dingge|丁哥", re.I)
+    bad = [(b.id, f) for b in BOOKS for f in ("name", "cause", "caveat") if pat.search(getattr(b, f) or "")]
+    assert not bad, bad

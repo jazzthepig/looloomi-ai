@@ -68,7 +68,7 @@ BOOKS: tuple[Book, ...] = (
          status="retired_by_design", cycle="200 日线上 ⇒ 1.3 倍:拿红旗线加仓(12-01 周期口径),也是 ③ 层门控加杠杆(0c);封顶 1.0 的同一规则见 multiplier_c1"),
     # S-596(Jazz 10-16):Trader Tom 的仓位管理 —— 只看 ① 自己的价格:盈利上才加(55 日新高、每 +10% 再加 0.1)、破 20 日低撤加仓、
     # 跌破 200 日线且破 20 日低底仓降到 0.7。BTC / ETH 2015–2026 回放:点估计都高于持有、回撤更浅;前向 10-16 起
-    Book("tom_overlay", "③", "Tom 仓位管理(① 上只在盈利时加仓、破位撤加仓、跌破长期趋势底仓 0.7;0.7–1.3)",
+    Book("tom_overlay", "③", "盈利加仓的仓位管理(① 上只在盈利时加仓、破位撤加仓、跌破长期趋势底仓 0.7;0.7–1.3)",
          "大赢时扩大、错时少伤:加仓只加在已经赚钱的仓位上,撤的只是加上去的部分(S-596)",
          "multiplier_daily", "arms", arm="tom_pd13", accounting="shared_kernel", benchmark="core",
          status="retired_by_design", cycle="盈利时加到 1.3 倍 = ③ 层门控加杠杆(0c;Jazz 10-21「策略层 0–1 倍」);200 日线只减、合;封顶 1.0 的同一规则见 tom_overlay_10"),
@@ -88,9 +88,9 @@ BOOKS: tuple[Book, ...] = (
          status="retired_by_design", cycle="同 multiplier(200 日线上 ⇒ 1.3 倍);旧 ① 上的对照"),
     # S-961(Jazz 12-02「整体升级」):合周期口径与 0c 的臂进名册 —— 同一规则封顶 1.0(200 日线只减),各自的前向起点照旧
     Book("multiplier_c1", "③", "推力 0–1(同一规则封顶 1.0:200 日线上 1.0,线下且高波 0.7;底仓 = 不设上限的 ①)",
-         "③ 择时只减不加(Jazz 10-21「策略层 0–1 倍,杠杆只在组合层」);10-24 起前向",
+         "③ 择时只减不加(策略层 0–1 倍,杠杆只在组合层);10-24 起前向",
          "multiplier_daily", "arms", arm="mult_v2_c1", accounting="shared_kernel", benchmark="core"),
-    Book("tom_overlay_10", "③", "Tom 仓位管理 0–1(封顶 1.0:跌破 200 日线且破 20 日低降到 0.7,盈利时加回到 1.0)",
+    Book("tom_overlay_10", "③", "盈利加仓的仓位管理 0–1(封顶 1.0:跌破 200 日线且破 20 日低降到 0.7,盈利时加回到 1.0)",
          "错时少伤、不加杠杆:只在已经赚钱时加回,撤的只是加回的部分;同一规则(S-596),上限 1.0;10-24 起前向",
          "multiplier_daily", "arms", arm="tom_pd10", accounting="shared_kernel", benchmark="core"),
     Book("q_overlay_c1", "ⓠ", "ⓠ 相位覆盖 0–1(同一个 q,封顶 1.0;底仓 = 不设上限的 ①)",
@@ -113,9 +113,9 @@ BOOKS: tuple[Book, ...] = (
     # S-711(Jazz 11-02「CIS 的核心维度 = 小股东待遇」):等权 × 乘数(分利 1.5 / 有收入不分 0.5 / 无协议收入 1.0),周一再平衡,起点 11-04。
     Book("treatment_tilt", "②", "小股东待遇倾斜(分利者 1.5× / 留利者 0.5×)", "发行方把可分配利润留给持有人是慢变量,与动量不相关(S-711)",
          "treatment_tilt_daily", "arms", arm="treatment_tilt", accounting="shared_kernel", benchmark="arm:panel_hold"),
-    Book("hl_mech", "①+③", "HL 4 币机械仓位(MECH_tom)", "4 币现货 + 按规则缩放仓位(M-189/M-190)",
+    Book("hl_mech", "①+③", "HL 4 币机械仓位", "4 币现货 + 按规则缩放仓位(M-189/M-190)",
          "hl_book_daily", "hl", arm="MECH_tom", benchmark="arm:H0_hold"),
-    Book("hl_jev", "①+③", "HL 4 币 Jev 仓位(JEV_tom)", "同上,Jev 参与调整",
+    Book("hl_jev", "①+③", "HL 4 币人工仓位", "同上,人工判断参与调整",
          "hl_book_daily", "hl", arm="JEV_tom", benchmark="arm:H0_hold"),
     # S-733(11-05 ✅ ⇒ 开纸面臂):HL 现货多 + 永续空收已实现资金费;B = 过去 7 天费率为正才开、周一换。按名义记;起点 11-05。
     Book("carry_hl", "④", "资金费套息(HL 现货多 + 永续空;过去 7 天费率为正才开,周一换)",
@@ -128,7 +128,7 @@ BOOKS: tuple[Book, ...] = (
          "scalable_book_nav", "plain", nav_from_returns=True, stamp="valuation_next_day"),
     Book("combined_book", "④", "多空合成", "多空合成",
          "combined_book_nav", "plain", nav_from_returns=True, stamp="valuation_next_day"),
-    Book("dingge_paper", "事件", "Dingge 事件", "事件驱动",
+    Book("dingge_paper", "事件", "事件驱动", "事件驱动",
          "dingge_paper_nav", "plain", stamp="valuation_next_day"),
     Book("fusion_paper", "④", "Fusion 多空", "多 sleeve 融合",
          "fusion_paper_nav", "plain", filters={"void_reason": "is.null"}, stamp="valuation_next_day",
@@ -149,7 +149,7 @@ BOOKS: tuple[Book, ...] = (
     Book("zero_chk", "⓪", "⓪ 系统盯盘清单(D1:周日周线结构坏 且 稳定币 30 日供应 ≤ 0 ⇒ 下周 ① 换现金;结构修好且流动性回来才回)",
          "⓪ 的尺是在崩塌里削掉多少回撤、回本多快;边际流动性在抽 × 结构坏 = 转向(S-928);11-30 收盘起前向",
          "forward_book_nav", "arms", arm="ZERO_CHK", filters={"book": "eq.zero"}),
-    Book("zero_jazz", "⓪", "⓪ 管理人的判断(Jazz 的 off / flat ⇒ ① 换现金;on 或没有生效的判断 ⇒ 持有)",
+    Book("zero_jazz", "⓪", "⓪ 管理人的判断(off / flat ⇒ ① 换现金;on 或没有生效的判断 ⇒ 持有)",
          "人的「何时在场」判断,与系统的清单并排、用同一把尺记分;11-30 收盘起前向",
          "forward_book_nav", "arms", arm="ZERO_JAZZ", filters={"book": "eq.zero"}),
 )
