@@ -40,6 +40,14 @@ HL API 钱包的私钥只放在这台主机的 `/etc/cometcloud/executor.env`(Ja
 不在持有单里的票减仓出场。净值 = 永续账户净值,封顶 `EXECUTOR_TICKETS_MAX_EQUITY_USD`。
 **USDC 要在永续账户里**(现货 → 永续的划转是 Jazz 在 HL 上手动做的,本包不划转)。
 
+## Jazz 签的空票(`EXECUTOR_SHORT_MODE` = off / dry_run / live,默认 dry_run;12-05 T-370 v1)
+
+计划 `tickets.short` 段(Railway `regime_call.short_section`)→ 主机复核签名(`verify.short_review`:签名里是 short、币在名单里、
+名义占比不超过档位均分)→ `tickets.short_actions` → HL 永续:IOC **卖出开空**,按成交价定认错线
+(min(被破那一档 × 1.01, 成交价 × 1.08))挂**买入方向**的减仓止损触发单;不在持有单里的空票 IOC 买入减仓平掉;
+每分钟现价 ≥ 认错线且仓位还在 ⇒ 补一张买入减仓 IOC。单独的账(`short_book`),与 R-v2 多头票互不串;
+空单合计名义 ≤ 净值 × 30%、单张 ≤ 15%(主机再守一次)。只认识多头的旧版本主机不读 `short` 段。
+
 ## 子账户(`HL_SUBACCOUNT_ADDRESS`,可选)
 
 不设:整个主账户都是执行器的 —— 它把账上全部 UBTC / UETH、全部永续净值与仓位当成自己的。Jazz 同时在主账户上手动交易,
@@ -149,6 +157,10 @@ class Config:
         if self.tickets_mode not in ("off", "dry_run", "live"):
             raise SystemExit(f"EXECUTOR_TICKETS_MODE 必须是 off / dry_run / live,收到 {self.tickets_mode!r}")
         self.tickets_equity_cap = float(env.get("EXECUTOR_TICKETS_MAX_EQUITY_USD", "1000"))
+        # 12-05 T-370:Jazz 签的空票。默认空跑 —— 切 live 是 Jazz 看过一轮空跑之后的动作
+        self.short_mode = env.get("EXECUTOR_SHORT_MODE", "dry_run").strip()
+        if self.short_mode not in ("off", "dry_run", "live"):
+            raise SystemExit(f"EXECUTOR_SHORT_MODE 必须是 off / dry_run / live,收到 {self.short_mode!r}")
         # T25 的黄金 / 股票腿(Jazz 10-30:XAUT0 / SPYX 走 HL 现货)。默认空跑 —— 切 live 是 Jazz 的动作
         self.t25_mode = env.get("EXECUTOR_T25_MODE", "dry_run").strip()
         if self.t25_mode not in ("off", "dry_run", "live"):
@@ -404,9 +416,11 @@ class Venue:
         return self.exchange().order(coin, side == BUY, qty, limit_px, {"limit": {"tif": "Ioc"}},
                                      reduce_only=reduce_only, cloid=Cloid(cloid))
 
-    def stop_trigger(self, coin: str, qty: float, limit_px: float, order_type: dict, cloid: str) -> Any:
+    def stop_trigger(self, coin: str, qty: float, limit_px: float, order_type: dict, cloid: str,
+                     is_buy: bool = False) -> Any:
+        """减仓止损触发单。多头票 = 卖出(默认);空票 = 买入(12-05)。"""
         from hyperliquid.utils.types import Cloid
-        return self.exchange().order(coin, False, qty, limit_px, order_type, reduce_only=True, cloid=Cloid(cloid))
+        return self.exchange().order(coin, is_buy, qty, limit_px, order_type, reduce_only=True, cloid=Cloid(cloid))
 
     def cancel(self, coin: str, oid: int) -> Any:
         return self.exchange().cancel(coin, oid)
@@ -1071,6 +1085,231 @@ class Executor:
                 self.state.set(ticket_book=book2)
         return hits
 
+    # ── Jazz 签的空票(T-370 v1,12-05)──────────────────────────────────────────────────────────────────
+    def _report_s(self, kind: str, **kw: Any) -> None:
+        self.outbox.put({"mode": self.cfg.short_mode, "book": "jazz_short", "kind": kind, "host": self.cfg.host, **kw})
+
+    def _s_sleeve(self) -> str:
+        return f"jazz_short_{'live' if self.cfg.short_mode == 'live' else 'host_dry'}"
+
+    def _short_equity(self) -> tuple[float, dict, str]:
+        """(记账净值, 仓位, 来源)。live:交易所真实仓位(空为负);空跑:账上的虚拟空仓。净值同 R-v2(封顶)。"""
+        live = self.cfg.short_mode == "live"
+        try:
+            st = self.venue.ticket_account()
+        except Exception as e:                                           # noqa: BLE001
+            if live:
+                raise
+            st = {"ok": False, "equity": 0.0, "positions": {}, "error": f"{type(e).__name__}: {str(e)[:120]}"}
+        raw, cap = float(st.get("equity") or 0.0), self.cfg.tickets_equity_cap
+        if live:
+            if not st.get("ok"):
+                raise RuntimeError("永续账户状态读不到 —— 空票这一轮不动")
+            return min(raw, cap), st.get("positions") or {}, f"{st.get('basis') or '永续账户'} = {raw:.2f}(上限 {cap:.0f})"
+        virt = {b["coin"]: -float(b["qty"]) for b in (self.state.get("short_book") or {}).values()}
+        if raw >= tickets.MIN_NOTIONAL_USD:
+            return min(raw, cap), virt, f"空跑 · 账户 = {raw:.2f}(上限 {cap:.0f})"
+        return cap, virt, f"空跑 · 账户为空({raw:.2f}),按上限 {cap:.0f} 记账"
+
+    def _close_short(self, tids: list[str], why: str, px: dict[str, Optional[float]], now: dt.datetime) -> None:
+        book = dict(self.state.get("short_book") or {})
+        done = dict(self.state.get("short_done") or {})
+        for tid in tids:
+            b = book.pop(tid, None)
+            if b:
+                done[tid] = {**b, "closed_at": now.isoformat(), "close_why": why, "close_px": px.get(tid)}
+        done = dict(sorted(done.items(), key=lambda kv: kv[1].get("closed_at", ""))[-300:])
+        self.state.set(short_book=book, short_done=done)
+
+    def _place_short_trigger(self, b: dict, now: dt.datetime) -> dict:
+        lim, otype = tickets.short_trigger_order(b["stop_px"], b["sz_decimals"])
+        try:
+            parsed = core.parse_order_response(self.venue.stop_trigger(b["coin"], b["qty"], lim, otype,
+                                                                       core.cloid_for(str(uuid.uuid4())), is_buy=True))
+        except Exception as e:                                           # noqa: BLE001
+            parsed = {"kind": "error", "error": f"{type(e).__name__}: {str(e)[:200]}"}
+        if parsed["kind"] == "resting" and parsed.get("oid") is not None:
+            intent = replace(self._ticket_intent(b["coin"], BUY, b["qty"], b["stop_px"], self._s_sleeve(),
+                                                 f"jazz_short:{b['ticket_id']}:stop_trigger", now, lim), order_type="trigger")
+            self._report_s("stop", asof=(self.state.get("ticket_plan") or {}).get("asof"), intents=[asdict(intent)],
+                           detail={"phase": "trigger", "ticket_id": b["ticket_id"], "oid": parsed["oid"]})
+            return {**b, "trigger_oid": parsed["oid"], "trigger_error": None, "trigger_at": now.isoformat()}
+        return {**b, "trigger_oid": None, "trigger_error": str(parsed.get("error") or parsed)[:200]}
+
+    def run_short_cycle(self, now: dt.datetime) -> dict[str, Any]:
+        tp = self.state.get("ticket_plan") or {}
+        live = self.cfg.short_mode == "live"
+        sleeve = self._s_sleeve()
+        halted, why_halt = self.halted()
+        szd, mids = self.venue.perp_meta(), self.venue.perp_mids()
+        t_dec = self.clock()
+        equity, positions, eq_src = self._short_equity()
+        book = dict(self.state.get("short_book") or {})
+        done = set((self.state.get("short_done") or {}).keys())
+        key = os.environ.get("JAZZ_CALL_KEY", "").strip() or None
+        sp_v, vsum = verify.short_review(tp.get("short"), tp.get("regime_call"), key)
+        act = tickets.short_actions(sp_v, book, positions, mids, szd, equity, done)
+        act["not_executable"] = list(act["not_executable"]) + list((sp_v or {}).get("host_rejected") or [])
+        if act["closed_on_venue"]:
+            self._close_short([c["ticket_id"] for c in act["closed_on_venue"]], "交易所上已平(止损触发单成交或手动平仓)",
+                              {c["ticket_id"]: c.get("stop_px") for c in act["closed_on_venue"]}, now)
+            book = dict(self.state.get("short_book") or {})
+        staged = []
+        for x in act["exits"]:
+            b = book[x["ticket_id"]]
+            mid = mids.get(x["coin"]) or b["entry_px"]
+            lim = tickets.ioc_px_perp(mid, True, self.cfg.tickets_slip_bps, b["sz_decimals"])
+            staged.append((self._ticket_intent(x["coin"], BUY, x["qty"], mid, sleeve,
+                                               f"jazz_short:{x['ticket_id']}:exit:{x['why']}", t_dec, lim),
+                           x["coin"], x["qty"], True, b["sz_decimals"]))
+        for e in act["entries"]:
+            lim = tickets.ioc_px_perp(e["mid"], False, self.cfg.tickets_slip_bps, e["sz_decimals"])
+            staged.append((self._ticket_intent(e["coin"], SELL, e["qty"], e["mid"], sleeve,
+                                               f"jazz_short:{e['ticket_id']}:enter", t_dec, lim),
+                           e["coin"], e["qty"], False, e["sz_decimals"]))
+        detail = {"phase": "intents", "book_name": "jazz_short", "asof": tp.get("asof"), "equity": round(equity, 2),
+                  "equity_source": eq_src, "guard_only": act.get("guard_only"), "total_cap_usd": act.get("total_cap_usd"),
+                  "closed_on_venue": act["closed_on_venue"],
+                  "exits": [{k: x[k] for k in ("ticket_id", "coin", "qty", "why")} for x in act["exits"]],
+                  "entries": [{k: e.get(k) for k in ("ticket_id", "coin", "qty", "notional", "notional_frac", "mid",
+                                                     "stop_ref", "est_stop_px")} for e in act["entries"]],
+                  "not_executable": [{k: n.get(k) for k in ("ticket_id", "symbol", "coin", "why")} for n in act["not_executable"]],
+                  "verify": vsum, "short_state": (tp.get("short") or {}).get("state"), "open_before": len(book),
+                  "halted": halted, "halt_why": why_halt}
+        lines = [f"平空 {x['coin']} {x['qty']}({x['why']})" for x in act["exits"]] + \
+                [f"开空 {e['coin']} {e['qty']}(~${e['notional']},认错线 ~{e['est_stop_px']})" for e in act["entries"]] + \
+                [f"不可执行 {n.get('symbol')}:{n['why']}" for n in act["not_executable"]]
+        alert = (f"空票 {tp.get('asof')} · {self.cfg.short_mode}{' · 已停,不提交' if halted else ''}: " + "; ".join(lines)
+                 ) if lines else None
+        self._report_s("cycle", asof=tp.get("asof"), intents=[asdict(i) for i, *_ in staged], detail=detail, alert=alert)
+        outcomes: list = []
+        if live and staged and halted:
+            outcomes = self._not_submitted([(i, None, None) for i, *_ in staged], f"一键停({why_halt}):未提交")
+        elif live and staged:
+            for x in act["exits"]:
+                oid = book[x["ticket_id"]].get("trigger_oid")
+                if oid is not None:
+                    try:
+                        self.venue.cancel(x["coin"], oid)
+                    except Exception as e:                               # noqa: BLE001
+                        log.warning("cancel short trigger %s failed: %s", oid, e)
+                    book[x["ticket_id"]] = {**book[x["ticket_id"]], "trigger_oid": None}
+            self.state.set(short_book=book)
+            outcomes = self._send_ticket_orders(staged)
+        by_ref = {i.signal_ref: (i, o) for (i, *_), o in zip(staged, outcomes or [None] * len(staged))}
+        exit_px: dict[str, Optional[float]] = {}
+        for x in act["exits"]:
+            i, o = by_ref[next(r for r in by_ref if r.startswith(f"jazz_short:{x['ticket_id']}:exit"))]
+            if not live:
+                exit_px[x["ticket_id"]] = i.decision_mid
+            elif o is not None and o.status in ("filled", "partial") and o.avg_fill_price:
+                exit_px[x["ticket_id"]] = o.avg_fill_price
+        if exit_px:
+            self._close_short(list(exit_px), "平空", exit_px, now)
+        book = dict(self.state.get("short_book") or {})
+        for e in act["entries"]:
+            i, o = by_ref[f"jazz_short:{e['ticket_id']}:enter"]
+            if live and halted:
+                continue
+            if live:
+                if o is None or o.status not in ("filled", "partial") or not o.avg_fill_price:
+                    continue
+                fill_px, qty = o.avg_fill_price, round(o.filled_notional_usd / o.avg_fill_price, e["sz_decimals"])
+            else:
+                fill_px, qty = e["mid"], e["qty"]
+            stop = tickets.short_stop_px(fill_px, e.get("stop_ref"), e.get("stop_cap"), e["sz_decimals"])
+            if stop is None:      # 成交时已越过认错线:按认错线记,下一分钟的止损检查就平掉(认错)
+                stop = tickets.round_px_perp(min(float(e.get("stop_ref") or fill_px), fill_px), e["sz_decimals"])
+            b = {"ticket_id": e["ticket_id"], "symbol": e.get("symbol"), "coin": e["coin"], "qty": qty, "side": "short",
+                 "entry_px": fill_px, "stop_px": stop, "sz_decimals": e["sz_decimals"], "signal_d": e.get("signal_d"),
+                 "entered_at": now.isoformat(), "trigger_oid": None}
+            if live and qty > 0:
+                b = self._place_short_trigger(b, now)
+            if qty > 0:
+                book[e["ticket_id"]] = b
+        self.state.set(short_book=book, short_done_asof=tp.get("asof"), short_cycle_at=now.isoformat())
+        if live and staged:
+            bad = [b for b in book.values() if b.get("trigger_error")]
+            self._report_s("cycle", asof=tp.get("asof"), outcomes=[asdict(x) for x in outcomes],
+                           detail={"phase": "outcomes", "statuses": [x.status for x in outcomes],
+                                   "book": self._book_brief(book)},
+                           alert=f"空票 {tp.get('asof')} 真单: " + "; ".join(
+                               f"{i.symbol} {i.side} → {x.status} {x.avg_fill_price or ''}"
+                               for (i, *_), x in zip(staged, outcomes))
+                           + ("" if not bad else " · ⚠️ 止损触发单没挂上:" + ", ".join(b["coin"] for b in bad)))
+        return {**detail, "intents": [asdict(i) for i, *_ in staged], "outcomes": [asdict(x) for x in outcomes]}
+
+    def check_short_stops(self, now: dt.datetime) -> list[str]:
+        """每分钟:空跑 = 现价 ≥ 认错线就按认错线虚拟平仓;live = 交易所上空仓没了就记平仓,仓位还在但现价已越过认错线
+        ⇒ 补一张买入减仓 IOC(触发单的后备),触发单没挂上的 15 分钟重挂一次。"""
+        book = dict(self.state.get("short_book") or {})
+        if not book or self.cfg.short_mode == "off":
+            return []
+        mids = self.venue.perp_mids()
+        hits = tickets.short_stop_breaches(book, mids)
+        asof = (self.state.get("ticket_plan") or {}).get("asof")
+        sleeve = self._s_sleeve()
+        if self.cfg.short_mode != "live":
+            if hits:
+                virt = [replace(self._ticket_intent(book[t]["coin"], BUY, book[t]["qty"], book[t]["stop_px"], sleeve,
+                                                    f"jazz_short:{t}:stop_virtual", now, book[t]["stop_px"]),
+                                order_type="trigger") for t in hits]
+                self._close_short(hits, "认错(空跑:现价 ≥ 认错线)", {t: book[t]["stop_px"] for t in hits}, now)
+                self._report_s("stop", asof=asof, intents=[asdict(i) for i in virt], detail={"hits": hits},
+                               alert="空票空跑认错: " + "; ".join(f"{book[t]['coin']} {mids.get(book[t]['coin'])} ≥ {book[t]['stop_px']}"
+                                                         for t in hits))
+            return hits
+        st = self.venue.perp_state()
+        if not st.get("ok"):
+            raise RuntimeError("永续账户状态读不到 —— 不据此记平仓")
+        positions = st.get("positions") or {}
+        gone = [t for t, b in book.items() if positions.get(b["coin"], 0.0) >= 0]
+        if gone:
+            self._close_short(gone, "交易所上已平(止损触发单成交或手动平仓)", {t: book[t].get("stop_px") for t in gone}, now)
+            self._report_s("stop", asof=asof, detail={"closed_on_venue": gone},
+                           alert="空票止损(交易所触发单)或被平: " + ", ".join(book[t]["coin"] for t in gone))
+        book = dict(self.state.get("short_book") or {})
+        halted, _why = self.halted()
+        backup = [t for t in hits if t in book]
+        if backup and not halted:
+            staged = []
+            for t in backup:
+                b = book[t]
+                qty = min(b["qty"], -positions.get(b["coin"], 0.0))
+                lim = tickets.ioc_px_perp(mids[b["coin"]], True, self.cfg.stop_slip_bps, b["sz_decimals"])
+                staged.append((self._ticket_intent(b["coin"], BUY, qty, mids[b["coin"]], sleeve,
+                                                   f"jazz_short:{t}:stop_backup", now, lim), b["coin"], qty, True, b["sz_decimals"]))
+            self._report_s("stop", asof=asof, intents=[asdict(i) for i, *_ in staged], detail={"backup_stop": backup})
+            outs = self._send_ticket_orders(staged)
+            filled = [t for t, o in zip(backup, outs) if o.status in ("filled", "partial")]
+            for t in filled:
+                if book[t].get("trigger_oid") is not None:
+                    try:
+                        self.venue.cancel(book[t]["coin"], book[t]["trigger_oid"])
+                    except Exception as e:                               # noqa: BLE001
+                        log.warning("cancel short trigger %s failed: %s", book[t]["trigger_oid"], e)
+            self._close_short(filled, "认错(主机后备 IOC)", {t: o.avg_fill_price for t, o in zip(backup, outs)}, now)
+            self._report_s("stop", asof=asof, outcomes=[asdict(o) for o in outs],
+                           detail={"phase": "outcomes", "statuses": [o.status for o in outs]},
+                           alert="空票后备认错: " + "; ".join(f"{i.symbol} → {o.status}" for (i, *_), o in zip(staged, outs)))
+        for t, b in (self.state.get("short_book") or {}).items():
+            last = b.get("trigger_retry_at")
+            if b.get("trigger_oid") is None and not halted and (
+                    not last or (now - dt.datetime.fromisoformat(last)).total_seconds() >= TRIGGER_RETRY_S):
+                nb = {**self._place_short_trigger(b, now), "trigger_retry_at": now.isoformat()}
+                book2 = dict(self.state.get("short_book") or {})
+                book2[t] = nb
+                self.state.set(short_book=book2)
+        return hits
+
+    def _maybe_short_cycle(self, now: dt.datetime) -> None:
+        tp = self.state.get("ticket_plan") or {}
+        if (self.cfg.short_mode != "off" and tp.get("ready") and isinstance(tp.get("short"), dict)
+                and tp.get("asof") == asof_for(now) and self.state.get("short_done_asof") != tp["asof"]):
+            r = self.run_short_cycle(now)
+            log.info("short cycle %s: %d entries, %d exits, %d not executable", tp["asof"], len(r["entries"]),
+                     len(r["exits"]), len(r["not_executable"]))
+
     def _maybe_ticket_cycle(self, now: dt.datetime) -> None:
         tp = self.state.get("ticket_plan") or {}
         if (self.cfg.tickets_mode != "off" and tp.get("ready") and tp.get("asof") == asof_for(now)
@@ -1123,6 +1362,8 @@ class Executor:
             "plan_asof": plan.get("asof"), "done_asof": self.state.get("done_asof"),
             "stop_px": plan.get("stop_px"), "halted": halted, "halt_why": why,
             "tickets_mode": self.cfg.tickets_mode, "ticket_book": self._book_brief(self.state.get("ticket_book") or {}),
+            "short_mode": self.cfg.short_mode, "short_book": self._book_brief(self.state.get("short_book") or {}),
+            "short_done_asof": self.state.get("short_done_asof"),
             "t25_mode": self.cfg.t25_mode, "t25_done_asof": self.state.get("t25_done_asof"),
             "ticket_plan_asof": (self.state.get("ticket_plan") or {}).get("asof"),
             "ticket_done_asof": self.state.get("ticket_done_asof"),
@@ -1136,9 +1377,12 @@ class Executor:
                          ("cycle", lambda: self._maybe_cycle(now)),
                          ("t25", lambda: self._maybe_t25_cycle(now)),
                          ("tickets", lambda: self._maybe_ticket_cycle(now)),
+                         ("shorts", lambda: self._maybe_short_cycle(now)),
                          ("stop", lambda: self._every("stop", STOP_EVERY_S, lambda: self.check_stops(now))),
                          ("ticket_stop", lambda: self._every("ticket_stop", STOP_EVERY_S,
                                                              lambda: self.check_ticket_stops(now))),
+                         ("short_stop", lambda: self._every("short_stop", STOP_EVERY_S,
+                                                            lambda: self.check_short_stops(now))),
                          ("ticket_truth", lambda: self._every("ticket_truth", STOP_EVERY_S,
                                                               lambda: self.settle_truth(now))),
                          ("heartbeat", lambda: self._every("heartbeat", HEARTBEAT_EVERY_S, lambda: self.heartbeat(now))),

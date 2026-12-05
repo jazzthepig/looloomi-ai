@@ -19,7 +19,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Optional
 
-from src.data.evaluation.house_rules import T370
+from src.data.evaluation.house_rules import T370, t370_trigger
+from src.data.evaluation.house_rules import funding_7d as _funding_7d
 
 AUTHOR = "seth:setup-watch"
 SYMBOLS = ("BTC", "ETH")
@@ -41,33 +42,9 @@ def D(s: Any) -> dt.date:
 
 # ── 纯函数 ──────────────────────────────────────────────────────────────────────
 
-def trigger_1(bars: list[dict], d: dt.date, t: Optional[float], l: Optional[float], f7: Optional[float]) -> Optional[dict]:
-    """bars:该币的日线 [{d, high, low, close}],按日升序。D 日触发 ⇒ {entry, lo20, stop};否则 None。要的数缺了也是 None。"""
-    if t is None or l is None or f7 is None or not (t < 0 and l < 0 and f7 > 0):
-        return None
-    i = next((k for k, b in enumerate(bars) if D(b["d"]) == d), None)
-    if i is None or i < LOOKBACK:
-        return None
-    prior = bars[i - LOOKBACK:i]
-    lo20 = min(float(b["low"]) for b in prior)
-    entry = float(bars[i]["close"])
-    if not entry < lo20:
-        return None
-    return {"entry": entry, "lo20": lo20, "stop": min(lo20 * STOP_ABOVE, entry * STOP_CAP)}
-
-
-def funding_7d(rows: list[dict], d: dt.date) -> Optional[float]:
-    """rows:[{funding_time, funding_rate}]。先按 UTC 日求均值,再对 [D − 6, D] 里有数的日子求均值;一天都没有 ⇒ None。"""
-    by: dict[dt.date, list[float]] = {}
-    for r in rows:
-        if r.get("funding_rate") is None:
-            continue
-        day = D(str(r["funding_time"])[:10])
-        if d - dt.timedelta(days=6) <= day <= d:
-            by.setdefault(day, []).append(float(r["funding_rate"]))
-    if not by or d not in by:
-        return None
-    return sum(sum(v) / len(v) for v in by.values()) / len(by)
+#: 触发与资金费条件 = T-370 v1 的唯一实现(12-05 起生产的空票也用它;执行层不 import 本模块 —— 规则住在 house_rules)
+trigger_1 = t370_trigger
+funding_7d = _funding_7d
 
 
 def blocked(existing: list[dict], setup: int, sym: str, d: dt.date) -> bool:

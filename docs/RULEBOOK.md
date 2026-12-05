@@ -40,9 +40,9 @@
 
 | 规则 | 现行 | 出处 |
 |---|---|---|
-| 谁开 | **⓪ short 状态:Jazz 签名(选币、档位)才开**;系统管止损 / 到期 / 上限;`flat` / `off` ⇒ 全平 | DECISIONS 11-13;T-370 |
+| 谁开 | **⓪ short 状态:Jazz 签名(选币、档位)才开**;系统管止损 / 到期 / 上限;⓪ 不再是 short(`on` / `off` / `flat`)⇒ 空票次日开盘全平;short 期间多头票照 flat 全平。**生产(12-05)**:`scripts/regime_call.py short --battlefield BTC,ETH --conviction N`(v1 只收 BTC / ETH)→ 空票 `JS:`(`regime_call.s_day`)→ 主机 `jazz_short`(`EXECUTOR_SHORT_MODE`,默认空跑;主机再守签名、合计 ≤ 30%、单张 ≤ 15%) | DECISIONS 11-13;T-370 |
 | 状态 | 线下(面板 `dist_200` < 0)· 稳定币抽(`stable_supply_30d` < 0) | T-370 v1;SETUP_REGISTRY #1 |
-| 触发 | 收盘 < 此前 20 根日线的最低价(不含当天);7 日资金费 > 0(S-886) | `setup_watch.trigger_1` |
+| 触发 | 收盘 < 此前 20 根日线的最低价(不含当天);7 日资金费 > 0(S-886) | `house_rules.t370_trigger`(空票与形态记分同一个) |
 | 认错 | 被破那一档 × 1.01,且离进场 ≤ 8% | T-370 v1 |
 | 管法 | **一次进满、不自动加仓;拿满 28 天;不提前止盈;不移保本**;冲高加仓 = Jazz 单独签名的一笔,自带止损、算进上限 | T-370 v1;S-612 / S-865 / S-874 / S-929 |
 | 尺寸 | 档位 1 / 2 / 3 = 空头总名义占账户 10 / 20 / 30%,均分到各币 | T-370 |

@@ -40,7 +40,7 @@ ARM_CORE, ARM_CORE_CHK, CORE_ARM = "RB_CORE", "RB_CORE_CHK", "core_u_replay"
 #: 每日简报读的盯盘清单 = 持有 ① 那条腿上的 D1(S-950:默认的证据指向持有 ①)。
 CHECKLIST_ARM = ARM_CORE_CHK
 #: Jazz 的 ⓪(`regime_calls`)作用到加密腿的纸面口径:off / flat ⇒ 现金;on 或没有生效的判断 ⇒ 持有 CIS select。
-Z0_OUT_STATES = ("off", "flat")
+Z0_OUT_STATES = ("off", "flat", "short")
 #: S-968:⓪ 的两条加密腿(名册 zero_chk / zero_jazz 读这里)
 ZERO_BOOK, ARM_ZERO_CHK, ARM_ZERO_JAZZ = "zero", "ZERO_CHK", "ZERO_JAZZ"
 RULE_ZERO_CHK = ("zero_chk_v1:只有加密腿 = 持有 ①(multiplier_daily.core_u_replay),按 S-928 D1 清单在场 / 现金,进出 10bp;"

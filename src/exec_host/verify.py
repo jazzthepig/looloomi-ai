@@ -47,6 +47,7 @@ BARS_NEEDED = 260                     # 取多少根日线(SMA200 + 余量)
 
 # ⓪ 签名
 RISK_MULT = {1: 1.0, 2: 1.5, 3: 2.0}  # 与 regime_call.RISK_MULT 同一张表(测试守着)
+SHORT_TIERS = (0.10, 0.20, 0.30)       # 12-05 T-370:⓪ short 的 conviction 1 / 2 / 3 ⇒ 空单合计名义占比(= house_rules.T370["tiers"],测试守着)
 MAX_RISK_MULT = 2.0
 SIGNED_FIELDS = ("state", "conviction", "battlefield", "close", "days", "note", "signed_at", "nonce")
 MAX_SIGN_SKEW_S = 300
@@ -299,3 +300,43 @@ def review(tplan: dict, bars_by_coin: dict[str, list[dict]], coin_of: dict[str, 
                "n": len(verdicts), "passed": sum(1 for v in verdicts if v["ok"]), "blocked": len(rejected),
                "verdicts": verdicts}
     return out, summary
+
+
+# ── 空票(T-370 v1,12-05)─────────────────────────────────────────────────────────────────────────────────
+def short_check(entry: dict, p: Optional[dict], why_unsigned: str) -> dict[str, Any]:
+    """一张空票能不能开:签名有效、签名里的判断是 short、币在签名的名单里、信号日在有效期内、名义占比不超过签名档位均分。"""
+    if p is None:
+        return {"ok": False, "fails": [f"空票的判断没有通过签名:{why_unsigned}"]}
+    fails = []
+    coin = str(entry.get("coin") or entry.get("symbol") or "")
+    if str(p.get("state")) != "short":
+        fails.append(f"签名里的判断是 {p.get('state')},不开空票")
+    names = p.get("battlefield") or []
+    if not _in_list(coin, names):
+        fails.append(f"{coin} 不在签名里的空单名单 {names}")
+    if not governs(p, entry.get("signal_d")):
+        fails.append(f"信号日 {entry.get('signal_d')} 不在签名判断的有效期内")
+    try:
+        want = SHORT_TIERS[int(p.get("conviction")) - 1] / max(1, len(names))
+    except (TypeError, ValueError, IndexError):
+        want = None
+    got = _f(entry.get("notional_frac"))
+    if want is None or got is None or got > want + 1e-9:
+        fails.append(f"名义占比 {got} 超过签名档位均分的 {want}")
+    return {"ok": not fails, "fails": fails}
+
+
+def short_review(splan: Optional[dict], call: Optional[dict], key_hex: Optional[str]) -> tuple[Optional[dict], dict[str, Any]]:
+    """纯函数。计划的 `short` 段 → (主机真正执行的段, 判定)。签名始终强制:没过的空票拿掉、进 `host_rejected`。
+    出场与持有不查 —— 平掉一张空票永远是允许的。"""
+    if not isinstance(splan, dict):
+        return None, {"n": 0, "note": "计划里没有 short 段"}
+    p, why_p = open_signed((call or {}).get("signed"), (call or {}).get("sig"), key_hex)
+    keep, rejected, verdicts = [], [], []
+    for e in splan.get("enter") or []:
+        v = short_check(e, p, why_p)
+        verdicts.append({"ticket_id": e.get("ticket_id"), "coin": e.get("symbol"), "ok": v["ok"], "fails": v["fails"]})
+        (keep if v["ok"] else rejected).append(e if v["ok"] else {**e, "why": "主机复核没过:" + ";".join(v["fails"])})
+    out = {**splan, "enter": keep, "host_rejected": rejected}
+    return out, {"call_signed": p is not None, "call_why": why_p or None, "n": len(verdicts),
+                 "blocked": len(rejected), "verdicts": verdicts}

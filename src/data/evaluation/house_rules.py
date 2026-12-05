@@ -103,3 +103,39 @@ def underwater(points, end=None) -> dict:
         return {"days": worst, "censored_from": None}
     e = str(end or pts[-1][0])[:10]
     return {"days": max(worst, (_dt.date.fromisoformat(e) - _dt.date.fromisoformat(open_from)).days), "censored_from": open_from}
+
+
+def t370_trigger(bars, d, t, l, f7):
+    """T-370 v1 空单的触发(**唯一实现**;12-05 起生产的空票 `regime_call.s_day` 与形态记分 `setup_watch` 都用这一个)。
+    bars = 该币日线 [{d, high, low, close}] 按日升序;D 日收盘 < 此前 `lookback` 根日线的最低价(不含 D)、面板线下
+    (t = dist_200 < 0)、稳定币抽(l = stable_supply_30d < 0)、7 日资金费 f7 > 0 ⇒ {entry, lo20, stop};否则 None。缺数也是 None。"""
+    import datetime as _dt
+    if t is None or l is None or f7 is None or not (t < 0 and l < 0 and f7 > 0):
+        return None
+    day = d if isinstance(d, _dt.date) and not isinstance(d, _dt.datetime) else _dt.date.fromisoformat(str(d)[:10])
+    i = next((k for k, b in enumerate(bars) if str(b["d"])[:10] == day.isoformat()), None)
+    n = T370["lookback"]
+    if i is None or i < n:
+        return None
+    lo20 = min(float(b["low"]) for b in bars[i - n:i])
+    entry = float(bars[i]["close"])
+    if not entry < lo20:
+        return None
+    return {"entry": entry, "lo20": lo20, "stop": min(lo20 * T370["stop_above"], entry * T370["stop_cap"])}
+
+
+def funding_7d(rows, d):
+    """T-370 的资金费条件:rows = [{funding_time, funding_rate}];先按 UTC 日求均值,再对 [D − 6, D] 里有数的日子求均值;
+    D 当天没有 ⇒ None(**唯一实现**,同上)。"""
+    import datetime as _dt
+    day = d if isinstance(d, _dt.date) and not isinstance(d, _dt.datetime) else _dt.date.fromisoformat(str(d)[:10])
+    by: dict = {}
+    for r in rows:
+        if r.get("funding_rate") is None:
+            continue
+        x = _dt.date.fromisoformat(str(r["funding_time"])[:10])
+        if day - _dt.timedelta(days=6) <= x <= day:
+            by.setdefault(x, []).append(float(r["funding_rate"]))
+    if not by or day not in by:
+        return None
+    return sum(sum(v) / len(v) for v in by.values()) / len(by)

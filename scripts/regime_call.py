@@ -78,6 +78,9 @@ def howto(key: str | None) -> str:
         "  python3 scripts/regime_call.py on  --conviction 2 --battlefield HYPE,UNI --note \"为什么\"",
         "  python3 scripts/regime_call.py off --note \"为什么\"        不开新票",
         "  python3 scripts/regime_call.py flat --note \"为什么\"       全平",
+        "  python3 scripts/regime_call.py short --battlefield BTC,ETH --conviction 2 --note \"为什么\"",
+        "        空头(T-370 v1):多头全平;名单里的币在「收盘破 20 日低 · 线下 · 稳定币抽 · 资金费为正」那天收盘后开空,",
+        "        档位 1 / 2 / 3 = 空单合计 10 / 20 / 30%,认错线 = 20 日低 × 1.01(≤ 8%),28 天到期,不提前止盈",
         sig))
 
 
@@ -128,7 +131,7 @@ def _call(method: str, path: str, api: str, body: dict | None = None):
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Jazz ⓪ 开关")
-    ap.add_argument("state", nargs="?", choices=["on", "off", "flat", "status", "brief", "keygen"])
+    ap.add_argument("state", nargs="?", choices=["on", "off", "flat", "short", "status", "brief", "keygen"])
     ap.add_argument("--show", action="store_true", help="keygen:打印密钥本身(抄进主机用)")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--conviction", type=int, default=1, choices=[1, 2, 3])

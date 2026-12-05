@@ -14,6 +14,12 @@ S-658 / S-659(10-21):R-v2 的钱在「山寨走趋势的月份拿着走趋势的
 - `conviction` 1 / 2 / 3 ⇒ 每票风险 × 1 / 1.5 / 2(主机再守 2 倍上限)。只在 on 时生效。
 - `battlefield`:HL 永续币名(PEPE 自动认成 kPEPE),最多 5 个;只在 on 时允许。
 - `close_coins`:这些币的 J 票下一轮出场(人的提前离场,记分单列)。
+- **short**(12-05,T-370 v1,Jazz「好」):这条判断 = 空头;R-v2 与多头 J 票照 flat 处理(不开、在持的下一轮出);
+  `battlefield` = 要空的币(v1 只收 BTC / ETH —— S-929 只量过这两个),`conviction` 1 / 2 / 3 ⇒ 空单合计名义
+  10 / 20 / 30%(`house_rules.T370["tiers"]`),均分到各币。空票(`JS:` 开头,`side = short`)只在状态对时开:
+  D 日收盘 < 此前 20 根日线的最低价(不含 D)、面板线下(`dist_200` < 0)且稳定币抽(`stable_supply_30d` < 0)、
+  该币 7 日资金费 > 0 —— `house_rules.t370_trigger`(与形态记分 setup_watch 同一个函数)。D + 1 开盘进;认错线 = 那个 20 日低 × 1.01、且离进场 ≤ 8%;
+  一次进满、28 天到期、不提前止盈、不移保本;⓪ 不再是 short(或这个币不在名单里)⇒ 次日开盘平(`call_ended`)。
 - `effective_d` = 提交时的 UTC 日期:管 asof ≥ effective_d 的计划(主机 effective_d + 1 日 00:45 后执行)。
   **主机一天只执行一次** —— 下午说 flat,第二天 00:45 才平;要立刻停,用一键停(halt)。
 - 默认 14 天到期,最长 60 天。到期 / 没有判断 ⇒ 系统默认(on、1 档、无战场)。
@@ -38,7 +44,11 @@ from typing import Any, Iterable, Optional
 
 log = logging.getLogger(__name__)
 
-STATES = ("on", "off", "flat")
+STATES = ("on", "off", "flat", "short")
+#: T-370 v1 空单(S-929 只量过 BTC / ETH;小币空单的规格另议,T-370 卡上 11-13 的几条)
+SHORT_COINS = ("BTC", "ETH")
+JS_PREFIX = "JS:"
+LONG_OUT_STATES = ("flat", "short")         # 这些状态下多头票(R-v2 / J)不开、在持的下一轮出
 RISK_MULT = {1: 1.0, 2: 1.5, 3: 2.0}
 MAX_RISK_MULT = 2.0
 DEFAULT_DAYS, MAX_DAYS = 14, 60
@@ -105,8 +115,14 @@ def validate_call(body: Any, hl_names: Optional[Iterable[str]], now: dt.datetime
     raw_close = body.get("close") or []
     if not isinstance(raw_bf, list) or not isinstance(raw_close, list):
         return None, why + ["battlefield / close 必须是列表"]
-    if raw_bf and state != "on":
-        why.append("战场名单只在 state = on 时有意义")
+    if raw_bf and state not in ("on", "short"):
+        why.append("战场名单只在 state = on / short 时有意义")
+    if state == "short":
+        if not raw_bf:
+            why.append("short 要给 battlefield:空哪几个币")
+        bad = [c for c in raw_bf if str(c).strip().upper() not in SHORT_COINS]
+        if bad:
+            why.append(f"空单 v1 只收 {list(SHORT_COINS)}(S-929 只量过这两个),{bad} 不收")
     if len(raw_bf) > MAX_BATTLEFIELD:
         why.append(f"战场最多 {MAX_BATTLEFIELD} 个币")
     names = list(hl_names) if hl_names is not None else None
@@ -127,7 +143,7 @@ def validate_call(body: Any, hl_names: Optional[Iterable[str]], now: dt.datetime
         return None, why
     # 签了名的判断:时间用签名里的(主机按签名里的时间算有效期,两边必须是同一个时刻)
     now = (signed_at or now).astimezone(dt.timezone.utc)
-    return {"at": now.isoformat(), "state": state, "conviction": conviction if state == "on" else 1,
+    return {"at": now.isoformat(), "state": state, "conviction": conviction if state in ("on", "short") else 1,
             "battlefield": bf, "close_coins": close, "note": note, "effective_d": now.date().isoformat(),
             "expires_at": (now + dt.timedelta(days=days)).isoformat(), "source": "jazz",
             "signed": body.get("signed") if signed_p else None, "sig": body.get("sig") if signed_p else None}, []
@@ -196,17 +212,19 @@ def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict]) -> dict:
     hold = [dict(h) for h in tplan.get("hold") or []]
     exit_ = [dict(x) for x in tplan.get("exit") or []]
     blocked: list[dict] = []
-    if state in ("off", "flat"):
+    if state in ("off", "flat", "short"):
         blocked = [{**e, "why": f"Jazz ⓪ = {state}"} for e in enter]
         enter = []
     else:
         for e in enter:
             e["risk_mult"] = mult
-    if state == "flat":
-        exit_ += [{"ticket_id": h["ticket_id"], "symbol": h.get("symbol"), "why": "flat: Jazz ⓪", "at": "today_open"}
+    if state in LONG_OUT_STATES:
+        exit_ += [{"ticket_id": h["ticket_id"], "symbol": h.get("symbol"), "why": f"{state}: Jazz ⓪", "at": "today_open"}
                   for h in hold]
         hold = []
-    for r in sorted(j_rows, key=lambda r: r["ticket_id"]):
+    # 12-05 T-370:空票单独一段(`short`)—— 只认得多头的旧主机不读这个键,不会把空票当成多头开
+    out["short"] = short_section(a, call, [r for r in j_rows if r.get("side") == "short"])
+    for r in sorted((r for r in j_rows if r.get("side") != "short"), key=lambda r: r["ticket_id"]):
         st, tid = r.get("status"), r["ticket_id"]
         if st == "pending" and _d(r.get("signal_d")) == a and state == "on":
             sf = STOP_ATR * float(r["atr14"]) / float(r["ref_close"]) if r.get("atr14") and r.get("ref_close") else None
@@ -214,18 +232,147 @@ def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict]) -> dict:
                 enter.append({"ticket_id": tid, "symbol": r["coin"], "signal_d": str(r["signal_d"])[:10],
                               "atr14": r["atr14"], "ref_close": r["ref_close"], "stop_frac": sf,
                               "risk_mult": min(float(r.get("risk_mult") or 1.0), MAX_RISK_MULT), "book": "jazz"})
-        elif st == "open" and not r.get("exit_flag") and state != "flat":
+        elif st == "open" and not r.get("exit_flag") and state not in LONG_OUT_STATES:
             hold.append({"ticket_id": tid, "symbol": r["coin"], "entry_d": str(r.get("entry_d"))[:10],
                          "paper_entry_px": r.get("entry_px"), "paper_stop_px": r.get("stop_px"),
                          "bars_held": r.get("bars_held"), "book": "jazz"})
         elif st == "open":
             exit_.append({"ticket_id": tid, "symbol": r["coin"], "at": "today_open", "book": "jazz",
-                          "why": "flat: Jazz ⓪" if state == "flat" and not r.get("exit_flag") else r.get("exit_why") or "sma20"})
+                          "why": f"{state}: Jazz ⓪" if state in LONG_OUT_STATES and not r.get("exit_flag")
+                          else r.get("exit_why") or "sma20"})
         elif st == "closed" and _d(r.get("exit_d")) and _d(r["exit_d"]) >= a - dt.timedelta(days=_CLOSED_LOOKBACK_DAYS):
             exit_.append({"ticket_id": tid, "symbol": r["coin"], "why": r.get("exit_reason"), "book": "jazz",
                           "at": str(r.get("exit_d"))[:10], "paper_exit_px": r.get("exit_px")})
     out.update(enter=enter, hold=hold, exit=exit_, blocked_by_call=blocked)
     return out
+
+
+def short_tier(call: Optional[dict]) -> float:
+    """⓪ short 的档位:conviction 1 / 2 / 3 ⇒ 空单合计名义占系统资本 10 / 20 / 30%(T-370 v1)。"""
+    from src.data.evaluation.house_rules import T370
+    try:
+        return float(T370["tiers"][int((call or {}).get("conviction") or 1) - 1])
+    except (IndexError, TypeError, ValueError):
+        return float(T370["tiers"][0])
+
+
+def short_section(asof: dt.date, call: Optional[dict], s_rows: Iterable[dict]) -> dict:
+    """纯函数。空票账本 → 主机计划的 `short` 段:今天进的(信号日 = asof 的 pending)、在持的、今天要出的。
+    主机按 `stop_ref`(被破那一档 × 1.01)与 `stop_cap`(进场 × 1.08)用自己的成交价定认错线。"""
+    from src.data.evaluation.house_rules import T370
+    state = (call or {}).get("state") or "on"
+    enter, hold, exit_ = [], [], []
+    for r in sorted(s_rows, key=lambda r: r["ticket_id"]):
+        st, tid = r.get("status"), r["ticket_id"]
+        if st == "pending" and _d(r.get("signal_d")) == asof and state == "short":
+            enter.append({"ticket_id": tid, "symbol": r["coin"], "side": "short", "signal_d": str(r["signal_d"])[:10],
+                          "ref_close": r.get("ref_close"), "lo20": r.get("lo20"),
+                          "stop_ref": float(r["lo20"]) * T370["stop_above"] if r.get("lo20") else None,
+                          "stop_cap": T370["stop_cap"], "notional_frac": r.get("notional_frac"), "book": "jazz_short"})
+        elif st == "open" and not r.get("exit_flag"):
+            hold.append({"ticket_id": tid, "symbol": r["coin"], "side": "short", "entry_d": str(r.get("entry_d"))[:10],
+                         "paper_entry_px": r.get("entry_px"), "paper_stop_px": r.get("stop_px"), "book": "jazz_short"})
+        elif st == "open":
+            exit_.append({"ticket_id": tid, "symbol": r["coin"], "side": "short", "at": "today_open", "book": "jazz_short",
+                          "why": r.get("exit_why") or "call_ended"})
+        elif st == "closed" and _d(r.get("exit_d")) and _d(r["exit_d"]) >= asof - dt.timedelta(days=_CLOSED_LOOKBACK_DAYS):
+            exit_.append({"ticket_id": tid, "symbol": r["coin"], "side": "short", "why": r.get("exit_reason"),
+                          "book": "jazz_short", "at": str(r.get("exit_d"))[:10], "paper_exit_px": r.get("exit_px")})
+    return {"rule": "T-370 v1", "state": state, "tier": short_tier(call) if state == "short" else 0.0,
+            "max_total_frac": max(T370["tiers"]), "enter": enter, "hold": hold, "exit": exit_}
+
+
+def _r_short(exit_px: float, t: dict) -> float:
+    e, s = float(t["entry_px"]), float(t["stop_px"])
+    return (e - exit_px) / (s - e) - COST * e / (s - e)
+
+
+def _close_s(t: dict, d: str, px: float, reason: str) -> dict:
+    return {**t, "status": "closed", "exit_d": d, "exit_px": px, "exit_reason": reason, "r_mult": _r_short(px, t)}
+
+
+def s_day(tickets: dict[str, dict], ind: dict[str, dict[str, dict]], day: dt.date, call: Optional[dict],
+          panel: dict[str, dict], funding: dict[str, list[dict]]) -> dict[str, dict]:
+    """纯函数。空票(T-370 v1)推进一天。panel = {d: {dist_200, stable_supply_30d}};funding = {币: funding_history 行}。"""
+    from src.data.evaluation.house_rules import T370
+    from src.data.evaluation.house_rules import funding_7d, t370_trigger as trigger_1
+    d = day.isoformat()
+    changed: dict[str, dict] = {}
+    cur = {k: dict(v) for k, v in tickets.items()}
+
+    def put(t):
+        cur[t["ticket_id"]] = t
+        changed[t["ticket_id"]] = t
+
+    state = (call or {}).get("state") or "on"
+    names = set((call or {}).get("battlefield") or []) if state == "short" else set()
+    closing = set((call or {}).get("close_coins") or [])
+    # 1. 昨天打了出场标记的,今天开盘平
+    for t in list(cur.values()):
+        b = ind.get(t["coin"], {}).get(d)
+        if t["status"] == "open" and t.get("exit_flag") and b:
+            put(_close_s(t, d, b["o"], t.get("exit_why") if t.get("exit_why") in ("human", "call_ended") else "call_ended"))
+    # 2. pending 今天开盘进:认错线 = 被破那一档 × 1.01,且离进场 ≤ 8%;开盘已在认错线之上 ⇒ 作废
+    for t in list(cur.values()):
+        b = ind.get(t["coin"], {}).get(d)
+        if t["status"] == "pending" and b and _d(t["signal_d"]) < day:
+            e = b["o"]
+            stop = min(float(t["lo20"]) * T370["stop_above"], e * T370["stop_cap"])
+            put({**t, "status": "open" if stop > e else "void", "entry_d": d, "entry_px": e, "stop_px": stop})
+    # 3. 在持的:碰到认错线(日内最高)就平,跳空按开盘;否则第 28 天收盘平。不止盈、不移保本
+    for t in list(cur.values()):
+        b = ind.get(t["coin"], {}).get(d)
+        if t["status"] != "open" or t.get("exit_flag") or not b:
+            continue
+        t = {**t, "bars_held": int(t.get("bars_held") or 0) + 1}
+        if b["h"] >= float(t["stop_px"]):
+            px = b["o"] if (d > str(t["entry_d"])[:10] and b["o"] >= float(t["stop_px"])) else float(t["stop_px"])
+            put(_close_s(t, d, px, "stop"))
+        elif (day - _d(t["entry_d"])).days >= T370["horizon_d"]:
+            put(_close_s(t, d, b["c"], "expiry"))
+        else:
+            put(t)
+    # 3b. 10 天没有日线 ⇒ 按最后收盘平
+    for t in list(cur.values()):
+        if t["status"] != "open":
+            continue
+        days = sorted(k for k in ind.get(t["coin"], {}) if k <= d)
+        if days and _d(days[-1]) < day - dt.timedelta(days=NO_DATA_DAYS - 1):
+            put(_close_s(t, days[-1], ind[t["coin"]][days[-1]]["c"], "no_data"))
+    # 3c. ⓪ 不再是 short / 这个币不在名单里 / 人点名离场 ⇒ 次日开盘平;没进场的 pending 作废
+    for t in list(cur.values()):
+        out = t["coin"] not in names
+        if t["status"] == "open" and not t.get("exit_flag") and (out or t["coin"] in closing):
+            put({**t, "exit_flag": True, "exit_why": "human" if (not out and t["coin"] in closing) else "call_ended"})
+        elif t["status"] == "pending" and out:
+            put({**t, "status": "void", "exit_why": "call_ended"})
+    # 4. 新票:⓪ = short、币在名单里、这个币没有 pending / open 的空票、D 日 T-370 v1 触发(house_rules.t370_trigger,与 setup_watch 同一个函数)
+    if names:
+        busy = {t["coin"] for t in cur.values() if t["status"] in ("pending", "open")}
+        p = panel.get(d) or {}
+        frac = short_tier(call) / max(1, len(names))
+        for coin in sorted(names):
+            b = ind.get(coin, {}).get(d)
+            if coin in busy or coin in closing or not b:
+                continue
+            bars = [{"d": k, "high": v["h"], "low": v["l"], "close": v["c"]} for k, v in sorted(ind[coin].items()) if k <= d]
+            hit = trigger_1(bars, day, p.get("dist_200"), p.get("stable_supply_30d"), funding_7d(funding.get(coin) or [], day))
+            if not hit:
+                continue
+            put({"ticket_id": f"{JS_PREFIX}{coin}:{d}", "coin": coin, "call_id": call["id"], "signal_d": d, "side": "short",
+                 "atr14": b["atr14"], "ref_close": b["c"], "lo20": hit["lo20"], "notional_frac": round(frac, 6),
+                 "risk_mult": 1.0, "status": "pending", "bars_held": 0, "exit_flag": False, "sma_armed": False})
+    return changed
+
+
+def short_inputs_missing(day: dt.date, coins: Iterable[str], panel: dict[str, dict],
+                         funding: dict[str, list[dict]]) -> list[str]:
+    """纯函数。⓪ = short 的那一天要判触发,缺什么(缺了就不推进 —— 推过去那一天的触发就永远判不了)。"""
+    from src.data.evaluation.house_rules import funding_7d
+    d = day.isoformat()
+    miss = [f"{d} 面板 {k}" for k in ("dist_200", "stable_supply_30d") if (panel.get(d) or {}).get(k) is None]
+    miss += [f"{d} {c} 资金费" for c in sorted(coins) if funding_7d(funding.get(c) or [], day) is None]
+    return miss
 
 
 # ── J 票状态机(与 r_tickets_scan 逐步同序)──────────────────────────────────────────────────────────────
@@ -301,8 +448,8 @@ def j_day(tickets: dict[str, dict], ind: dict[str, dict[str, dict]], day: dt.dat
     state = (call or {}).get("state") or "on"
     closing = set((call or {}).get("close_coins") or [])
     for t in list(cur.values()):
-        if t["status"] == "open" and not t.get("exit_flag") and (state == "flat" or t["coin"] in closing):
-            put({**t, "exit_flag": True, "exit_why": "flat" if state == "flat" else "human"})
+        if t["status"] == "open" and not t.get("exit_flag") and (state in LONG_OUT_STATES or t["coin"] in closing):
+            put({**t, "exit_flag": True, "exit_why": "flat" if state in LONG_OUT_STATES else "human"})
     # 4. 战场:on 时,没有 pending / open J 票的币开一张(信号日 = 今天,明天开盘进)
     if call and state == "on":
         busy = {t["coin"] for t in cur.values() if t["status"] in ("pending", "open")}
@@ -317,13 +464,17 @@ def j_day(tickets: dict[str, dict], ind: dict[str, dict[str, dict]], day: dt.dat
 
 
 def j_scan_days(tickets: dict[str, dict], ind: dict[str, dict[str, dict]], calls: list[dict], d_from: dt.date,
-                d_to: dt.date) -> tuple[dict[str, dict], dt.date]:
-    """纯函数。从 d_from 推到 d_to(含);返回 (改过的票, 推进到的最后一天)。"""
+                d_to: dt.date, panel: Optional[dict] = None, funding: Optional[dict] = None) -> tuple[dict[str, dict], dt.date]:
+    """纯函数。从 d_from 推到 d_to(含);返回 (改过的票, 推进到的最后一天)。多头票走 `j_day`,空票(side = short)走 `s_day`。"""
     cur = {k: dict(v) for k, v in tickets.items()}
     changed: dict[str, dict] = {}
     day, last = d_from, d_from - dt.timedelta(days=1)
     while day <= d_to:
-        ch = j_day(cur, ind, day, governing_call(calls, day))
+        c = governing_call(calls, day)
+        ch = j_day({k: v for k, v in cur.items() if v.get("side") != "short"}, ind, day, c)
+        cur.update(ch)
+        changed.update(ch)
+        ch = s_day({k: v for k, v in cur.items() if v.get("side") == "short"}, ind, day, c, panel or {}, funding or {})
         cur.update(ch)
         changed.update(ch)
         last = day
@@ -463,10 +614,35 @@ async def run_j_scan(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     rows = await read_j_tickets()
     live = {r["ticket_id"]: r for r in rows if r.get("status") in ("pending", "open")}
     coins = {r["coin"] for r in live.values()}
+    short_days: dict[dt.date, set] = {}
     for day in (d_from + dt.timedelta(days=k) for k in range((d_to - d_from).days + 1)):
         c = governing_call(calls, day)
-        if c and c.get("state") == "on":
+        if c and c.get("state") in ("on", "short"):
             coins |= set(c.get("battlefield") or [])
+        if c and c.get("state") == "short":
+            short_days[day] = set(c.get("battlefield") or [])
+    # T-370 v1 的触发要面板状态与资金费:⓪ = short 的日子缺了 ⇒ 推到缺的前一天为止(下一轮再判,不跳过)
+    panel: dict[str, dict] = {}
+    funding: dict[str, list[dict]] = {}
+    if short_days:
+        lo = min(short_days) - dt.timedelta(days=7)
+        st_rows = await _read_all("state_daily", {"select": "d,feature,value", "entity": "eq.panel",
+                                                  "feature": "in.(dist_200,stable_supply_30d)", "d": f"gte.{lo.isoformat()}",
+                                                  "order": "d.asc"})
+        for r in st_rows:
+            if r.get("value") is not None:
+                panel.setdefault(str(r["d"])[:10], {})[r["feature"]] = float(r["value"])
+        for coin in sorted(set().union(*short_days.values())):
+            funding[coin] = await _read_all("funding_history", {"select": "funding_time,funding_rate", "venue": "eq.binance_perp",
+                                                                "symbol": f"eq.{coin}", "funding_time": f"gte.{lo.isoformat()}",
+                                                                "order": "funding_time.asc"})
+        for day in sorted(short_days):
+            miss = short_inputs_missing(day, short_days[day], panel, funding)
+            if miss:
+                d_to = day - dt.timedelta(days=1)
+                if d_to < d_from:
+                    return {"status": "ok", "reason": f"等 T-370 的输入:{'; '.join(miss)}", "last_d": last.isoformat() if last else None}
+                break
     ind: dict[str, dict] = {}
     if coins:
         try:
@@ -477,12 +653,13 @@ async def run_j_scan(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         missing = sorted(k for k in coins if not ind.get(k) or d_to.isoformat() not in ind[k])
         if missing and live and any(live[t]["coin"] in missing for t in live):
             return {"status": "refused", "reason": f"在持 J 票的币 {missing} 在 {d_to} 没有日线,停在 {last}"}
-    changed, done = j_scan_days(live, ind, calls, d_from, d_to)
+    changed, done = j_scan_days(live, ind, calls, d_from, d_to, panel, funding)
     if changed:
         cols = ("ticket_id", "coin", "call_id", "signal_d", "atr14", "ref_close", "risk_mult", "status", "entry_d",
                 "entry_px", "stop_px", "bars_held", "exit_flag", "sma_armed", "exit_why", "exit_d", "exit_px",
-                "exit_reason", "r_mult")
-        up = [{k: t.get(k) for k in cols} | {"updated_at": now.isoformat()} for t in changed.values()]
+                "exit_reason", "r_mult", "notional_frac", "lo20")
+        up = [{k: t.get(k) for k in cols} | {"side": t.get("side") or "long", "updated_at": now.isoformat()}
+              for t in changed.values()]
         w = await supabase_upsert_table("j_tickets", up, on_conflict="ticket_id")
         if not w:
             return {"status": "error", "reason": f"j_tickets 写不进去:{getattr(w, 'why', '')}"}

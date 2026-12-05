@@ -234,9 +234,10 @@ def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Over
     if not lo <= exp <= hi:
         why.append(f"敞口 {exp:.2f} 超出 [{lo}, {hi}],截到边界")
         exp = min(hi, max(lo, exp))
-    if zstate == "flat":
+    if zstate in ("flat", "short"):
         exp = 0.0
-        why.append(f"⓪ flat(Jazz 判断 {(zero or {}).get('id')})⇒ 敞口 0:全部进现金袖")
+        why.append(f"⓪ {zstate}(Jazz 判断 {(zero or {}).get('id')})⇒ 敞口 0:全部进现金袖"
+                   + ("(空单在 J 票 / 主机的空票那一本,不在这里)" if zstate == "short" else ""))
     elif zstate == "off" or red_flag:
         tag = f"⓪ off(Jazz 判断 {(zero or {}).get('id')})" if zstate == "off" else "大盘红旗(① 面板跌破 200 日线)"
         if exp > 1.0:

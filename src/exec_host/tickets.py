@@ -242,14 +242,15 @@ def stop_breaches(book: dict[str, dict], mids: dict[str, float]) -> list[str]:
             if b.get("stop_px") and mids.get(b["coin"]) and mids[b["coin"]] <= b["stop_px"]]
 
 
-def close_fills(fills: list[dict], coin: str, since_ms: int, oid: Any = None) -> Optional[dict[str, float]]:
+def close_fills(fills: list[dict], coin: str, since_ms: int, oid: Any = None,
+                direction: str = "close long") -> Optional[dict[str, float]]:
     """交易所上「我们没发的那次平仓」的真实成交(Book of Truth:止损按实际成交价记,不按止损线假设)。
 
     先找同一订单号(触发单触发后沿用原 oid);没有就取该币自进场以来所有 `Close Long` 成交。返回成交量加权均价、
     数量、手续费(USDC;以币计价的按成交价折算)、笔数;一笔都没有 ⇒ None。"""
     rows = [f for f in fills or [] if f.get("coin") == coin and (_f(f.get("time")) or 0) >= since_ms]
     mine = [f for f in rows if oid is not None and f.get("oid") == oid]
-    use = mine or [f for f in rows if str(f.get("dir") or "").lower() == "close long"]
+    use = mine or [f for f in rows if str(f.get("dir") or "").lower() == direction]
     sz = sum(_f(f.get("sz")) or 0.0 for f in use)
     if not use or sz <= 0:
         return None
@@ -257,3 +258,91 @@ def close_fills(fills: list[dict], coin: str, since_ms: int, oid: Any = None) ->
     fee = sum((_f(f.get("fee")) or 0.0) * (1.0 if (f.get("feeToken") or "USDC") == "USDC" else (_f(f.get("px")) or 0.0))
               for f in use)
     return {"px": px, "sz": sz, "fee": fee, "n": float(len(use))}
+
+
+# ── 空票(T-370 v1,12-05;Jazz 签的 ⓪ short)──────────────────────────────────────────────────────────────
+#: 主机这一侧再守一次:空单合计名义 ≤ 净值 × 30%(T-370 档位的最高一档),单张 ≤ 净值 × 15%
+SHORT_MAX_TOTAL_FRAC = 0.30
+SHORT_MAX_TICKET_FRAC = 0.15
+
+
+def short_stop_px(fill_px: float, stop_ref: Optional[float], stop_cap: Optional[float], sz_decimals: int) -> Optional[float]:
+    """空票的认错线 = min(被破那一档 × 1.01, 成交价 × 1.08);不在成交价之上(开盘已越过认错线)⇒ None(不该进)。"""
+    cap = fill_px * float(stop_cap or 1.08)
+    s = round_px_perp(min(float(stop_ref), cap) if stop_ref else cap, sz_decimals)
+    return s if s > fill_px else None
+
+
+def short_trigger_order(stop_px: float, sz_decimals: int) -> tuple[float, dict]:
+    """空票的减仓止损触发单(买入方向):(限价, order_type)。触发后按市价,限价是滑点上限(认错线之上 10%)。"""
+    return (round_px_perp(stop_px * (1 + TRIGGER_LIMIT_SLIP), sz_decimals),
+            {"trigger": {"triggerPx": stop_px, "isMarket": True, "tpsl": "sl"}})
+
+
+def short_actions(splan: Optional[dict], book: dict[str, dict], positions: dict[str, float], mids: dict[str, float],
+                  szd: dict[str, int], equity: float, done: set[str]) -> dict[str, Any]:
+    """纯函数。计划的 `short` 段 + 主机的空票账 + 交易所仓位(空跑 = 账上的虚拟仓位,空为负)→ 今天要做的事。不下单。
+    计划没有 `short` 段 / 没 ready ⇒ 只认「交易所上已平」,不开不平(与多头票的 ready = False 同一个意思)。"""
+    closed_on_venue, exits, entries, not_exec = [], [], [], []
+    for tid, b in sorted(book.items()):
+        if positions.get(b["coin"], 0.0) >= 0:
+            closed_on_venue.append({"ticket_id": tid, "coin": b["coin"], "stop_px": b.get("stop_px")})
+    gone = {c["ticket_id"] for c in closed_on_venue}
+    if not isinstance(splan, dict) or not splan.get("ready"):
+        return {"closed_on_venue": closed_on_venue, "exits": [], "entries": [], "not_executable": [], "guard_only": True}
+    hold = {h["ticket_id"] for h in splan.get("hold") or []}
+    why_exit = {x["ticket_id"]: x.get("why") for x in splan.get("exit") or []}
+    for tid, b in sorted(book.items()):
+        if tid in gone or tid in hold:
+            continue
+        exits.append({"ticket_id": tid, "coin": b["coin"], "qty": min(b["qty"], -positions.get(b["coin"], 0.0)),
+                      "why": why_exit.get(tid) or "不在计划的持有单里"})
+    gone |= {x["ticket_id"] for x in exits}
+    held = {b["coin"] for t, b in book.items() if t not in gone}
+    total_cap = equity * min(SHORT_MAX_TOTAL_FRAC, float(splan.get("max_total_frac") or SHORT_MAX_TOTAL_FRAC))
+    gross = sum(b["qty"] * (mids.get(b["coin"]) or b.get("entry_px") or 0.0) for t, b in book.items() if t not in gone)
+    for e in splan.get("enter") or []:
+        tid = e["ticket_id"]
+        if tid in book or tid in done:
+            continue
+        coin = resolve_coin(e.get("symbol") or "", szd)
+        mid = mids.get(coin) if coin else None
+        if coin is None:
+            not_exec.append({**e, "why": "HL 上没有这个永续"})
+            continue
+        if coin in held:
+            not_exec.append({**e, "coin": coin, "why": "同一个币已有一张空票"})
+            continue
+        if positions.get(coin, 0.0) > 0:
+            not_exec.append({**e, "coin": coin, "why": "同一个币上有多头仓位 —— 不在同一个币上对冲开空"})
+            continue
+        if not mid:
+            not_exec.append({**e, "coin": coin, "why": "现价读不到"})
+            continue
+        est = short_stop_px(mid, e.get("stop_ref"), e.get("stop_cap"), szd[coin])
+        if est is None:
+            not_exec.append({**e, "coin": coin, "mid": mid, "why": f"现价 {mid} 已在认错线 {e.get('stop_ref')} 之上 —— 不进"})
+            continue
+        nf = min(max(float(e.get("notional_frac") or 0.0), 0.0), SHORT_MAX_TICKET_FRAC)
+        notional = equity * nf
+        qty = round_size_down(notional / mid, szd[coin])
+        n = qty * mid
+        if n < MIN_NOTIONAL_USD:
+            not_exec.append({**e, "coin": coin, "mid": mid, "why": f"名义 ${n:.2f} 低于 HL 最小名义额 ${MIN_NOTIONAL_USD:.0f}"})
+            continue
+        if gross + n > total_cap + 1e-9:
+            not_exec.append({**e, "coin": coin, "mid": mid,
+                             "why": f"空单合计名义会到 ${gross + n:.0f},超过净值 × {total_cap / equity if equity else 0:.0%} = ${total_cap:.0f}"})
+            continue
+        entries.append({**e, "coin": coin, "mid": mid, "sz_decimals": szd[coin], "qty": qty, "notional": round(n, 2),
+                        "notional_frac": nf, "est_stop_px": est})
+        gross += n
+        held.add(coin)
+    return {"closed_on_venue": closed_on_venue, "exits": exits, "entries": entries, "not_executable": not_exec,
+            "guard_only": False, "total_cap_usd": round(total_cap, 2)}
+
+
+def short_stop_breaches(book: dict[str, dict], mids: dict[str, float]) -> list[str]:
+    """现价 ≥ 认错线的空票(后备止损 / 空跑的虚拟止损)。"""
+    return [tid for tid, b in sorted(book.items())
+            if b.get("stop_px") and mids.get(b["coin"]) and mids[b["coin"]] >= b["stop_px"]]

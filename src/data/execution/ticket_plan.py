@@ -52,6 +52,8 @@ def cap_on(d: dt.date) -> int:
 #: 每票风险 = 净值 × L × risk_frac,名义合计 ≤ 净值 × L。默认 1(不加);改它是 Jazz 的决定(Railway 环境变量)。
 MAX_PORTFOLIO_LEVERAGE = 5.0
 TICKET_SLEEVE_FOR_MODE = {"dry_run": "r_v2_host_dry", "live": "r_v2_live"}
+#: 12-05 T-370:Jazz 签的空票在主机上的 sleeve(`EXECUTOR_SHORT_MODE`,默认空跑)
+SHORT_SLEEVE_FOR_MODE = {"dry_run": "jazz_short_host_dry", "live": "jazz_short_live"}
 _CLOSED_LOOKBACK_DAYS = 5          # 最近几天关掉的票都列进 exit(主机可能晚几天才看到)
 
 
@@ -140,6 +142,12 @@ def scale_to_system(plan: dict[str, Any], system_capital: float, host_raw_equity
     for k in ("risk_frac", "gross_cap_frac", "crypto_gross_cap_frac"):
         if out.get(k) is not None:
             out[k] = round(float(out[k]) * s, 6)
+    if isinstance(out.get("short"), dict):              # 12-05 T-370:空票的名义占比同样按系统资本缩
+        sh = dict(out["short"])
+        sh["enter"] = [{**e, "notional_frac": round(float(e["notional_frac"]) * s, 6)} if e.get("notional_frac") is not None
+                       else e for e in sh.get("enter") or []]
+        sh["max_total_frac"] = round(float(sh.get("max_total_frac") or 0.0) * s, 6)
+        out["short"] = sh
     out["system_capital"] = {"system_capital_usd": round(float(system_capital), 2), "host_equity_basis_usd": round(basis, 2),
                              "scale": round(s, 4),
                              "why": "主账户里有 Jazz 的手动交易(12-04):每票风险 / 名义上限 / 加密总敞口上限按系统子账缩放"}
@@ -233,5 +241,6 @@ async def load_ticket_plan(asof: str, risk_frac: Optional[float] = None,
         plan["system_capital"]["source"] = _src
     except Exception as e:                                       # noqa: BLE001
         plan = {**plan, "enter": [], "skipped_system_capital": plan.get("enter") or [],
+                "short": {**(plan.get("short") or {}), "enter": []},
                 "system_capital": {"why": f"系统资本读不到 —— 这一轮不开新票:{type(e).__name__}: {str(e)[:160]}"}}
     return plan

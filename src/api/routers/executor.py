@@ -52,7 +52,9 @@ REPORT_KEYS = frozenset({"mode", "kind", "host", "asof", "intents", "outcomes", 
 #: 三本账:X1V 现货(没有 book 字段 = x1v,向后兼容)、R-v2 单票(HL 永续)、T25 的黄金 / 股票腿(HL 现货,10-30)。
 #: sleeve 按 (book, mode) 定,互不串
 from src.exec_host.legs import LEG_TOKENS as _T25_LEGS, SLEEVES as _T25_SLEEVES  # noqa: E402
-SLEEVES = {"x1v": SLEEVE_FOR_MODE, "r_v2": TICKET_SLEEVE_FOR_MODE, "t25": _T25_SLEEVES}
+from src.data.execution.ticket_plan import SHORT_SLEEVE_FOR_MODE  # noqa: E402
+#: 12-05 T-370:Jazz 签的空票(HL 永续),单独一本账
+SLEEVES = {"x1v": SLEEVE_FOR_MODE, "r_v2": TICKET_SLEEVE_FOR_MODE, "t25": _T25_SLEEVES, "jazz_short": SHORT_SLEEVE_FOR_MODE}
 _PERP_COIN = re.compile(r"^[A-Za-z0-9]{1,20}$")
 MAX_ROWS = 50
 LOOP_NAME = "executor_host"
@@ -107,7 +109,7 @@ def vet_report(body: Any) -> tuple[Optional[dict], list[str]]:
             why.append(f"intents[{k}] side {row.get('side')!r}")
         if book == "x1v" and row.get("symbol") not in SPOT_TOKENS:
             why.append(f"intents[{k}] symbol {row.get('symbol')!r} 不在 {sorted(SPOT_TOKENS)}")
-        if book == "r_v2" and not _PERP_COIN.match(str(row.get("symbol") or "")):
+        if book in ("r_v2", "jazz_short") and not _PERP_COIN.match(str(row.get("symbol") or "")):
             why.append(f"intents[{k}] symbol {row.get('symbol')!r} 不是 HL 永续币名")
         if book == "t25" and row.get("symbol") not in _T25_LEGS:
             why.append(f"intents[{k}] symbol {row.get('symbol')!r} 不在 {sorted(_T25_LEGS)}")
