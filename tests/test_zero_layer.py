@@ -95,3 +95,17 @@ def test_registry_reads_filtered_arms_separately(monkeypatch):
     monkeypatch.setattr(R, "core_nav", no_core)
     navs, _ = asyncio.run(R.load_navs())
     assert ("forward_book_nav", "eq.zero") in seen and float(navs["zero_chk"].iloc[-1]) == 1.01
+
+
+def test_db_checks_accept_every_pod_role_and_ruler():
+    """12-06:S-968 加了 role / ruler = zero,库里 decision_pods_daily 的 check 没跟上 ⇒ 决策记录 12-04 / 05 每小时 400。
+    钉住:最近一次定义这两个 check 的迁移,要收下 pods.ROLES / RULERS 的每一个值。"""
+    import re
+    migs = sorted((ROOT / "migrations").glob("*.sql"))
+    for name, values in (("decision_pods_daily_role_check", P.ROLES), ("decision_pods_daily_ruler_check", P.RULERS)):
+        last = [m for m in migs if f"add constraint {name}" in m.read_text(encoding="utf-8")][-1]
+        body = last.read_text(encoding="utf-8")
+        seg = body[body.index(f"add constraint {name}"):]
+        seg = seg[:seg.index(";")]
+        got = set(re.findall(r"'([a-z_]+)'::text", seg))
+        assert set(values) <= got, f"{last.name}: {name} 少了 {sorted(set(values) - got)}"
