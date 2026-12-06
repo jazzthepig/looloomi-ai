@@ -78,6 +78,8 @@ def _wire(monkeypatch, cis, feats, eq, gold):
             return [{"d": d.date().isoformat(), "nav": float(v)} for d, v in cis.items()]
         if tail.startswith("state_daily"):
             return feats
+        if tail.startswith("allocation_nav_daily"):                     # 12-06 第 5 步孪生:风险台纸面 NAV
+            return [{"d": d.date().isoformat(), "nav": 1.0 + 0.001 * i} for i, d in enumerate(cis.index) if d >= pd.Timestamp(cd.START)]
         if tail.startswith("multiplier_daily"):
             assert f"arm=eq.{cd.CORE_ARM}" in tail
             return [{"d": d.date().isoformat(), "nav": float(v) * 1.01} for d, v in cis.items()]
@@ -132,7 +134,8 @@ def test_writes_both_arms_append_only_and_the_weekly_checklist(monkeypatch):
     ref, _ = fa.dynamic_mix_nav({"crypto": c, "equity": eq, "gold": gold}, lambda h, d: fa.rb_weights(h, dict(fa.BASE_T25)),
                                 reb=fb.FLEX_REB_DAYS, cost=fb.COST_CRYPTO, start=pd.Timestamp(cd.START))   # 配比 = 生产 RB_T25,不是固定 T25
     assert all(abs(nav[(cd.ARM_HOLD, d.date().isoformat())] - v) < 1e-12 for d, v in ref.items() if d <= pd.Timestamp("2026-12-15"))
-    assert {a for a, _ in nav} == {cd.ARM_HOLD, cd.ARM_CHK, cd.ARM_Z0, cd.ARM_CORE, cd.ARM_CORE_CHK}   # 基准臂(持有 ①)与它的清单臂也在
+    assert {a for a, _ in nav} == {cd.ARM_HOLD, cd.ARM_CHK, cd.ARM_Z0, cd.ARM_CORE, cd.ARM_CORE_CHK, cd.ARM_DESK}   # 基准臂、清单臂、第 5 步孪生
+    assert max(d for a, d in nav if a == cd.ARM_DESK) <= "2026-12-14"                            # 风险台只用已冻结的(cutoff − 1)
     assert {h['arm'] for t_, h in written if t_ == 'forward_book_holdings'} == {cd.ARM_CHK, cd.ARM_CORE_CHK} and cd.CHECKLIST_ARM == cd.ARM_CORE_CHK
     z0 = {d: v for (a, d), v in nav.items() if a == cd.ARM_Z0}
     hold = {d: v for (a, d), v in nav.items() if a == cd.ARM_HOLD}

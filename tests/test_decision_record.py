@@ -1,6 +1,8 @@
 """交易决策记录(整体交易升级第 1 步):每本 paper 书 / 每条真钱腿一行,写明风险台、状态、真钱由谁定;读不到写明。"""
 from __future__ import annotations
 
+import pytest
+
 import sys
 from pathlib import Path
 
@@ -129,6 +131,18 @@ def test_loop_endpoint_and_liveness_are_wired():
     assert '@router.get("/internal/decision/today")' in (ROOT / "src/api/routers/executor.py").read_text(encoding="utf-8")
     from src.api.liveness import LIVENESS_SLOS
     assert DR.LOOP_NAME in LIVENESS_SLOS
+
+
+def test_step5_twin_compares_on_the_same_last_day_and_names_who_decides():
+    fw = [{"arm": "RB_DESK", "d": "2026-11-30", "nav": 1.0}, {"arm": "RB_DESK", "d": "2026-12-04", "nav": 0.99},
+          {"arm": "RB_CORE", "d": "2026-11-30", "nav": 1.0}, {"arm": "RB_CORE", "d": "2026-12-04", "nav": 0.95},
+          {"arm": "RB_CORE", "d": "2026-12-05", "nav": 0.94}]
+    sysn = [{"d": "2026-11-30", "nav": 0.73}, {"d": "2026-12-05", "nav": 0.7325}]
+    t = DR.step5_twin(fw, sysn, "2026-11-30")
+    assert t["end"] == "2026-12-04"                                   # 风险台晚两天 ⇒ 都比到 12-04
+    assert t["ret"]["RB_DESK"] == pytest.approx(-0.01) and t["ret"]["RB_CORE"] == pytest.approx(-0.05)
+    assert t["ret"]["RB_CORE_CHK"] is None and "要 Jazz 签" in t["line"] and "跟风险台 -1.0%" in t["line"]
+    assert DR.step5_twin([], [], "2026-11-30")["line"] is None
 
 
 if __name__ == "__main__":

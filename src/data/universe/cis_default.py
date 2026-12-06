@@ -22,6 +22,9 @@ book = `cis_default`,臂(都从 START 收盘起,只追加、写过不改):
 - **ZERO_JAZZ**:① × Jazz 的 ⓪(`call_position`:off / flat ⇒ 现金,其余持有)。
 都从 START 收盘起 = 1。名册 `zero_chk` / `zero_jazz`(pod 角色 zero:永不从 ① 拨钱,动手是 Jazz 的签)。
 
+**第 5 步纸面孪生(12-06)**:臂 `RB_DESK` = 同一个 RB 账户,加密腿 = 中心风险台纸面 NAV(只用已冻结的行,晚两天)——
+「真钱跟风险台」签字之前,它与 RB_CORE / RB_CORE_CHK / 真钱系统子账并排前向。
+
 判活:`select arm, min(d), max(d), count(*) from forward_book_nav where book in ('cis_default', 'zero') group by arm`;
 ③ 每小时循环 `_multiplier_loop` 的 detail 里 `tom_trader.cis_default`。台账:「③ 默认改为 CIS select」「2025 – 26 诊断更正」。
 """
@@ -41,6 +44,11 @@ ARM_CORE, ARM_CORE_CHK, CORE_ARM = "RB_CORE", "RB_CORE_CHK", "core_u_replay"
 CHECKLIST_ARM = ARM_CORE_CHK
 #: Jazz 的 ⓪(`regime_calls`)作用到加密腿的纸面口径:off / flat ⇒ 现金;on 或没有生效的判断 ⇒ 持有 CIS select。
 Z0_OUT_STATES = ("off", "flat", "short")
+#: 12-06 第 5 步的纸面孪生(「真钱跟风险台」签字之前的前向对照):同一个 RB 账户,加密腿 = 中心风险台的纸面 NAV
+#: (`allocation_nav_daily`:① × 敞口 + 现金袖,含 Jazz 的 ⓪)。风险台 d ≤ 今天 − 2 才冻结 ⇒ 只用已冻结的日子(晚两天,不改写)。
+ARM_DESK = "RB_DESK"
+RULE_DESK = ("cis_default_desk_v1:同 RB_CORE,加密腿 = 中心风险台纸面 NAV(allocation_nav_daily,l3-v4:① × 敞口 + 现金袖,⓪ flat / short ⇒ 0);"
+             "只用 d ≤ cutoff − 1 的已冻结行;第 5 步「真钱跟风险台」的纸面孪生")
 #: S-968:⓪ 的两条加密腿(名册 zero_chk / zero_jazz 读这里)
 ZERO_BOOK, ARM_ZERO_CHK, ARM_ZERO_JAZZ = "zero", "ZERO_CHK", "ZERO_JAZZ"
 RULE_ZERO_CHK = ("zero_chk_v1:只有加密腿 = 持有 ①(multiplier_daily.core_u_replay),按 S-928 D1 清单在场 / 现金,进出 10bp;"
@@ -176,6 +184,13 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
         wk_core = chk_weekly(core, stable, taker)
         core_chk = leg_nav(core, chk_position(core.index, wk_core))
         legs += [(ARM_CORE, core, RULE_CORE), (ARM_CORE_CHK, core_chk, RULE_CORE_CHK)]
+    desk_rows = await fb._get_all(f"allocation_nav_daily?select=d,nav&d=gte.{START}&order=d")
+    desk = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in desk_rows if r.get("nav")}, dtype=float)
+    desk = desk[desk.index <= ts - pd.Timedelta(days=1)]                  # 风险台 d ≤ 今天 − 2 才冻结
+    if len(desk) >= 2:
+        legs.append((ARM_DESK, desk, RULE_DESK))
+    else:
+        notes.append(f"{ARM_DESK}: 风险台纸面 NAV 在 {START} 之后不足两天(已冻结的),这一轮不写")
     zero_legs = []                                     # S-968:⓪ 的两条加密腿(不混配比,与 ① 直接可比)
     if wk_core:
         zero_legs.append((ARM_ZERO_CHK, from_start(core_chk, pd.Timestamp(START)), RULE_ZERO_CHK))

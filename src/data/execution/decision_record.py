@@ -275,6 +275,29 @@ def pod_views(navs: dict, books: list[Any], d: str) -> dict[str, dict]:
     return out
 
 
+def step5_twin(fw_rows: list[dict], system_rows: list[dict], start: str) -> dict:
+    """纯函数。forward_book_nav(cis_default 的 RB_DESK / RB_CORE / RB_CORE_CHK)+ 真钱系统子账 → 自 start 起各自的收益,
+    比在**同一个最后日期**(取几条里最晚的共同日;风险台晚两天)。少于两点 ⇒ 那一条 None。"""
+    from src.data.universe.cis_default import ARM_CORE, ARM_CORE_CHK, ARM_DESK
+    series: dict[str, dict[str, float]] = {}
+    for r in fw_rows:
+        series.setdefault(r["arm"], {})[str(r["d"])[:10]] = float(r["nav"])
+    series["system"] = {str(r["d"])[:10]: float(r["nav"]) for r in system_rows}
+    names = {ARM_DESK: "跟风险台", ARM_CORE: "持有 ①", ARM_CORE_CHK: "① + 清单", "system": "真钱系统"}
+    have = [k for k in names if len(series.get(k) or {}) >= 2]
+    if not have:
+        return {"start": start, "end": None, "ret": {}, "line": None}
+    end = min(max(series[k]) for k in have)
+    ret: dict[str, Optional[float]] = {}
+    for k in names:
+        s = {x: v for x, v in (series.get(k) or {}).items() if start <= x <= end}
+        ret[k] = (s[max(s)] / s[min(s)] - 1.0) if len(s) >= 2 else None
+    parts = [f"{names[k]} {ret[k] * 100:+.1f}%" for k in names if ret[k] is not None]
+    return {"start": start, "end": end, "ret": ret,
+            "line": f"第 5 步纸面孪生(同一个 RB 账户,自 {start} 到 {end}):" + " · ".join(parts)
+                    + "。「跟风险台」= 加密腿换成风险台纸面 NAV;真钱仍由规则定,切换要 Jazz 签"}
+
+
 # ── 读库 / 写库 ─────────────────────────────────────────────────────────────
 
 async def benchmark_levels(start: str = "2026-09-01") -> dict:
@@ -344,6 +367,18 @@ async def run_once(d: Optional[str] = None) -> dict[str, Any]:
         day["real_money"]["benchmark"] = benchmark_block(await benchmark_levels(), d)
     except Exception as e:                                       # noqa: BLE001 — 读不到就写读不到
         day["notes"].append(f"基准归因读不到:{type(e).__name__}: {str(e)[:120]}")
+    try:                                                         # 12-06:第 5 步的纸面孪生 —— 同一个 RB 账户换不同的加密腿
+        from src.data.accounting.system_account import system_nav_rows
+        from src.data.universe.cis_default import ARM_CORE, ARM_CORE_CHK, ARM_DESK, BOOK, START
+        fw = await _read_all("forward_book_nav", {"select": "arm,d,nav", "book": f"eq.{BOOK}",
+                                                  "arm": f"in.({ARM_DESK},{ARM_CORE},{ARM_CORE_CHK})", "d": f"lte.{d}", "order": "d.asc"})
+        sysn = await system_nav_rows(START)
+        twin = step5_twin(fw, [r for r in sysn if r["d"] <= d], START)
+        day["real_money"]["step5_twin"] = twin
+        if twin.get("line"):
+            day["notes"].append(twin["line"])
+    except Exception as e:                                       # noqa: BLE001
+        day["notes"].append(f"第 5 步纸面孪生读不到:{type(e).__name__}: {str(e)[:120]}")
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     pod_cols = WRITES_COLUMNS[POD_TABLE]
     w1 = await supabase_upsert_table(POD_TABLE, [{c: (now if c == "computed_at" else p.get(c)) for c in pod_cols} for p in pods],
