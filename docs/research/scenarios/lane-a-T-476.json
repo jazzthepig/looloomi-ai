@@ -1,0 +1,20 @@
+{
+  "author": "lane-a",
+  "entries": [
+    {"id": "T-476-1", "scenario": "T-476 瀑布之后的 BTC 收盘",
+     "statement": "2026-12-20 的 BTC 收盘(ohlcv_daily)低于 2026-12-05 的收盘 43,078.7。",
+     "variable": "close:BTC", "op": "lt", "hi": 43078.7, "prob": 0.45, "horizon_d": "2026-12-20"},
+    {"id": "T-476-2", "scenario": "T-476 瀑布之后的 ETH 收盘",
+     "statement": "2026-12-20 的 ETH 收盘(ohlcv_daily)低于 2026-12-05 的收盘 1,329.78。",
+     "variable": "close:ETH", "op": "lt", "hi": 1329.78, "prob": 0.45, "horizon_d": "2026-12-20"},
+    {"id": "T-476-3", "scenario": "T-476 瀑布之后的情绪读数",
+     "statement": "2026-12-20 的恐惧贪婪指数(macro_daily:fng)高于 2026-12-05 的 8。",
+     "variable": "macro:fng", "op": "gt", "lo": 8, "prob": 0.65, "horizon_d": "2026-12-20"},
+    {"id": "T-476-4", "scenario": "T-476 瀑布之后的资金费读数",
+     "statement": "2026-12-20 的 BTC 7 日资金费年化(state_daily:funding_7d_ann)仍为正。",
+     "variable": "manual", "op": "gt", "lo": 0.5, "prob": 0.55, "horizon_d": "2026-12-20"},
+    {"id": "T-476-5", "scenario": "T-476 瀑布之后的 ⓪ 状态",
+     "statement": "2026-12-20 之前,⓪ 的状态仍是 short(12-06 Jazz 签的那一档)。",
+     "variable": "manual", "op": "gt", "lo": 0.5, "prob": 0.45, "horizon_d": "2026-12-20"}
+  ]
+}

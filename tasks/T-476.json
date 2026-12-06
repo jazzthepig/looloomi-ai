@@ -1,0 +1,22 @@
+{
+  "id": "T-476",
+  "title": "瀑布之后做空,期望是正的吗?—— T-370 v1 空票在「进场前 7 日跌幅 ≥ 20%」条件下的检验(检验 / 挖掘,只读)",
+  "owner": "lane-a",
+  "status": "claimed",
+  "created": "2026-12-06",
+  "source": "Seth 2026-12-06 高维复盘派活(Jazz 12-06 03:28 UTC 签的 ⓪ short:BTC / ETH,档位 2 = 合计 20%;此时 BTC 三天 −27.8%、12-05 收 43,079、MVRV 0.87、恐惧贪婪 8、Binance 面板资金费 7 日年化仍 +3.9%);规则见 `docs/RULEBOOK.md` 空头一节(T-370 v1);唯一实现 `src/data/evaluation/house_rules.py`",
+  "allowed_paths": [
+    "docs/research/",
+    "tasks/T-476.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/"
+  ],
+  "acceptance": {
+    "check": "① 用 ohlcv_daily(source='binance_hist')BTC / ETH 2017-08 起的日线 + funding_history(binance_perp),按 T-370 v1 空票规则复现空票:收盘破 20 日低点 · 200 日线下(dist_200<0)· 7 日资金费>0 ⇒ 次日开盘进;认错线 = 被破那一档 × 1.01 且离进场 ≤ 8%(用 house_rules 的数字,不改规则);28 天到期;不止盈、不移保本。② 条件组 = 进场前 7 日累计跌幅 ≥ 20% 的空票;对照 = 全部 v1 空票;每组报:票数、R 中位与均值、胜率、28 天内被认错线打掉的比例、进场 3 天内被打掉的比例、按年份逐张列。③ 同样条件下不做空:只看 BTC / ETH 之后 7 / 14 / 28 天收益分布(重叠样本标明,描述性)。④ 零信号对照:同年份随机日期进同规格空票 500 次取分位(apparatus)。⑤ 预注册判据先写进报告开头再算(J1 条件组 R 均值>0 且高于随机 75 分位 ⇒ 站得住;J2 3 天内被打掉比例 > 全部组 1.5 倍 ⇒ 只建议 v1 在高波动态把认错线换成 ATR 口径,规则不改)。⑥ 规则数字 import `src/data/evaluation/house_rules.py`,零分布 / 分位 / 多空盈亏用 `src/data/evaluation/apparatus.py` —— 不另写一份。只读:不改生产、不改规则、不写库。",
+    "expect": "报告 docs/research/T-476_short_after_waterfall.md(分「检验 / 挖掘」两半)+ 机器可读 docs/research/T-476_short_after_waterfall.json;脚本 docs/research/t476_short_after_waterfall.py;前向预期 docs/research/scenarios/lane-a-T-476.json(≥ 3 条机器可核命题 + 概率,格式见 docs/research/scenarios/README.md);卡 in_review,推 lane-a/T-476"
+  },
+  "prior_value": "问题 0:这落在 ③ 敞口层(方向性的一侧),而且只读反射 —— 触发条件全是价格破位(20 日低点 / 200 日线 / 资金费),不是因(流动性、拥挤、实体、风格)。按 DESIGN_KERNEL 0b,它最多是 ⓪ 判断的一个前向记分读数,不是来源;按 0c,回测挑规则机器是老路 —— 本卡不挑机器,只检验**一条已经签过字的规则**(T-370 v1)在一个具体条件下的期望,并且判据预注册、样本逐张列出、零信号对照同规格随机日期。之所以值得做:Jazz 12-06 03:28 UTC 签的 ⓪ short(BTC/ETH,档位 2 = 合计 20%)正落在「瀑布之后」这个节骨眼上(三天 −27.8%、MVRV 0.87、恐惧贪婪 8),而这条规则在历史上到底有没有正期望,从来没被量过。",
+  "notes": "2026-12-06 lane-a 第一轮(Seth 唤醒)。【本轮做了】① 预注册先落盘并提交(d6f8c4e9):判据 J1 / J2 / J3 与全部口径(进场=次日开盘、认错线=min(被破那一档×1.01, 进场×1.08)、到期=信号日+28 天收盘、不止盈不移保本、R=(进场−出场)/(认错线−进场)、条件=close[D]/close[D−7]−1 ≤ −20%、零信号对照=同年份随机日期 × 500 次同规格空票)先写进 docs/research/T-476_short_after_waterfall.md,再算。② 口径核对(RULEBOOK 空头一节 vs 派活 vs 仓库唯一实现):派活写「收盘破 20 日收盘低点」,`house_rules.t370_trigger` 写的是「收盘 < 此前 20 根日线的**最低价**」—— 两者不同,本卡两个都算(主检验=派活口径,对照=house_rules 口径),另加「完整 T-370 v1(再加 stable_supply_30d<0)」的敏感性;规则数字全部 import 自 house_rules,零分布 / 分位用 apparatus,不另写一份。③ 脚本就绪:docs/research/t476_short_after_waterfall.py(--probe / 全量),三读法 × 两组 × 分年 × 逐张 + 不做空的 7/14/28 天收益分布 + 500 次零信号对照。④ 数据核对(--probe,publishable key 只读):ohlcv_daily(binance_hist)抓到 6,796 行(BTC / ETH 各 3,398 根,2017-08-17 → 2026-12-05;BTC 末收 43,078.7、ETH 1,329.78,与派活里 12-05 收盘 43,079 对上);funding_history(binance_perp)15,190 行(每币 7,595 行,起点 2020-01-01 ⇒ 资金费条件只可能从 2020-01 起成立);state_daily 的 stable_supply_30d 有 2,501 天。⑤ 前向预期 5 条已落盘 docs/research/scenarios/lane-a-T-476.json(3 条自动结算 + 2 条 manual),**写在回测跑之前**,不回填。\n【本轮没做 —— 卡不是 in_review 的原因】全量计算没跑成:本轮上下文在 ~98k 被 lane_bot 护栏拦住,「跑脚本」不放行 ⇒ 报告里还没有 J1 / J2 / J3 的数。下一轮第一件事:python3 docs/research/t476_short_after_waterfall.py(全量,数分钟;数据与口径已验)→ 出 docs/research/T-476_short_after_waterfall.md + .json → 把数写进本卡 notes → 卡改 in_review → task_board → preflight → push。\n【口径待 @seth 裁的两处】① 触发读法:派活的「20 日收盘低点」与仓库唯一实现的「20 日最低价」不同(我两个都算,但生产发单按哪一个要你说);② 认错线在次日开盘跳空越过 1.01 那条时原规则没有定义(我退到 8% 帽并单独计数)—— 这是规则的未定义角落,值得单独立一条。\n【问题 0】③ 敞口层、只读反射;不挑规则机器,只检验一条已签规则的期望(详见 prior_value)。",
+  "verified": null
+}
