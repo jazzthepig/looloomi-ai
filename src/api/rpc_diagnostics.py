@@ -178,12 +178,19 @@ def _caller() -> str:
     跳过本模块和 store 的帧;取第一个真正的调用点。失败返回 "?" ——
     **一个问不出来的调用方是 "?",不是空字符串**,两者在下游读起来不一样。
     """
+    # 12-06:原来用 `inspect.stack()` —— 它给**整条栈**每一帧都读源码上下文(linecache),实测把 API 的事件循环卡住
+    # 最长 55 秒(`_loop_stall_loop` 6 次,全在这一行)。只要模块名和函数名,沿 f_back 走 6 帧就够,同样的帧号(2 … 7)。
     try:
-        import inspect
-        for fr in inspect.stack()[2:8]:
-            mod = fr.frame.f_globals.get("__name__", "")
+        import sys
+        from types import FrameType
+        f: FrameType | None = sys._getframe(2)
+        for _ in range(6):
+            if f is None:
+                break
+            mod = f.f_globals.get("__name__", "")
             if mod and not mod.endswith(("rpc_diagnostics", "store")):
-                return f"{mod}.{fr.function}"[:120]
+                return f"{mod}.{f.f_code.co_name}"[:120]
+            f = f.f_back
     except Exception:                                           # noqa: BLE001
         pass
     return "?"

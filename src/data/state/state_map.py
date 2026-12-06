@@ -114,10 +114,12 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     from src.data.style.header import _read_all
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     rows = await _read_all("feature_matrix_daily", {"select": "d,f", "d": "gte.2021-01-01", "order": "d.asc"})
+    import asyncio
     ds, X = matrix(rows)
     if not ds:
         return {"ok": False, "refused": True, "why": "feature_matrix_daily 没有 13 个特征齐全的日子"}
-    model = fit(ds, X)
+    # 12-06:k-means 拟合是纯 CPU(实测把 API 的事件循环卡住 6.3 秒,`_loop_stall_loop` 12-05 07:35)⇒ 放到线程里跑
+    model = await asyncio.to_thread(fit, ds, X)
     if model["align_worst"] > MAX_ALIGN_DIST:
         return {"ok": False, "refused": True, "why": f"重拟合的类对不上 T-257 的中心(最差距离 {model['align_worst']:.2f} > {MAX_ALIGN_DIST})"}
     d, x = ds[-1], X[-1]
