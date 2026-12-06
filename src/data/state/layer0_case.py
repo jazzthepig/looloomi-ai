@@ -9,6 +9,8 @@
 - 加密内部风格:大币(PIT 风格指数 majors,市值加权)对山寨(top_l1、second_l1_l2 平均)近 91 天收益差
 - 跨资产领先:① / 全球股票 / 黄金 近 91 天收益最高者
 - 盯盘清单(S-928 D1,纸面 book `cis_default` 的最新周日行)
+- 叙事(12-06):风险主题的标题按日计数、对此前 21 天的份额 z,暴增 = z ≥ 3 且 ≥ 5 条;每个主题标明读因还是读反射
+  (`state/narrative_surge`;领先性未检验,S-970)
 Jazz 自己的 ⓪ 判断不在这份公开读数里(内部接口另给)。
 """
 from __future__ import annotations
@@ -126,9 +128,19 @@ async def run(today: Optional[dt.date] = None) -> dict[str, Any]:
     mrows = await _read_all("macro_daily", {"select": "d,value", "series": "eq.fed_net_liquidity", "d": f"gte.{since}", "order": "d.asc"})
     macro = {"fed_net_liquidity": [(r["d"], float(r["value"])) for r in mrows if r.get("value") is not None]}
     out = case_file(state, styles, legs, ck, today, macro)
+    try:                                           # 叙事维:读不到只影响这一段,写进 missing
+        from src.data.state.narrative_surge import TABLE as _NT, case_block
+        nrows = await _read_all(_NT, {"select": "d,theme,kind,n,total,share,z,surge", "d": f"gte.{(today - dt.timedelta(days=3)).isoformat()}",
+                                      "order": "d.desc"})
+        out["narrative"] = case_block([{**r, "d": str(r["d"])[:10]} for r in nrows])
+    except Exception as e:                         # noqa: BLE001
+        out["narrative"] = {"state": None, "note": f"读不到:{type(e).__name__}"}
+    if out["narrative"].get("state") is None:
+        out["missing"].append("narrative")
     out["how_to_read"] = ("⓪ 的案卷:系统交付读数,判断是人的;读因不读均线。liquidity = 稳定币 30 日供应流入 / 流出、主动买盘、美元净流动性近 91 天;"
                           "leverage = 资金费与未平仓(拥挤);red_flags = 只做风险提示的红旗(如加密核心跌破 200 日线),不是机会;"
                           "crypto_style = 大币 vs 山寨近 91 天;cross_asset = 加密核心 / 全球股票 / 黄金近 91 天谁领先;"
-                          "checklist = 周线结构 × 稳定币的盯盘清单(条件成立 = 开始盯,不是下单)。读不到的维度列在 missing,不是 0。")
+                          "checklist = 周线结构 × 稳定币的盯盘清单(条件成立 = 开始盯,不是下单);"
+                          "narrative = 风险主题的标题暴增(cause = 读因,reflection = 价格的回声;只描述,领先性未检验)。读不到的维度列在 missing,不是 0。")
     out["compliance"] = "Positioning language only; descriptive readings, not investment advice."
     return out

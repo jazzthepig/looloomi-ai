@@ -101,6 +101,7 @@
     "meta_allocator_daily",
     "multiplier_daily",
     "narrative_events",
+    "narrative_surge_daily",
     "nav_exceptions",
     "ohlcv_daily",
     "oi_lev_snapshot_daily",
@@ -1038,6 +1039,19 @@
       "source",
       "tokens_usd",
       "written_at"
+    ],
+    "narrative_surge_daily": [
+      "baseline_days",
+      "code_ref",
+      "d",
+      "kind",
+      "n",
+      "share",
+      "surge",
+      "theme",
+      "titles",
+      "total",
+      "z"
     ]
   },
   "rpc_functions": [

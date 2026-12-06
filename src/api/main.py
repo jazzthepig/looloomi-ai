@@ -2668,6 +2668,14 @@ async def _decision_record_loop():
         except Exception as _e:
             print(f"[DECISION] ⚠️  state_prob FAILED: {_e}")
             sp = {"ok": False, "why": f"state_prob {type(_e).__name__}: {str(_e)[:160]}"}
+        try:                                       # 12-06:⓪ 案卷的叙事维(标题按主题计数),先于决策记录;写不出不挡
+            from src.data.state.narrative_surge import run_once as _ns_run
+            _ns = await _ns_run()
+            await _iteration_result("_narrative_surge", {"ok": bool(_ns.get("ok")), "why": _ns.get("why") or
+                                                        f"{_ns.get('from')} → {_ns.get('to')}:{_ns.get('written')} 行;暴增 {_ns.get('surges')}"})
+        except Exception as _e:
+            print(f"[DECISION] ⚠️  narrative_surge FAILED: {_e}")
+            await _iteration_error("_narrative_surge", _e)
         try:
             from src.data.execution.decision_record import run_once as _dr_run
             r = await _dr_run()
