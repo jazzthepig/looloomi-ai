@@ -1,0 +1,11 @@
+{
+  "author": "seth:high-dim",
+  "entries": [
+    {"id": "HD-2026-12-06-1", "scenario": "S1 第二腿", "statement": "2027-01-03 BTC 收盘低于 38,000(比 12-05 收盘 43,079 再跌 12% 以上;12-03→12-05 三天 -27.8%,MVRV 0.87,恐惧贪婪 8)", "variable": "close:BTC", "op": "lt", "hi": 38000, "prob": 0.32, "horizon_d": "2027-01-03"},
+    {"id": "HD-2026-12-06-2", "scenario": "S3 反身反弹", "statement": "2027-01-03 BTC 收盘高于 50,000(比 12-05 收盘涨 16% 以上;20 日均线 58,822,200 日线 70,919)", "variable": "close:BTC", "op": "gt", "lo": 50000, "prob": 0.23, "horizon_d": "2027-01-03"},
+    {"id": "HD-2026-12-06-3", "scenario": "S1 第二腿(走法)", "statement": "写下起到 2026-12-20 24:00 UTC,BTC 小时线最低价跌破 40,000(12-05 盘中低点 40,833)", "variable": "low:BTC", "op": "lt", "hi": 40000, "prob": 0.45, "horizon_d": "2026-12-20"},
+    {"id": "HD-2026-12-06-4", "scenario": "S3 反身反弹(走法)", "statement": "写下起到 2026-12-20 24:00 UTC,BTC 小时线最高价高于 50,000", "variable": "high:BTC", "op": "gt", "lo": 50000, "prob": 0.33, "horizon_d": "2026-12-20"},
+    {"id": "HD-2026-12-06-5", "scenario": "S2 / S3 杠杆出清", "statement": "2027-01-03 Binance 面板 7 日年化资金费低于 0(12-05 是 +3.9%,暴跌三天里一直为正)", "variable": "state:funding_7d_ann_binance", "op": "lt", "hi": 0, "prob": 0.35, "horizon_d": "2027-01-03"},
+    {"id": "HD-2026-12-06-6", "scenario": "S1 深度投降", "statement": "2027-01-03 BTC MVRV 低于 0.80(12-04 是 0.868;12-01 是 1.127)", "variable": "macro:btc_mvrv", "op": "lt", "hi": 0.80, "prob": 0.30, "horizon_d": "2027-01-03"}
+  ]
+}
