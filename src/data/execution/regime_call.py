@@ -199,8 +199,10 @@ def call_view(call: Optional[dict]) -> dict:
 
 
 # ── 计划叠加(Railway 出计划时)───────────────────────────────────────────────────────────────────────────
-def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict]) -> dict:
-    """纯函数。R-v2 计划 + 生效的判断 + J 票账本 → 主机计划。主机对不在 hold 里的票一律出场,所以 J 票每天都要列进 hold。"""
+def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict], j_last_d: Any = "") -> dict:
+    """纯函数。R-v2 计划 + 生效的判断 + J 票账本 → 主机计划。主机对不在 hold 里的票一律出场,所以 J 票每天都要列进 hold。
+    `j_last_d` = J 票扫描推进到的最后一天:**没推进到 asof ⇒ 不给 `short` 段**(主机一个 asof 只跑一次空票轮;
+    段里少了今天的新票,主机就永远错过它 —— 不给段,主机 15 分钟后取到新计划再跑)。默认 "" = 不查(旧调用 / 测试)。"""
     out = dict(tplan)
     out["regime_call"] = call_view(call)
     if not tplan.get("ready"):
@@ -223,7 +225,10 @@ def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict]) -> dict:
                   for h in hold]
         hold = []
     # 12-05 T-370:空票单独一段(`short`)—— 只认得多头的旧主机不读这个键,不会把空票当成多头开
-    out["short"] = short_section(a, call, [r for r in j_rows if r.get("side") == "short"])
+    if j_last_d == "" or (_d(j_last_d) is not None and _d(j_last_d) >= a):
+        out["short"] = short_section(a, call, [r for r in j_rows if r.get("side") == "short"])
+    else:
+        out["short_waiting"] = f"J 票扫描只推进到 {j_last_d},还没到 {a} —— 这一轮不给空票段"
     for r in sorted((r for r in j_rows if r.get("side") != "short"), key=lambda r: r["ticket_id"]):
         st, tid = r.get("status"), r["ticket_id"]
         if st == "pending" and _d(r.get("signal_d")) == a and state == "on":
@@ -280,6 +285,23 @@ def short_section(asof: dt.date, call: Optional[dict], s_rows: Iterable[dict]) -
                           "book": "jazz_short", "at": str(r.get("exit_d"))[:10], "paper_exit_px": r.get("exit_px")})
     return {"rule": "T-370 v1", "state": state, "tier": short_tier(call) if state == "short" else 0.0,
             "max_total_frac": max(T370["tiers"]), "enter": enter, "hold": hold, "exit": exit_}
+
+
+#: 面板状态(dist_200、stable_supply_30d)按「3 天内最新」读:state_daily 的面板行晚一到两天才落(12-06 实测 12-05 还没有),
+#: 两个都是慢变量(200 日距离、30 日供应变化)。与 D1 清单「7 天内最新」同一个读法,窗口更紧。
+PANEL_MAX_AGE_D = 3
+
+
+def panel_asof(panel: dict[str, dict], day: dt.date, max_age: int = PANEL_MAX_AGE_D) -> dict:
+    """纯函数。day 当天或之前 max_age 天内最近一天的面板读数,两个键各自取;都没有 ⇒ {}。"""
+    out: dict[str, float] = {}
+    for k in ("dist_200", "stable_supply_30d"):
+        for i in range(max_age + 1):
+            v = (panel.get((day - dt.timedelta(days=i)).isoformat()) or {}).get(k)
+            if v is not None:
+                out[k] = v
+                break
+    return out
 
 
 def _r_short(exit_px: float, t: dict) -> float:
@@ -349,7 +371,7 @@ def s_day(tickets: dict[str, dict], ind: dict[str, dict[str, dict]], day: dt.dat
     # 4. 新票:⓪ = short、币在名单里、这个币没有 pending / open 的空票、D 日 T-370 v1 触发(house_rules.t370_trigger,与 setup_watch 同一个函数)
     if names:
         busy = {t["coin"] for t in cur.values() if t["status"] in ("pending", "open")}
-        p = panel.get(d) or {}
+        p = panel_asof(panel, day)
         frac = short_tier(call) / max(1, len(names))
         for coin in sorted(names):
             b = ind.get(coin, {}).get(d)
@@ -370,7 +392,8 @@ def short_inputs_missing(day: dt.date, coins: Iterable[str], panel: dict[str, di
     """纯函数。⓪ = short 的那一天要判触发,缺什么(缺了就不推进 —— 推过去那一天的触发就永远判不了)。"""
     from src.data.evaluation.house_rules import funding_7d
     d = day.isoformat()
-    miss = [f"{d} 面板 {k}" for k in ("dist_200", "stable_supply_30d") if (panel.get(d) or {}).get(k) is None]
+    p = panel_asof(panel, day)
+    miss = [f"{d} 面板 {k}(3 天内)" for k in ("dist_200", "stable_supply_30d") if p.get(k) is None]
     miss += [f"{d} {c} 资金费" for c in sorted(coins) if funding_7d(funding.get(c) or [], day) is None]
     return miss
 
@@ -625,7 +648,7 @@ async def run_j_scan(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     panel: dict[str, dict] = {}
     funding: dict[str, list[dict]] = {}
     if short_days:
-        lo = min(short_days) - dt.timedelta(days=7)
+        lo = min(short_days) - dt.timedelta(days=7 + PANEL_MAX_AGE_D)
         st_rows = await _read_all("state_daily", {"select": "d,feature,value", "entity": "eq.panel",
                                                   "feature": "in.(dist_200,stable_supply_30d)", "d": f"gte.{lo.isoformat()}",
                                                   "order": "d.asc"})

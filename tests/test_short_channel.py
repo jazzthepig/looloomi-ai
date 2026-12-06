@@ -318,3 +318,18 @@ def test_railway_accepts_short_reports_under_their_own_sleeves():
     _, why = vet_report({"mode": "dry_run", "kind": "cycle", "host": "h", "book": "jazz_short",
                               "intents": [{**intent, "sleeve": "r_v2_host_dry"}]})
     assert why
+
+
+# ── 12-06 时序:面板晚到、扫描没推进到 asof ─────────────────────────────────────────────────────────────
+def test_panel_state_is_read_as_of_three_days_and_the_short_section_waits_for_the_scan():
+    panel = {"2026-12-04": {"dist_200": -0.35, "stable_supply_30d": -0.033}}
+    assert RC.panel_asof(panel, dt.date(2026, 12, 6)) == {"dist_200": -0.35, "stable_supply_30d": -0.033}
+    assert RC.panel_asof(panel, dt.date(2026, 12, 8)) == {}                 # 4 天前的不用
+    fund = {"BTC": [{"funding_time": "2026-12-06T08:00:00+00:00", "funding_rate": 0.0001}]}
+    assert RC.short_inputs_missing(dt.date(2026, 12, 6), {"BTC"}, panel, fund) == []
+    call = {**CALL, "effective_d": "2026-12-06"}
+    plan = {"asof": "2026-12-06", "ready": True, "enter": [], "hold": [], "exit": []}
+    late = RC.overlay(plan, call, [], "2026-12-05")
+    assert "short" not in late and "2026-12-05" in late["short_waiting"]     # 主机这一轮不跑空票,15 分钟后再取
+    assert "short" in RC.overlay(plan, call, [], "2026-12-06")
+    assert "short" not in RC.overlay(plan, call, [], None)                  # 读不到推进日 ⇒ 不给段(不开不平)

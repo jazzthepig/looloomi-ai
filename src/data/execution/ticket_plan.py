@@ -227,7 +227,12 @@ async def load_ticket_plan(asof: str, risk_frac: Optional[float] = None,
     except Exception as e:                                       # noqa: BLE001
         return {**plan, "ready": False, "enter": [], "exit": [], "hold": plan.get("hold") or [],
                 "why": f"Jazz ⓪(regime_calls / j_tickets)读不到 —— 这一轮不开不平:{type(e).__name__}: {str(e)[:200]}"}
-    plan = overlay(plan, governing_call(calls, asof), j_rows)
+    try:                                          # 12-06:J 票扫描推进到哪天 —— 没到 asof 就不给空票段(读不到同样不给;多头照常)
+        jst = await _read_all("j_tickets_state", {"select": "last_d", "id": "eq.1"})
+        j_last = (jst[0] or {}).get("last_d") if jst else None
+    except Exception:                             # noqa: BLE001
+        j_last = None
+    plan = overlay(plan, governing_call(calls, asof), j_rows, j_last)
     # Jazz 12-04:系统按固定额度下单(主账户里有他的手动交易,分账日 12-01 起)。系统资本读不到 ⇒ 这一轮不开新票(fail closed),
     # 持有与出场照常。分账日之前账户 = 系统,不缩放。
     from src.data.accounting.system_account import SPLIT_FROM
