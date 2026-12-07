@@ -759,3 +759,24 @@ async def layer0_case():
         return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
     _LAYER0_CACHE.update({"at": now, "body": body})
     return body
+
+
+_TODAY_CACHE: Dict[str, Any] = {"at": None, "body": None}
+_TODAY_TTL_S = 600
+
+
+@router.get("/api/v1/today")
+async def today_receipt():
+    """前端升级 P0(12-07):今天的决策回执 —— ⓪ 读数、风险台给加密腿的敞口与由谁定、真钱四条腿(只给权重,金额不出门)、
+    归因桥。句子由 `execution/today_view` 按状态码生成,不搬内部理由句。10 分钟缓存;某一段读不到 ⇒ 列进 missing。"""
+    now = datetime.now(timezone.utc)
+    if _TODAY_CACHE["body"] is not None and _TODAY_CACHE["at"] and (now - _TODAY_CACHE["at"]).total_seconds() < _TODAY_TTL_S:
+        return _TODAY_CACHE["body"]
+    try:
+        from src.data.execution.today_view import load as _today_load
+        body = await _today_load()
+    except Exception as e:  # noqa: BLE001 —— 读不到就说读不到
+        return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
+    if body.get("status") == "ok":
+        _TODAY_CACHE.update({"at": now, "body": body})
+    return body

@@ -1,0 +1,11 @@
+# looloomi.ai — CometCloud AI
+# For agents: the machine-readable index is https://looloomi.ai/llms.txt,
+# the MCP endpoint is https://looloomi.ai/mcp, the agent card is /.well-known/agent-card.json.
+# Content-Signal (contentsignals.org): search and AI input allowed; no preference stated on training.
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /internal/
+
+Sitemap: https://looloomi.ai/sitemap.xml

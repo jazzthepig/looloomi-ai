@@ -1,0 +1,1 @@
+import{c as t,j as o}from"./chunkReload-CxvXXpTQ.js";/* empty css              */import r from"./QuantMonitor-Cw7ioNnx.js";import"./safeFormat-BhOvPdEE.js";import"./generateCategoricalChart-Cj8sagn_.js";t.createRoot(document.getElementById("root")).render(o.jsx(r,{}));

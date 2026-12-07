@@ -1,0 +1,303 @@
+"""今天(前端升级 P0,Jazz 12-07「加速」):一页说清今天 —— ⓪ 读数、风险台给加密腿的敞口与它由谁定、真钱四条腿、归因桥。
+
+对外(`GET /api/v1/today`,页面 /today 与 agent 共用)。三条纪律:
+1. **只从结构化字段拼,不搬内部的理由句。** decision_day / allocation_daily 里的中文 why 写着人名、实验编号、执行器的位置;
+   这里只读状态码与数字(allocation_daily 核心行的 evidence.desk、decision_day 的 case_file / zero_call / real_money),
+   句子由本模块按状态码生成,中英各一份。
+2. **金额不出门。** 真钱腿只给占净值的比例(system_account_daily 的 tokens_usd / cash_usd ÷ equity_usd);美元数在这里
+   用完即弃,响应里没有任何 *_usd 字段(tests/test_today_view.py 守)。
+3. **读不到就说读不到。** 每一段各自降级,缺的写进 `missing`,不填 0、不编句子。
+
+归因桥用 decision_record.benchmark_block 已算好的五个水平(等权基准 / ① / 可执行核心 / 真钱 / 风险台纸面),
+这里只做减法,步子首尾相接:基准 → ①(加权方式)→ 可执行核心(流动性)→ 真钱(账户里其余的一切:四条腿的配比、
+趋势与风险台规则、单票、执行成本)。风险台对 ① 单列,它不在这条链上。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from typing import Any, Mapping, Optional
+
+#: 真钱的四条腿:键 = decision_day.real_money.targets 的键;代币按腿归类(system_account.SYSTEM_TOKENS 的分法)
+LEGS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("crypto", "crypto_x1v", ("UBTC", "UETH", "BTC", "ETH")),
+    ("equities", "equity", ("SPYX",)),
+    ("gold", "gold", ("XAUT0",)),
+    ("cash", "cash", ()),
+)
+LEG_LABEL = {
+    "crypto": ("BTC / ETH spot", "比特币 / 以太坊现货"),
+    "equities": ("Tokenised US equities", "代币化美股"),
+    "gold": ("Tokenised gold", "代币化黄金"),
+    "cash": ("Stablecoin cash", "稳定币现金"),
+}
+#: ⓪ 判断的状态 → 对外说法(描述我们自己的账户,不是对读者的建议)
+ZERO_STATE = {
+    "on": ("in the market", "在场"),
+    "off": ("no new risk", "不加新风险"),
+    "flat": ("out of the market", "空仓"),
+    "short": ("out of the market, with a bearish stance", "空仓(偏空)"),
+}
+#: 谁定的 —— 内部 zero_source 是人名或实现细节,对外只给角色
+SET_BY = {"jazz": "manager_call", "checklist": "system_checklist", "system_default": "none"}
+CASH_SLEEVE = {
+    "lend": ("which is placed in stablecoin lending", "放在稳定币借贷"),
+    "carry": ("which runs the funding-rate carry book", "放在资金费套息"),
+    None: ("which is held as plain cash", "作不计息现金"),
+}
+#: 水平:(长名 en, 长名 zh, 短名 en, 短名 zh) —— 短名给图的轴,长名给图下的说明
+BRIDGE_LEVELS = {
+    "benchmark": ("Equal-weight panel (24 names)", "等权面板(24 名)", "Benchmark", "基准"),
+    "core": ("Core ① (24 names, market-cap weighted)", "核心 ①(24 名,市值加权)", "Core ①", "核心 ①"),
+    "executable": ("Executable core (BTC + ETH)", "可执行核心(BTC + ETH)", "BTC + ETH", "BTC + ETH"),
+    "real": ("Live account (system sub-ledger, all legs)", "真钱账户(系统子账,全部腿)", "Live account", "真钱"),
+    "desk": ("Risk desk (paper)", "风险台(纸面)", "Desk (paper)", "风险台"),
+}
+BRIDGE_STEPS = (
+    ("weighting", "benchmark", "core", ("Market-cap weighting vs equal weight", "市值加权对等权", "Weighting", "加权方式")),
+    ("liquidity", "core", "executable", ("Holding only what the account can trade (BTC + ETH)", "只持有账户能交易的(BTC + ETH)",
+                                         "Liquidity", "流动性")),
+    ("account", "executable", "real",
+     ("Everything else the live account does: the four-leg mix, the trend and desk rules, tickets, execution costs",
+      "真钱账户其余的一切:四条腿的配比、趋势与风险台规则、单票、执行成本", "Account", "账户其余")),
+)
+HOW_TO_READ = {
+    "d": "Data day (the UTC daily close the decision is computed on). plan_for = the day the decision governs.",
+    "zero": "Layer-zero readings the cycle judgment is made on, descriptive and point-in-time. governing = the call in force: "
+            "a signed manager call, or the system checklist when no call is in force. Unreadable dimensions are listed in "
+            "missing, never shown as zero.",
+    "desk": "The risk desk's crypto exposure for plan_for (0 = the crypto leg sits in the cash sleeve, 1 = fully held), "
+            "which input set it (set_by), and where idle cash goes. real_money_follows_desk = the live account's crypto leg "
+            "takes this exposure.",
+    "legs": "The live account's four legs as shares of its net value: target (the rule's weight for the leg) and actual (the "
+            "latest daily mark). Weights only - dollar amounts are not published. status: follows_desk | trend_rule | "
+            "held_not_rebalanced | rebalanced_to_target | residual.",
+    "bridge": "Period total returns of five levels over the same window, and the steps between them in percentage points: "
+              "benchmark -> core (weighting) -> executable core (liquidity) -> live account (everything else the account does). "
+              "The steps add up to live minus benchmark. desk_vs_core is the risk desk's paper record against the core; it is "
+              "not on the chain. Differences of period returns, not annualised.",
+}
+COMPLIANCE = ("Describes what CometCloud's own account did and why; positioning language only; "
+              "not investment advice and not a forecast.")
+
+
+def _f(x: Any) -> Optional[float]:
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if v == v and v not in (float("inf"), float("-inf")) else None
+
+
+def _r(x: Any, n: int = 4) -> Optional[float]:
+    v = _f(x)
+    return None if v is None else round(v, n)
+
+
+def _day(s: Any) -> Optional[str]:
+    return str(s)[:10] if s else None
+
+
+def parse_checklist(chk: Optional[Mapping[str, Any]]) -> Optional[dict]:
+    """case_file.checklist → 结构化。readings 是一串「周线结构坏=True;稳定币30日=-0.02;主动买盘30日=0.49」。"""
+    if not chk or not chk.get("state"):
+        return None
+    txt = str(chk.get("readings") or "")
+    m_s = re.search(r"周线结构坏\s*=\s*(True|False)", txt)
+    m_c = re.search(r"稳定币30日\s*=\s*(-?[\d.eE-]+)", txt)
+    m_t = re.search(r"主动买盘30日\s*=\s*(-?[\d.eE-]+)", txt)
+    return {"state": chk.get("state"), "since": _day(chk.get("since")), "as_of": _day(chk.get("as_of")),
+            "weekly_structure_broken": (m_s.group(1) == "True") if m_s else None,
+            "stablecoin_supply_30d": _r(m_c.group(1)) if m_c else None,
+            "taker_buy_share_30d": _r(m_t.group(1)) if m_t else None}
+
+
+def zero_section(case: Mapping[str, Any], call: Optional[Mapping[str, Any]], desk_ev: Mapping[str, Any]) -> dict:
+    """⓪:在生效的判断 + 案卷读数。人名、自由文本备注一律不出。"""
+    src = SET_BY.get(str(desk_ev.get("zero_source") or ""), "none")
+    state = desk_ev.get("zero") or "on"
+    governing: dict[str, Any] = {"state": state, "set_by": src}
+    if src == "manager_call" and call:
+        governing |= {"effective": _day(call.get("effective_d") or call.get("at")), "expires": _day(call.get("expires_at")),
+                      "scope": [str(c) for c in (call.get("battlefield") or [])][:8]}
+    nar = case.get("narrative") or {}
+    lev = case.get("leverage") or {}
+    xa = case.get("cross_asset") or {}
+    sty = case.get("crypto_style") or {}
+    return {
+        "governing": governing,
+        "checklist": parse_checklist(case.get("checklist")),
+        "narrative": {"state": nar.get("state"), "surging": [str(t) for t in (nar.get("surging") or [])],
+                      "headlines": nar.get("total_headlines"), "d": _day(nar.get("d"))} if nar else None,
+        "leverage": {"state": lev.get("state"), "funding_7d_ann": _r(lev.get("funding_7d_ann")),
+                     "oi_change_30d": _r(lev.get("oi_chg_30d")), "d": _day(lev.get("d"))} if lev else None,
+        "red_flags": [{"flag": f.get("flag"), "dist_200d": _r(f.get("dist_200"))} for f in (case.get("red_flags") or [])
+                      if f.get("flag")],
+        "cross_asset": {"leader": xa.get("leader"), "ret_91d": {k: _r(v) for k, v in (xa.get("ret_91d") or {}).items()},
+                        "d": _day(xa.get("d"))} if xa else None,
+        "crypto_style": {"state": sty.get("state"), "majors_91d": _r(sty.get("majors_91d")), "alts_91d": _r(sty.get("alts_91d")),
+                         "d": _day(sty.get("d"))} if sty else None,
+        "missing": [str(m) for m in (case.get("missing") or [])],
+    }
+
+
+def desk_reason(e: Optional[float], gov: Mapping[str, Any], chk: Optional[Mapping[str, Any]], red_flag: bool,
+                sleeve: Optional[str]) -> dict[str, str]:
+    """风险台这句话:由状态码生成,中英各一。不出现交易指令式的词。"""
+    if e is None:
+        return {"en": "The risk desk's exposure could not be read for this day.", "zh": "这一天读不到风险台的敞口。"}
+    pe = f"{e:.0%}"
+    s_en, s_zh = CASH_SLEEVE.get(sleeve, CASH_SLEEVE[None])
+    st = str(gov.get("state") or "on")
+    st_en, st_zh = ZERO_STATE.get(st, (st, st))
+    if st in ("flat", "short") and gov.get("set_by") == "manager_call":
+        win_en = f" (in force {gov.get('effective')} to {gov.get('expires')})" if gov.get("expires") else ""
+        win_zh = f"({gov.get('effective')} 起,{gov.get('expires')} 到期)" if gov.get("expires") else ""
+        return {"en": f"Crypto exposure {pe}. The manager's layer-zero call{win_en} is {st_en}. The crypto leg waits in "
+                      f"the cash sleeve, {s_en}.",
+                "zh": f"加密敞口 {pe}。管理人的 ⓪ 判断是「{st_zh}」{win_zh};加密腿留在现金袖,{s_zh}。"}
+    if st in ("flat", "short"):
+        since = f" since {chk.get('since')}" if chk and chk.get("since") else ""
+        since_zh = f"自 {chk.get('since')} 起" if chk and chk.get("since") else ""
+        return {"en": f"Crypto exposure {pe}. No manager call is in force, so the system checklist is the default: the weekly "
+                      f"structure is broken and stablecoin supply shrank over 30 days{since}. The crypto leg waits in the "
+                      f"cash sleeve, {s_en}.",
+                "zh": f"加密敞口 {pe}。没有生效的管理人判断,⓪ 默认 = 系统清单:周线结构坏、稳定币 30 日供应收缩{since_zh}。"
+                      f"加密腿留在现金袖,{s_zh}。"}
+    if st == "off" or red_flag:
+        why_en = "the manager's layer-zero call is no new risk" if st == "off" else \
+            "red flag: the crypto core is below its 200-day average"
+        why_zh = "管理人的 ⓪ 判断是「不加新风险」" if st == "off" else "红旗:加密核心在 200 日线下"
+        return {"en": f"Crypto exposure {pe}. {why_en[0].upper() + why_en[1:]}: no new long exposure is added; this flag on "
+                      f"its own does not lower the exposure already held.",
+                "zh": f"加密敞口 {pe}。{why_zh}:不加新的多头敞口;这面旗本身不降低已有敞口。"}
+    return {"en": f"Crypto exposure {pe}: the default is to hold the core.", "zh": f"加密敞口 {pe}:默认持有核心。"}
+
+
+def legs_section(targets: Mapping[str, Any], acct: Optional[Mapping[str, Any]], e: Optional[float],
+                 follows_desk: bool) -> tuple[list[dict], list[dict], Optional[str]]:
+    """真钱四条腿:目标与实际都是占净值的比例。返回 (legs, other, account_d) —— other = 不属于四条腿的代币 / 永续盯市。"""
+    eq = _f((acct or {}).get("equity_usd"))
+    tokens = {str(k): _f(v) or 0.0 for k, v in ((acct or {}).get("tokens_usd") or {}).items()}
+    known = {t for _, _, ts in LEGS for t in ts}
+    out = []
+    for leg, key, toks in LEGS:
+        t = targets.get(key) or {}
+        tw = _f(t.get("target_w"))
+        if eq and eq > 0:
+            usd = (_f((acct or {}).get("cash_usd")) or 0.0) if leg == "cash" else sum(tokens.get(k, 0.0) for k in toks)
+            actual = round(usd / eq, 4)
+        else:
+            actual = None
+        if leg == "crypto":
+            status = "follows_desk" if follows_desk else "trend_rule"
+        elif leg == "cash":
+            status = "residual"
+        else:
+            status = "rebalanced_to_target" if t.get("executable") else "held_not_rebalanced"
+        row = {"leg": leg, "label": LEG_LABEL[leg][0], "label_zh": LEG_LABEL[leg][1], "target": _r(tw), "actual": actual,
+               "status": status}
+        if leg == "crypto" and follows_desk and tw is not None and e is not None:
+            row["in_market_target"] = round(tw * e, 4)
+        out.append(row)
+    other = []
+    if eq and eq > 0:
+        for k, v in sorted(tokens.items()):
+            if k not in known and v:
+                other.append({"what": k, "actual": round(v / eq, 4)})
+        pm = _f((acct or {}).get("perp_mark_usd"))
+        if pm:
+            other.append({"what": "perpetual tickets (mark)", "actual": round(pm / eq, 4)})
+    return out, other, _day((acct or {}).get("d"))
+
+
+def bridge_section(bench: Optional[Mapping[str, Any]]) -> Optional[dict]:
+    """decision_record.benchmark_block 的五个水平 → 首尾相接的三步 + 风险台单列。"""
+    if not bench or not bench.get("windows"):
+        return None
+    wins = {}
+    for name, w in (bench.get("windows") or {}).items():
+        tot = w.get("total") or {}
+        lv = {"benchmark": _f(tot.get("benchmark")), "core": _f(tot.get("core")), "executable": _f(tot.get("exec")),
+              "real": _f(tot.get("real")), "desk": _f(tot.get("desk"))}
+        steps = []
+        for key, a, b, (en, zh, s_en, s_zh) in BRIDGE_STEPS:
+            v = (lv[b] - lv[a]) if lv[a] is not None and lv[b] is not None else None
+            steps.append({"step": key, "from": a, "to": b, "value": _r(v, 5), "label": en, "label_zh": zh,
+                          "short": s_en, "short_zh": s_zh})
+        dvc = (lv["desk"] - lv["core"]) if lv["desk"] is not None and lv["core"] is not None else None
+        wins[name] = {"from": _day(w.get("from")), "to": _day(bench.get("d")),
+                      "levels": {k: _r(v, 5) for k, v in lv.items()}, "steps": steps, "desk_vs_core": _r(dvc, 5)}
+    return {"windows": wins,
+            "level_labels": {k: {"en": v[0], "zh": v[1], "short": v[2], "short_zh": v[3]} for k, v in BRIDGE_LEVELS.items()},
+            "order": ["since_real_start", "30d", "1d"]}
+
+
+def build(day: Optional[Mapping[str, Any]], core_alloc: Optional[Mapping[str, Any]], nav_row: Optional[Mapping[str, Any]],
+          acct: Optional[Mapping[str, Any]], follows_desk: bool) -> dict[str, Any]:
+    """纯函数。各段独立降级;缺的列进 missing。"""
+    missing: list[str] = []
+    d = _day((day or {}).get("d")) or _day((core_alloc or {}).get("d"))
+    case = (day or {}).get("case_file") or {}
+    call = (day or {}).get("zero_call") or None
+    desk_ev = ((core_alloc or {}).get("evidence") or {}).get("desk") or {}
+    if not day:
+        missing.append("decision_record")
+    if not core_alloc:
+        missing.append("risk_desk")
+    zero = zero_section(case, call, desk_ev) if (case or desk_ev) else None
+    if zero is None:
+        missing.append("layer_zero")
+    e = _f((nav_row or {}).get("exposure"))
+    if e is None:
+        e = _f((core_alloc or {}).get("exposure"))
+    sleeve = ((desk_ev.get("cash") or {}).get("sleeve")) or (nav_row or {}).get("cash_sleeve")
+    gov = (zero or {}).get("governing") or {}
+    desk = {"crypto_exposure": _r(e), "set_by": gov.get("set_by", "none"), "zero_state": gov.get("state"),
+            "red_flag": bool(desk_ev.get("red_flag")), "cash_sleeve": sleeve, "real_money_follows_desk": follows_desk,
+            "d": _day((nav_row or {}).get("d")) or _day((core_alloc or {}).get("d")),
+            "reason": desk_reason(e, gov, (zero or {}).get("checklist"), bool(desk_ev.get("red_flag")), sleeve)}
+    targets = ((day or {}).get("real_money") or {}).get("targets") or {}
+    legs, other, acct_d = legs_section(targets, acct, e, follows_desk)
+    if not acct:
+        missing.append("account_marks")
+    if not targets:
+        missing.append("leg_targets")
+    rv2 = targets.get("rv2") or {}
+    bridge = bridge_section(((day or {}).get("real_money") or {}).get("benchmark"))
+    if bridge is None:
+        missing.append("bridge")
+    plan_for = (dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat() if d else None
+    return {
+        "status": "ok" if d else "unavailable",
+        "d": d, "plan_for": plan_for,
+        "as_of": {"decision": d, "desk": desk["d"], "account": acct_d, "computed_at": (day or {}).get("computed_at")},
+        "zero": zero, "desk": desk,
+        "legs": legs, "legs_other": other,
+        "tickets": {"gross_cap": _r(rv2.get("target_w"))} if rv2 else None,
+        "bridge": bridge,
+        "missing": missing,
+        "how_to_read": HOW_TO_READ, "compliance": COMPLIANCE,
+    }
+
+
+async def load() -> dict[str, Any]:
+    """读四张表的最新一行(各自失败各自降级),交给 build。"""
+    from src.data.allocation.allocator import CORE
+    from src.data.execution import desk_follow
+    from src.data.style.header import _read_all
+
+    async def one(table: str, q: dict) -> Optional[dict]:
+        try:
+            rows = await _read_all(table, q)
+        except Exception:                                        # noqa: BLE001 —— 读不到 = 这一段降级,不是整页 500
+            return None
+        return rows[0] if rows else None
+
+    day = await one("decision_day", {"select": "d,case_file,zero_call,real_money,computed_at", "order": "d.desc", "limit": "1"})
+    core = await one("allocation_daily", {"select": "d,weight,exposure,evidence", "book": f"eq.{CORE}", "order": "d.desc",
+                                          "limit": "1"})
+    nav = await one("allocation_nav_daily", {"select": "d,exposure,cash_sleeve", "order": "d.desc", "limit": "1"})
+    acct = await one("system_account_daily", {"select": "d,cash_usd,tokens_usd,perp_mark_usd,equity_usd", "order": "d.desc",
+                                              "limit": "1"})
+    return build(day, core, nav, acct, desk_follow.enabled())

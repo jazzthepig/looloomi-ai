@@ -1,0 +1,445 @@
+/**
+ * Today (/today) — the front-end upgrade's first page (2026-12-07).
+ *
+ * One page that says what the account decided today, what set it, and how real money compares with holding
+ * the core. Everything comes from GET /api/v1/today; the sentences are built there from state codes, so this
+ * page never paraphrases internal reasoning. Rules on this page:
+ *   - every number carries its as-of date; nothing unreadable is drawn as zero (missing → "not readable");
+ *   - weights only, never dollar amounts;
+ *   - it describes what our own account did, never what a reader should do.
+ */
+import { useEffect, useMemo, useState } from "react";
+import SiteNav from "./SiteNav";
+import { T, FONTS as F } from "../tokens";
+
+// ── words ─────────────────────────────────────────────────────────────────────────────────────────────
+const L = {
+  en: {
+    title: "Today",
+    sub: (plan, d) => `The decision for ${plan}, computed on the ${d} UTC close.`,
+    loading: "Reading today's record…",
+    error: "Today's record could not be read, so nothing is shown in its place.",
+    retry: "Try again",
+    receipt: "Decision receipt",
+    exposure: "Crypto exposure",
+    setBy: "Set by",
+    inForce: "In force",
+    scope: "Scope",
+    idle: "Idle cash",
+    follows: "Live account follows the desk",
+    yes: "Yes", no: "No",
+    zero: "Layer-zero readings",
+    zeroNote: "What the cycle judgment is read from. Descriptive and point-in-time; not a forecast.",
+    checklist: "Weekly checklist", narrative: "Risk-theme headlines", leverage: "Leverage", redflags: "Red flags",
+    cross: "Cross-asset leader, 91 days", style: "Crypto style, 91 days",
+    notReadable: "Not readable today",
+    noFlags: "None raised",
+    nFlags: (n) => `${n} raised`,
+    dist200: "Distance from the 200-day average",
+    noSurge: (n) => `No theme surging (${n ?? "—"} headlines)`,
+    since: "since",
+    structure: "Weekly structure broken", stable: "Stablecoin supply, 30 days", taker: "Taker demand share, 30 days",
+    funding: "Funding, 7 days annualised", oi: "Open interest, 30 days",
+    majors: "Majors", alts: "Alts",
+    legs: "Live account — four legs",
+    legsNote: "Shares of net value. Target is the rule's weight for the leg; actual is the latest daily mark. Dollar amounts are not published.",
+    target: "Target", actual: "Actual", inMarket: "In the market",
+    other: "Outside the four legs",
+    tickets: (c) => `Single-name tickets run beside the four legs, gross notional capped at ${c} of net value.`,
+    bridge: "From holding the core to real money",
+    bridgeNote: "Period returns over the same window. Each step is the difference in percentage points, and the steps add up to the live account minus the benchmark.",
+    deskVsCore: "Risk desk (paper) against the core",
+    windows: { since_real_start: "Since live start", "30d": "30 days", "1d": "1 day" },
+    asOf: "As of", decision: "decision", desk: "desk", account: "account",
+    howTo: "How to read this page",
+    proof: "Every book, its evidence class and the daily anchors",
+    agents: "For agents: the same receipt as JSON",
+  },
+  zh: {
+    title: "今天",
+    sub: (plan, d) => `${plan} 的决定,按 ${d} 的 UTC 收盘计算。`,
+    loading: "正在读今天的记录…",
+    error: "读不到今天的记录,这里不放任何替代内容。",
+    retry: "重试",
+    receipt: "决策回执",
+    exposure: "加密敞口",
+    setBy: "由谁定",
+    inForce: "生效",
+    scope: "范围",
+    idle: "闲置现金",
+    follows: "真钱跟随风险台",
+    yes: "是", no: "否",
+    zero: "⓪ 读数",
+    zeroNote: "周期判断依据的读数。只描述、按时点;不是预测。",
+    checklist: "周线清单", narrative: "风险主题标题", leverage: "杠杆", redflags: "红旗",
+    cross: "跨资产领先,91 天", style: "加密风格,91 天",
+    notReadable: "今天读不到",
+    noFlags: "没有",
+    nFlags: (n) => `${n} 面`,
+    dist200: "离 200 日线",
+    noSurge: (n) => `没有主题暴增(${n ?? "—"} 条标题)`,
+    since: "自",
+    structure: "周线结构坏", stable: "稳定币供应,30 天", taker: "主动买盘占比,30 天",
+    funding: "资金费,7 天年化", oi: "未平仓,30 天",
+    majors: "大币", alts: "山寨",
+    legs: "真钱账户 — 四条腿",
+    legsNote: "占净值的比例。目标 = 规则给这条腿的权重;实际 = 最近一次日终盯市。金额不公开。",
+    target: "目标", actual: "实际", inMarket: "在场",
+    other: "四条腿之外",
+    tickets: (c) => `单票在四条腿之外另算,名义合计上限为净值的 ${c}。`,
+    bridge: "从持有核心到真钱",
+    bridgeNote: "同一窗口的期间收益。每一步是百分点差,各步相加 = 真钱 − 基准。",
+    deskVsCore: "风险台(纸面)对核心",
+    windows: { since_real_start: "真钱开账以来", "30d": "30 天", "1d": "1 天" },
+    asOf: "截至", decision: "决定", desk: "风险台", account: "账户",
+    howTo: "怎么读这一页",
+    proof: "全部账本、证据等级与每日锚定",
+    agents: "给 agent:同一份回执的 JSON",
+  },
+};
+const SET_BY = {
+  manager_call: ["Manager's call", "管理人判断"],
+  system_checklist: ["System checklist (default)", "系统清单(默认)"],
+  none: ["Default rules", "默认规则"],
+};
+const ZERO_STATE = { on: ["In the market", "在场"], off: ["No new risk", "不加新风险"], flat: ["Out of the market", "空仓"],
+  short: ["Out of the market (bearish stance)", "空仓(偏空)"] };
+const SLEEVE = { lend: ["Stablecoin lending", "稳定币借贷"], carry: ["Funding-rate carry", "资金费套息"] };
+const CHECK = { defend: ["Defend", "防守"], watch: ["Watch", "盯盘"], normal: ["Normal", "正常"], hold: ["Normal", "正常"] };
+const LEV = { neutral: ["Neutral", "中性"], crowded_long: ["Crowded long", "多头拥挤"], short_bias: ["Short bias", "偏空"] };
+const NARR = { quiet: ["Quiet", "安静"], surging: ["Surging", "暴增"] };
+const THEME = {
+  quantum: ["Quantum / cryptography", "量子 / 密码学"], insolvency: ["Insolvency", "破产"], regulation: ["Regulation", "监管"],
+  etf_outflow: ["ETF outflows", "ETF 流出"], liquidation: ["Liquidations", "强平"], price_crash: ["Price crash", "价格崩跌"],
+  macro_hawkish: ["Hawkish macro", "宏观偏鹰"], security_breach: ["Security breach", "安全事件"],
+  stablecoin_depeg: ["Stablecoin depeg", "稳定币脱锚"],
+};
+const FLAG = { core_below_200d: ["Crypto core below its 200-day average", "加密核心在 200 日线下"] };
+const ASSET = { global_equities: ["Global equities", "全球股票"], gold: ["Gold", "黄金"], crypto_core: ["Crypto core", "加密核心"] };
+const STYLE = { alts_lead: ["Alts lead majors", "山寨领先大币"], majors_lead: ["Majors lead alts", "大币领先山寨"] };
+const LEG_STATUS = {
+  follows_desk: ["Follows the risk desk", "跟随风险台"], trend_rule: ["Trend rule", "趋势规则"],
+  held_not_rebalanced: ["Held; mechanical rebalancing paused", "持有;机械再平衡暂停"],
+  rebalanced_to_target: ["Rebalanced to target", "再平衡到目标"], residual: ["Residual", "余额"],
+};
+const MISSING = { liquidity: ["Liquidity", "流动性"], leverage: ["Leverage", "杠杆"], narrative: ["Narrative", "叙事"] };
+const tr = (map, k, i) => (map[k] ? map[k][i] : k ?? "—");
+
+// ── numbers ───────────────────────────────────────────────────────────────────────────────────────────
+const pct = (x, d = 1) => (x == null ? "—" : `${(x * 100).toFixed(d)}%`);
+const spct = (x, d = 1) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(d)}%`);
+const pp = (x) => (x == null ? "—" : `${x > 0 ? "+" : x < 0 ? "−" : ""}${Math.abs(x * 100).toFixed(1)} pp`);
+const tone = (x) => (x == null ? T.t2 : x > 0 ? T.green : x < 0 ? T.red : T.t2);
+
+// ── small pieces ──────────────────────────────────────────────────────────────────────────────────────
+const card = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: 10, padding: "20px 22px" };
+const h2 = { fontFamily: F.brand, fontWeight: 700, fontSize: 15, letterSpacing: "0.02em", color: T.t1, margin: 0 };
+const note = { fontFamily: F.body, fontSize: 12, color: T.t3, lineHeight: 1.55, margin: "6px 0 0" };
+const mono = { fontFamily: F.mono };
+
+function Chip({ children, color = T.t2 }) {
+  return <span style={{ ...mono, fontSize: 10, letterSpacing: "0.06em", color, border: `1px solid ${T.borderMd}`,
+    borderRadius: 999, padding: "2px 8px", whiteSpace: "nowrap" }}>{children}</span>;
+}
+
+function Skeleton({ h = 120 }) {
+  return <div style={{ ...card, height: h, opacity: 0.55, animation: "tdPulse 1.6s ease-in-out infinite" }} />;
+}
+
+function Tile({ title, value, lines = [], dim = false }) {
+  return (
+    <div style={{ background: T.raised, border: `1px solid ${T.border}`, borderRadius: 8, padding: "14px 16px",
+      opacity: dim ? 0.7 : 1 }}>
+      <div style={{ fontFamily: F.body, fontSize: 11, color: T.t3, letterSpacing: "0.04em" }}>{title}</div>
+      <div style={{ fontFamily: F.brand, fontWeight: 700, fontSize: 15, color: T.t1, marginTop: 6 }}>{value}</div>
+      {lines.map((l, i) => <div key={i} style={{ fontFamily: F.body, fontSize: 12, color: T.t2, marginTop: 4 }}>{l}</div>)}
+    </div>
+  );
+}
+
+// ── sections ──────────────────────────────────────────────────────────────────────────────────────────
+function Receipt({ d, s, i, lang }) {
+  const desk = d.desk || {};
+  const gov = (d.zero || {}).governing || {};
+  return (
+    <section style={card} aria-labelledby="td-receipt">
+      <h2 id="td-receipt" style={h2}>{s.receipt}</h2>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: 18, marginTop: 14 }}>
+        <div>
+          <div style={{ fontFamily: F.body, fontSize: 12, color: T.t3 }}>{s.exposure}</div>
+          <div style={{ ...mono, fontSize: 44, fontWeight: 500, color: T.t1, lineHeight: 1.1 }}>{pct(desk.crypto_exposure, 0)}</div>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <Chip color={T.t1}>{s.setBy}: {tr(SET_BY, desk.set_by, i)}</Chip>
+          {gov.state && <Chip>{tr(ZERO_STATE, gov.state, i)}</Chip>}
+        </div>
+      </div>
+      <p style={{ fontFamily: F.body, fontSize: 15, color: T.t2, lineHeight: 1.6, margin: "14px 0 0", maxWidth: 760 }}>
+        {(desk.reason || {})[lang] || (desk.reason || {}).en}
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 22px", marginTop: 14, fontFamily: F.body, fontSize: 12, color: T.t3 }}>
+        {gov.expires && <span>{s.inForce}: <span style={{ ...mono, color: T.t2 }}>{gov.effective} → {gov.expires}</span></span>}
+        {gov.scope && gov.scope.length > 0 && <span>{s.scope}: <span style={{ ...mono, color: T.t2 }}>{gov.scope.join(", ")}</span></span>}
+        {desk.cash_sleeve && <span>{s.idle}: <span style={{ color: T.t2 }}>{tr(SLEEVE, desk.cash_sleeve, i)}</span></span>}
+        <span>{s.follows}: <span style={{ color: T.t2 }}>{desk.real_money_follows_desk ? s.yes : s.no}</span></span>
+      </div>
+    </section>
+  );
+}
+
+function ZeroGrid({ z, s, i }) {
+  const chk = z.checklist;
+  const nar = z.narrative;
+  const lev = z.leverage;
+  const xa = z.cross_asset;
+  const sty = z.crypto_style;
+  const tiles = [];
+  tiles.push(chk ? <Tile key="chk" title={s.checklist} value={`${tr(CHECK, chk.state, i)} · ${s.since} ${chk.since ?? "—"}`}
+    lines={[`${s.structure}: ${chk.weekly_structure_broken == null ? "—" : chk.weekly_structure_broken ? s.yes : s.no}`,
+      `${s.stable}: ${spct(chk.stablecoin_supply_30d)}`, `${s.taker}: ${pct(chk.taker_buy_share_30d)}`]} />
+    : <Tile key="chk" title={s.checklist} value={s.notReadable} dim />);
+  tiles.push(nar ? <Tile key="nar" title={s.narrative} value={tr(NARR, nar.state, i)}
+    lines={nar.surging && nar.surging.length ? nar.surging.map((t) => tr(THEME, t, i)) : [s.noSurge(nar.headlines)]} />
+    : <Tile key="nar" title={s.narrative} value={s.notReadable} dim />);
+  tiles.push(lev ? <Tile key="lev" title={s.leverage} value={tr(LEV, lev.state, i)}
+    lines={[`${s.funding}: ${spct(lev.funding_7d_ann)}`, `${s.oi}: ${spct(lev.oi_change_30d)}`]} />
+    : <Tile key="lev" title={s.leverage} value={s.notReadable} dim />);
+  const flags = z.red_flags || [];
+  tiles.push(<Tile key="red" title={s.redflags}
+    value={flags.length === 0 ? s.noFlags : flags.length === 1 ? tr(FLAG, flags[0].flag, i) : s.nFlags(flags.length)}
+    lines={flags.length === 1 ? (flags[0].dist_200d != null ? [`${s.dist200}: ${spct(flags[0].dist_200d)}`] : [])
+      : flags.map((f) => `${tr(FLAG, f.flag, i)}${f.dist_200d != null ? ` (${spct(f.dist_200d)})` : ""}`)} />);
+  if (xa) tiles.push(<Tile key="xa" title={s.cross} value={tr(ASSET, xa.leader, i)}
+    lines={Object.entries(xa.ret_91d || {}).map(([k, v]) => `${tr(ASSET, k, i)}: ${spct(v)}`)} />);
+  if (sty) tiles.push(<Tile key="sty" title={s.style} value={tr(STYLE, sty.state, i)}
+    lines={[`${s.majors}: ${spct(sty.majors_91d)} · ${s.alts}: ${spct(sty.alts_91d)}`]} />);
+  for (const m of z.missing || []) {
+    if (m === "leverage" && lev) continue;
+    tiles.push(<Tile key={`m-${m}`} title={tr(MISSING, m, i)} value={s.notReadable} dim />);
+  }
+  return (
+    <section style={card} aria-labelledby="td-zero">
+      <h2 id="td-zero" style={h2}>{s.zero}</h2>
+      <p style={note}>{s.zeroNote}</p>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 14 }}>
+        {tiles}
+      </div>
+    </section>
+  );
+}
+
+function Legs({ legs, other, tickets, s, i }) {
+  const W = 640, rowH = 54, top = 8, x0 = 190, barW = W - x0 - 70;
+  const H = top + legs.length * rowH + 4;
+  const X = (v) => x0 + Math.max(0, Math.min(1, v || 0)) * barW;
+  return (
+    <section style={card} aria-labelledby="td-legs">
+      <h2 id="td-legs" style={h2}>{s.legs}</h2>
+      <p style={note}>{s.legsNote}</p>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={s.legs} style={{ width: "100%", marginTop: 12 }}>
+        {legs.map((r, k) => {
+          const y = top + k * rowH;
+          return (
+            <g key={r.leg}>
+              <text x="0" y={y + 16} fill={T.t1} fontFamily={F.body} fontSize="13" fontWeight="600">{i ? r.label_zh : r.label}</text>
+              <text x="0" y={y + 34} fill={T.t3} fontFamily={F.body} fontSize="11">{tr(LEG_STATUS, r.status, i)}</text>
+              <rect x={x0} y={y + 6} width={Math.max(0, X(r.target) - x0)} height="12" rx="3" fill="none" stroke={T.borderHi} />
+              <rect x={x0} y={y + 24} width={Math.max(0, X(r.actual) - x0)} height="12" rx="3" fill={T.indigo} fillOpacity="0.75" />
+              <text x={X(r.target) + 8} y={y + 16} fill={T.t3} fontFamily={F.mono} fontSize="11">{s.target} {pct(r.target)}</text>
+              <text x={X(r.actual) + 8} y={y + 34} fill={T.t1} fontFamily={F.mono} fontSize="11">{s.actual} {r.actual == null ? s.notReadable : pct(r.actual)}</text>
+              {r.in_market_target != null &&
+                <text x={x0} y={y + 50} fill={T.t3} fontFamily={F.mono} fontSize="10.5">{s.inMarket}: {pct(r.in_market_target)}</text>}
+            </g>
+          );
+        })}
+      </svg>
+      {other && other.length > 0 &&
+        <p style={note}>{s.other}: {other.map((o) => `${o.what} ${pct(o.actual)}`).join(" · ")}</p>}
+      {tickets && tickets.gross_cap != null && <p style={note}>{s.tickets(pct(tickets.gross_cap, 0))}</p>}
+    </section>
+  );
+}
+
+function Bridge({ bridge, s, i }) {
+  const order = (bridge.order || Object.keys(bridge.windows)).filter((k) => bridge.windows[k]);
+  const [win, setWin] = useState(order[0]);
+  const w = bridge.windows[win] || bridge.windows[order[0]];
+  const ll = bridge.level_labels || {};
+  if (!w) return null;
+  const lv = w.levels || {};
+  const bars = [{ key: "benchmark", lo: 0, hi: lv.benchmark, kind: "level" }];
+  let cur = lv.benchmark;
+  for (const st of w.steps || []) {
+    if (cur == null || st.value == null) { cur = null; continue; }
+    bars.push({ key: st.step, lo: cur, hi: cur + st.value, kind: "step", v: st.value,
+      label: (i ? st.short_zh : st.short) || (i ? st.label_zh : st.label) });
+    cur += st.value;
+  }
+  bars.push({ key: "real", lo: 0, hi: lv.real, kind: "level" });
+  const vals = bars.flatMap((b) => [b.lo, b.hi]).filter((v) => v != null);
+  const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  const W = 640, H = 250, padT = 22, padB = 46, x0 = 8, colW = (W - x0 * 2) / bars.length;
+  const Y = (v) => padT + (hi - v) / ((hi - lo) || 1) * (H - padT - padB);
+  const name = (b) => (b.kind === "level"
+    ? (ll[b.key] || {})[i ? "short_zh" : "short"] || (ll[b.key] || {})[i ? "zh" : "en"] || b.key : b.label);
+  return (
+    <section style={card} aria-labelledby="td-bridge">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 10 }}>
+        <h2 id="td-bridge" style={h2}>{s.bridge}</h2>
+        <div role="tablist" style={{ display: "flex", gap: 6 }}>
+          {order.map((k) => (
+            <button key={k} role="tab" aria-selected={k === win} onClick={() => setWin(k)}
+              style={{ ...mono, fontSize: 11, cursor: "pointer", borderRadius: 6, padding: "4px 10px",
+                background: k === win ? T.raised : "transparent", color: k === win ? T.t1 : T.t3,
+                border: `1px solid ${k === win ? T.borderHi : T.border}` }}>{s.windows[k] || k}</button>
+          ))}
+        </div>
+      </div>
+      <p style={note}>{s.bridgeNote} <span style={mono}>{w.from} → {w.to}</span></p>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={s.bridge} style={{ width: "100%", marginTop: 10 }}>
+        <line x1={x0} x2={W - x0} y1={Y(0)} y2={Y(0)} stroke={T.borderMd} />
+        {bars.map((b, k) => {
+          if (b.hi == null) return null;
+          const x = x0 + k * colW + colW * 0.2, bw = colW * 0.6;
+          const yTop = Y(Math.max(b.lo, b.hi)), yBot = Y(Math.min(b.lo, b.hi));
+          const fill = b.kind === "level" ? T.indigo : b.v >= 0 ? T.green : T.red;
+          const val = b.kind === "level" ? spct(b.hi) : pp(b.v);
+          const words = (name(b) || "").split(" ");
+          const lines = [];
+          for (const wd of words) {
+            const last = lines[lines.length - 1];
+            if (last && (last + " " + wd).length <= 18) lines[lines.length - 1] = last + " " + wd; else lines.push(wd);
+          }
+          return (
+            <g key={b.key}>
+              <rect x={x} y={yTop} width={bw} height={Math.max(1.5, yBot - yTop)} rx="3" fill={fill}
+                fillOpacity={b.kind === "level" ? 0.8 : 0.7} />
+              {k > 0 && bars[k - 1].hi != null &&
+                <line x1={x - colW * 0.4} x2={x} y1={Y(b.kind === "level" ? bars[k - 1].hi : b.lo)}
+                  y2={Y(b.kind === "level" ? bars[k - 1].hi : b.lo)} stroke={T.t4} strokeDasharray="3 3" />}
+              <text x={x + bw / 2} y={b.hi >= b.lo ? yTop - 6 : yBot + 14} textAnchor="middle" fill={b.kind === "level" ? T.t1 : tone(b.v)}
+                fontFamily={F.mono} fontSize="12">{val}</text>
+              {lines.slice(0, 3).map((ln, j) => (
+                <text key={j} x={x + bw / 2} y={H - padB + 16 + j * 12} textAnchor="middle" fill={T.t3} fontFamily={F.body}
+                  fontSize="10.5">{ln}</text>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      <dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 14px", margin: "8px 0 0",
+        fontFamily: F.body, fontSize: 12 }}>
+        {[["benchmark", (ll.benchmark || {})[i ? "zh" : "en"]], ...(w.steps || []).map((st) => [st.step, i ? st.label_zh : st.label]),
+          ["real", (ll.real || {})[i ? "zh" : "en"]]].map(([k, long]) => {
+          const st = (w.steps || []).find((x) => x.step === k);
+          const short = st ? (i ? st.short_zh : st.short) : (ll[k] || {})[i ? "short_zh" : "short"];
+          return [<dt key={`t-${k}`} style={{ color: T.t2, ...mono, fontSize: 11 }}>{short}</dt>,
+            <dd key={`d-${k}`} style={{ margin: 0, color: T.t3 }}>{long}</dd>];
+        })}
+      </dl>
+      <p style={note}>{s.deskVsCore}: <span style={{ ...mono, color: tone(w.desk_vs_core) }}>{pp(w.desk_vs_core)}</span></p>
+    </section>
+  );
+}
+
+// Sections are exported so each can be rendered on its own (a static render check); the page is the default export.
+export { Receipt, ZeroGrid, Legs, Bridge, L };
+
+// ── page ──────────────────────────────────────────────────────────────────────────────────────────────
+function initialLang() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("lang");
+    if (q === "zh" || q === "en") return q;
+    return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  } catch { return "en"; }
+}
+
+export default function TodayPage() {
+  const [lang, setLang] = useState(initialLang);
+  const [state, setState] = useState({ status: "loading", data: null });
+  const s = L[lang];
+  const i = lang === "zh" ? 1 : 0;
+
+  const load = useMemo(() => async () => {
+    setState({ status: "loading", data: null });
+    try {
+      const r = await fetch("/api/v1/today", { headers: { Accept: "application/json" } });
+      const j = await r.json();
+      if (!r.ok || j.status !== "ok") throw new Error(j.why || `HTTP ${r.status}`);
+      setState({ status: "ok", data: j });
+    } catch (e) {
+      setState({ status: "error", data: null, why: String(e && e.message ? e.message : e) });
+    }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const switchLang = (l) => {
+    setLang(l);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("lang", l);
+      window.history.replaceState(null, "", u.toString());
+    } catch { /* the toggle still works without the URL */ }
+    document.documentElement.lang = l === "zh" ? "zh-Hans" : "en";
+  };
+
+  const d = state.data;
+  return (
+    <div style={{ minHeight: "100vh", background: T.void, color: T.t1 }}>
+      <style>{"@keyframes tdPulse{0%,100%{opacity:.45}50%{opacity:.75}}"}</style>
+      <SiteNav activePage="today" />
+      <main style={{ maxWidth: 1080, margin: "0 auto", padding: "88px 20px 64px", display: "grid", gap: 16 }}>
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h1 style={{ fontFamily: F.brand, fontWeight: 800, fontSize: 30, margin: 0, letterSpacing: "0.01em" }}>{s.title}</h1>
+            <p style={{ ...note, fontSize: 13 }}>{d ? s.sub(d.plan_for, d.d) : state.status === "loading" ? s.loading : ""}</p>
+          </div>
+          <div role="group" aria-label="Language" style={{ display: "flex", gap: 6 }}>
+            {[["en", "EN"], ["zh", "中文"]].map(([k, lab]) => (
+              <button key={k} onClick={() => switchLang(k)} aria-pressed={lang === k}
+                style={{ ...mono, fontSize: 11, cursor: "pointer", borderRadius: 6, padding: "5px 10px",
+                  background: lang === k ? T.raised : "transparent", color: lang === k ? T.t1 : T.t3,
+                  border: `1px solid ${lang === k ? T.borderHi : T.border}` }}>{lab}</button>
+            ))}
+          </div>
+        </header>
+
+        {state.status === "loading" && (<><Skeleton h={190} /><Skeleton h={260} /><Skeleton h={240} /></>)}
+
+        {state.status === "error" && (
+          <section style={card}>
+            <p style={{ fontFamily: F.body, fontSize: 14, color: T.t2, margin: 0 }}>{s.error}</p>
+            <button onClick={load} style={{ ...mono, fontSize: 12, marginTop: 12, cursor: "pointer", borderRadius: 6,
+              padding: "6px 12px", background: T.raised, color: T.t1, border: `1px solid ${T.borderHi}` }}>{s.retry}</button>
+          </section>
+        )}
+
+        {d && (
+          <>
+            <Receipt d={d} s={s} i={i} lang={lang} />
+            {d.zero && <ZeroGrid z={d.zero} s={s} i={i} />}
+            {d.legs && d.legs.length > 0 && <Legs legs={d.legs} other={d.legs_other} tickets={d.tickets} s={s} i={i} />}
+            {d.bridge && <Bridge bridge={d.bridge} s={s} i={i} />}
+            <footer style={{ ...card, background: "transparent" }}>
+              <div style={{ fontFamily: F.body, fontSize: 12, color: T.t3 }}>
+                {s.asOf}: {s.decision} <span style={mono}>{d.as_of?.decision ?? "—"}</span> · {s.desk}{" "}
+                <span style={mono}>{d.as_of?.desk ?? "—"}</span> · {s.account} <span style={mono}>{d.as_of?.account ?? "—"}</span>
+              </div>
+              <details style={{ marginTop: 10 }}>
+                <summary style={{ fontFamily: F.body, fontSize: 12, color: T.t2, cursor: "pointer" }}>{s.howTo}</summary>
+                {Object.entries(d.how_to_read || {}).map(([k, v]) => (
+                  <p key={k} style={note}><span style={{ ...mono, color: T.t2 }}>{k}</span> — {v}</p>
+                ))}
+              </details>
+              <p style={note}>{d.compliance}</p>
+              <p style={{ ...note, display: "flex", gap: 16, flexWrap: "wrap" }}>
+                <a href="/app.html#trackrecord" style={{ color: T.lavender || T.t2 }}>{s.proof}</a>
+                <a href="/api/v1/today" style={{ color: T.lavender || T.t2 }}>{s.agents}</a>
+              </p>
+            </footer>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
