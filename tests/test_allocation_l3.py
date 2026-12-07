@@ -279,3 +279,22 @@ def test_v4_pod_state_uses_the_same_kernel_as_the_decision_record():
     assert c["ruler"] == "own" and c["dd"] == 0.0
     assert al.pod_state("core_cap_c40", navs, ts, cw)["stop_state"] == "n/a"
     assert al.pod_state("not_a_book", navs, ts, cw) is None
+
+
+
+# ── l3-v5(12-07,Jazz「清单当默认」):没有生效的 Jazz ⓪ 时,清单(D1)防守 ⇒ 当天按 flat ────────────────────────
+def test_checklist_default_only_without_a_signed_call_and_only_from_its_start_day():
+    from datetime import date as _date
+    rows = [("2026-11-29", True), ("2026-12-06", True)]
+    assert al.checklist_on(rows, _date(2026, 12, 8)) == ("2026-12-06", True)
+    assert al.checklist_on(rows, _date(2026, 12, 6)) == ("2026-11-29", True)             # 周日当天用上一个周日
+    assert al.checklist_on(rows, _date(2026, 12, 25)) is None                             # 14 天没新行 ⇒ 读不到
+    default = {"state": "on", "source": "system_default"}
+    z = al.zero_default(default, ("2026-12-06", True), _date(2026, 12, 8))
+    assert z["state"] == "flat" and z["source"] == "checklist" and "清单当默认" in z["why"]
+    assert al.zero_default(default, ("2026-12-06", True), _date(2026, 12, 7)) is default   # 生效日之前不改写历史
+    signed = {"state": "on", "source": "jazz", "id": 9}
+    assert al.zero_default(signed, ("2026-12-06", True), _date(2026, 12, 9)) is signed     # 签了的永远优先
+    assert al.zero_default(default, ("2026-12-06", False), _date(2026, 12, 9)) is default
+    dec = al.decide(_date(2026, 12, 9), {al.CORE: {"layer": "①", "status": "paper", "caveat": "", "evidence": {}}}, [], zero=z)
+    assert dec["exposure"] == 0.0 and any("清单" in w for w in dec["why"])

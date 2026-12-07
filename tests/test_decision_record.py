@@ -59,11 +59,17 @@ def test_desk_weight_and_reason_come_from_the_allocator_line():
     assert by["core_cap"]["budget"] is None and by["core_cap"]["max_dd_stop"] is None      # 第 3 步才填
 
 
-def test_real_money_rows_say_which_rule_sets_them_and_that_it_is_not_the_desk():
+def test_real_money_rows_say_which_rule_sets_them(monkeypatch):
+    """12-07 第 5 步开(Jazz 签)⇒ 加密腿写「中心风险台」;其余腿仍写各自的规则、「还不是风险台的结果」。"""
     _, pods = _run()
     by = {p["pod"]: p for p in pods}
     x = by["real:crypto_x1v"]
-    assert x["real_weight"] == 0.246 and "X1V" in x["rule"] and "还不是风险台的结果" in x["why"]
+    assert x["real_weight"] == 0.246 and "中心风险台" in x["rule"] and "第 5 步已开" in x["why"]
+    assert "还不是风险台的结果" in by["real:equity"]["why"]
+    monkeypatch.setenv("REAL_FOLLOWS_DESK", "off")
+    _, pods = _run()
+    x = {p["pod"]: p for p in pods}["real:crypto_x1v"]
+    assert "X1V" in x["rule"] and "还不是风险台的结果" in x["why"]
     assert "名义上限 80%" in by["real:rv2"]["why"]
     assert by["real:equity"]["desk_weight"] is None
 

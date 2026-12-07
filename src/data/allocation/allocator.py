@@ -41,6 +41,10 @@
      而是资金费套息(`carry_hl` 的 carry_b)—— 只要它没触发止损、且前向对稳定币借贷的任意时刻上界不 < 0(S-749:套息真正的对手是借贷);
      否则放稳定币借贷(`stable_lend`);两条都读不到才是零收益现金。按状态概率分预算不做:S-962 校准没过。
    - 杠杆仍只来自人工通道(≤ 1.3);真钱不跟这里(第 5 步要 Jazz 签)。
+
+10. **l3-v5(12-07,Jazz「清单当默认」,DECISIONS 11-30/12-07)**:没有生效的 Jazz ⓪ 判断时,⓪ 的默认 = 系统盯盘清单(S-928 D1,
+   `cis_default` 的 RB_CORE_CHK 周日行):清单防守 ⇒ 当天按 `flat` 处理(敞口 0);Jazz 签了的判断永远优先。只从
+   `CHECKLIST_DEFAULT_FROM` 起生效(之前的日子按当时的规则 —— 规则只向前改,不改写历史)。清单行超过 14 天没更新 ⇒ 不当默认(读不到不是防守)。
    - **⓪ 进名册(12-04,S-968)**:`zero_chk`(系统清单)/ `zero_jazz`(Jazz 的判断)= ① × 在场 / 现金,pod 角色 zero ——
      `pod_gate` 永不从 ① 拨钱(动手是 Jazz 的签),`pod_state` 给 ⓪ 的尺(`pods.zero_view`)。
 
@@ -75,7 +79,10 @@ HORIZONS = {"7d": 7, "14d": 14, "1m": 30, "delegate": 0}
 #: l3-v4:pod 到复查线时的权重系数;现金袖的两条候选(carry_hl_daily 的臂)
 REVIEW_FACTOR = 0.5
 CASH_TABLE, CASH_CARRY_ARM, CASH_LEND_ARM = "carry_hl_daily", "carry_b", "stable_lend"
-CODE_REF = "l3-v4"
+CODE_REF = "l3-v5"
+#: l3-v5:没有生效的 Jazz ⓪ 时,清单(D1)当默认 —— 只从这天起(Jazz 12-07)
+CHECKLIST_DEFAULT_FROM = "2026-12-08"
+CHECKLIST_MAX_AGE_D = 14
 #: schema_manifest 从这里读表名(写入经 forward_lock.write_locked,调用点的表名是参数,AST 看不见)。
 WRITES_TABLES = ("allocation_daily", "allocation_nav_daily")
 
@@ -236,8 +243,11 @@ def decide(d: date, books: Mapping[str, Mapping[str, Any]], overrides: list[Over
         exp = min(hi, max(lo, exp))
     if zstate in ("flat", "short"):
         exp = 0.0
-        why.append(f"⓪ {zstate}(Jazz 判断 {(zero or {}).get('id')})⇒ 敞口 0:全部进现金袖"
-                   + ("(空单在 J 票 / 主机的空票那一本,不在这里)" if zstate == "short" else ""))
+        if (zero or {}).get("source") == "checklist":
+            why.append(f"{zero.get('why')}:全部进现金袖")
+        else:
+            why.append(f"⓪ {zstate}(Jazz 判断 {(zero or {}).get('id')})⇒ 敞口 0:全部进现金袖"
+                       + ("(空单在 J 票 / 主机的空票那一本,不在这里)" if zstate == "short" else ""))
     elif zstate == "off" or red_flag:
         tag = f"⓪ off(Jazz 判断 {(zero or {}).get('id')})" if zstate == "off" else "大盘红旗(① 面板跌破 200 日线)"
         if exp > 1.0:
@@ -391,10 +401,33 @@ def red_flag_on(series: Optional[pd.Series], d: date) -> bool:
     return bool(len(s)) and float(s.iloc[-1]) < 0
 
 
+def checklist_on(rows: list[tuple[str, bool]], d: date) -> Optional[tuple[str, bool]]:
+    """纯函数。清单周日行 [(as_of, defend)] → 管 d 的那一行(d 之前最近的周日,不含 d;与 `cis_default.chk_position` 同一规则)。
+    超过 `CHECKLIST_MAX_AGE_D` 天没有新行 ⇒ None(读不到不是防守)。"""
+    ds = d.isoformat()
+    prior = [r for r in rows if r[0] < ds]
+    if not prior:
+        return None
+    as_of, defend = max(prior, key=lambda r: r[0])
+    if (d - date.fromisoformat(as_of)).days > CHECKLIST_MAX_AGE_D:
+        return None
+    return as_of, defend
+
+
+def zero_default(zero: dict, checklist: Optional[tuple[str, bool]], d: date) -> dict:
+    """纯函数(l3-v5)。没有生效的 Jazz ⓪(source = system_default)且 d ≥ 生效日 且清单防守 ⇒ 当天的 ⓪ = flat,来源 = 清单。
+    Jazz 签了的判断原样返回。"""
+    if zero.get("source") != "system_default" or d.isoformat() < CHECKLIST_DEFAULT_FROM or not checklist or not checklist[1]:
+        return zero
+    return {"state": "flat", "conviction": 1, "battlefield": [], "source": "checklist", "as_of": checklist[0],
+            "why": f"没有生效的 Jazz 判断 ⇒ ⓪ 默认 = 系统清单(D1):{checklist[0]} 周日防守 ⇒ 敞口 0(Jazz 12-07「清单当默认」)"}
+
+
 def desk_day(d: date, desk_in: Mapping[str, Any], carry_pod: Optional[Mapping[str, Any]]) -> tuple[dict, bool, dict]:
-    """一天的风险台输入:生效的 ⓪(管 d 的那条)、红旗、现金袖选择。"""
+    """一天的风险台输入:生效的 ⓪(管 d 的那条;没有 ⇒ l3-v5 清单默认)、红旗、现金袖选择。"""
     from src.data.execution.regime_call import call_view, governing_call
     zero = call_view(governing_call(desk_in.get("calls") or [], d))
+    zero = zero_default(zero, checklist_on(desk_in.get("checklist") or [], d), d)
     red = red_flag_on(desk_in.get("dist_200"), d)
     carry, lend = (desk_in.get("cash") or {}).get("carry"), (desk_in.get("cash") or {}).get("lend")
     ts = pd.Timestamp(d)
@@ -414,6 +447,13 @@ async def load_desk_inputs() -> dict[str, Any]:
         out["calls"] = await read_calls()
     except Exception as e:                                   # noqa: BLE001 — 读不到 ⓪ ⇒ 系统默认,写进 why
         out["calls_error"] = f"{type(e).__name__}: {str(e)[:80]}"
+    out["checklist"] = []
+    try:                                                     # l3-v5:清单周日行(读不到 ⇒ 空 ⇒ 不当默认)
+        ck = await _read_all("forward_book_holdings", {"select": "as_of,weight", "book": "eq.cis_default", "arm": "eq.RB_CORE_CHK",
+                                                       "key": "eq.crypto_leg", "order": "as_of.asc"})
+        out["checklist"] = [(str(r["as_of"])[:10], float(r["weight"]) == 0.0) for r in ck if r.get("weight") is not None]
+    except Exception as e:                                   # noqa: BLE001
+        out["checklist_error"] = f"{type(e).__name__}: {str(e)[:80]}"
     lo = (pd.Timestamp(INCEPTION) - pd.Timedelta(days=10)).date().isoformat()
     try:
         rows = await _read_all("state_daily", {"select": "d,value", "entity": "eq.panel", "feature": "eq.dist_200",

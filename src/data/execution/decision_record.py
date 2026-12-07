@@ -142,7 +142,7 @@ def sleeve_row(d: str, t: dict, sv: Optional[dict]) -> dict:
     from src.data.execution.desk_follow import enabled as _desk_on
     follows = sleeve == "crypto_x1v" and _desk_on()               # 12-07 第 5 步开关(REAL_FOLLOWS_DESK=on = Jazz 签过)
     if follows:
-        rule = "中心风险台(第 5 步,REAL_FOLLOWS_DESK=on):① 敞口 × BTC / ETH 市值份额;X1V 退为记录"
+        rule = "中心风险台(第 5 步,Jazz 12-07 签):① 敞口 × BTC / ETH 市值份额;没有生效的 ⓪ 判断时清单当默认;X1V 退为记录"
     w = t.get("target_w")
     wtxt = "读不到" if w is None else (f"名义上限 {w * 100:.0f}%" if t.get("kind") == "gross_cap" else f"目标 {w * 100:.1f}%")
     note = f"当天目标表:{t['why']}。" if t.get("why") else ""

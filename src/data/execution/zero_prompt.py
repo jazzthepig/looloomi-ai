@@ -52,11 +52,17 @@ def checklist_prompt(checklist: Optional[dict], call: Optional[dict]) -> Optiona
     who = f"你生效的 ⓪ 是 {state}" + ("" if call else "(系统默认 —— 没有生效的签名判断)")
     asof = str(checklist["as_of"])[:10]
     if defend and state not in DEFEND_OK:
-        text = (f"⓪ 提醒 · 盯盘清单(D1){asof} 周日:防守 —— 周线结构坏 且 稳定币 30 日在流出({checklist.get('note') or ''})。"
-                f"{who}。要跟清单:\n{CMD} off --note \"清单防守\"   (不开新多头)\n"
-                f"{CMD} flat --note \"清单防守\"   (多头全平)\n"
-                f"{CMD} short --battlefield BTC,ETH --conviction 2 --note \"清单防守\"   (T-370 空票:收盘破 20 日低才开)\n"
-                "不签 = 照现在的判断。清单的前向记录见决策记录的 zero_chk。")
+        if call is None:          # 12-07 Jazz「清单当默认」:没有生效判断时风险台已按清单把加密腿降到 0
+            text = (f"⓪ 提醒 · 盯盘清单(D1){asof} 周日:防守 —— 周线结构坏 且 稳定币 30 日在流出({checklist.get('note') or ''})。"
+                    "你没有生效的签名判断 ⇒ 风险台已按清单把真钱加密腿降到 0(12-07「清单当默认」)。要改:\n"
+                    f"{CMD} on --note \"不跟清单\"   (照常持有)\n"
+                    f"{CMD} short --battlefield BTC,ETH --conviction 2 --note \"清单防守\"   (再加 T-370 空票:收盘破 20 日低才开)")
+        else:
+            text = (f"⓪ 提醒 · 盯盘清单(D1){asof} 周日:防守 —— 周线结构坏 且 稳定币 30 日在流出({checklist.get('note') or ''})。"
+                    f"{who} —— 你签的判断优先于清单。要跟清单:\n{CMD} off --note \"清单防守\"   (不开新多头)\n"
+                    f"{CMD} flat --note \"清单防守\"   (多头全平)\n"
+                    f"{CMD} short --battlefield BTC,ETH --conviction 2 --note \"清单防守\"   (T-370 空票:收盘破 20 日低才开)\n"
+                    "不签 = 照现在的判断。清单的前向记录见决策记录的 zero_chk。")
         return {"kind": "checklist_diverge", "key": asof, "text": text}
     if not defend and state in DEFEND_OK:
         text = (f"⓪ 提醒 · 盯盘清单(D1){asof} 周日:回到持有(结构修好、流动性回来)。{who}。"

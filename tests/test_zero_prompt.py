@@ -34,7 +34,9 @@ def _inputs():
 def test_the_12_03_day_prompts_checklist_trigger_and_narrative_when_the_call_is_the_default():
     assert Z.checklist_prompt(CK_DEFEND, None)["kind"] == "checklist_diverge"
     p = Z.checklist_prompt(CK_DEFEND, None)["text"]
-    assert "防守" in p and "系统默认" in p and "regime_call.py short --battlefield BTC,ETH" in p and "regime_call.py off" in p
+    assert "防守" in p and "清单当默认" in p and "regime_call.py short --battlefield BTC,ETH" in p and "regime_call.py on" in p
+    q = Z.checklist_prompt(CK_DEFEND, {"id": 4, "state": "on"})["text"]
+    assert "优先于清单" in q and "regime_call.py off" in q and "regime_call.py flat" in q
     bars, panel, funding = _inputs()
     (t,) = Z.trigger_prompts(D, bars, panel, funding, None)
     assert t["key"] == "BTC" and "52853" in t["text"] and "short --battlefield BTC " in t["text"] and "不追" in t["text"]

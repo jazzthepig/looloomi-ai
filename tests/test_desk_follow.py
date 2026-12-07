@@ -1,4 +1,5 @@
-"""第 5 步的开关(12-07):默认关 = X1V 照旧;开 = 加密腿 = 风险台 ① 敞口 × BTC / ETH 市值份额;读不到 ⇒ 不出计划。"""
+"""第 5 步(12-07 Jazz 签「清单当默认」⇒ 默认开):加密腿 = 风险台 ① 敞口 × BTC / ETH 市值份额,没有生效判断时清单当默认;
+REAL_FOLLOWS_DESK=off 退回 X1V;读不到 ⇒ 不出计划。"""
 from __future__ import annotations
 
 import asyncio
@@ -51,7 +52,7 @@ def test_switch_is_off_by_default_and_the_host_plan_only_changes_when_on(monkeyp
         return {}
 
     async def fake_inputs(asof, today):
-        return {"d": "2026-12-06", "weight": 1.0, "exposure": 0.0}, "short", MC
+        return {"d": "2026-12-06", "weight": 1.0, "exposure": 0.0}, "short", MC, ("2026-12-06", True)
     import src.data.execution.portfolio_targets as PT
     monkeypatch.setattr(HP, "plan_core", fake_core)
     monkeypatch.setattr(HP, "read_halt", fake_halt)
@@ -59,9 +60,9 @@ def test_switch_is_off_by_default_and_the_host_plan_only_changes_when_on(monkeyp
     monkeypatch.setattr(PT, "plan_fields_live", fake_fields)
     monkeypatch.setattr(DF, "load_inputs", fake_inputs)
     now = dt.datetime(2026, 12, 7, 0, 40, tzinfo=dt.timezone.utc)
-    monkeypatch.delenv(DF.ENV, raising=False)
-    assert asyncio.run(HP.build_host_plan(now))["targets"] == CORE["targets"]              # 关:X1V 照旧
-    monkeypatch.setenv(DF.ENV, "on")
+    monkeypatch.setenv(DF.ENV, "off")
+    assert asyncio.run(HP.build_host_plan(now))["targets"] == CORE["targets"]              # off:X1V 照旧
+    monkeypatch.delenv(DF.ENV, raising=False)                                              # 12-07 起默认开
     p = asyncio.run(HP.build_host_plan(now))
     assert p["targets"] == {"BTC": 0.0, "ETH": 0.0} and p["targets_source"] == "desk"      # 开:跟风险台(今天 ⓪ = short ⇒ 0)
 
@@ -69,9 +70,17 @@ def test_switch_is_off_by_default_and_the_host_plan_only_changes_when_on(monkeyp
 def test_decision_record_says_who_decides_the_crypto_leg(monkeypatch):
     from src.data.execution import decision_record as DR
     t = {"sleeve": "crypto_x1v", "kind": "weight", "target_w": 0.25}
-    monkeypatch.delenv(DF.ENV, raising=False)
+    monkeypatch.setenv(DF.ENV, "off")
     assert "要 Jazz 签" in DR.sleeve_row("2026-12-06", t, None)["why"]
-    monkeypatch.setenv(DF.ENV, "on")
+    monkeypatch.delenv(DF.ENV, raising=False)
     r = DR.sleeve_row("2026-12-06", t, None)
     assert "中心风险台" in r["rule"] and "第 5 步已开" in r["why"]
     assert "要 Jazz 签" in DR.sleeve_row("2026-12-06", {"sleeve": "equity", "kind": "weight", "target_w": 0.3}, None)["why"]
+
+
+def test_checklist_is_the_default_only_when_there_is_no_signed_call():
+    row = {"d": "2026-12-07", "weight": 1.0, "exposure": 1.0}
+    assert DF.exposure_today(row, None, ("2026-12-06", True))[0] == 0.0                     # 没有判断 + 清单防守 ⇒ 0
+    assert DF.exposure_today(row, None, ("2026-12-06", False))[0] == 1.0                    # 清单持有 ⇒ 跟风险台
+    assert DF.exposure_today(row, "on", ("2026-12-06", True))[0] == 1.0                     # 签了 on ⇒ 以签的为准
+    assert DF.exposure_today(row, None, None)[0] == 1.0                                     # 清单读不到 ⇒ 不当默认

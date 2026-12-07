@@ -92,13 +92,13 @@ async def build_host_plan(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         core = await plan_core(asof)
     except Exception as e:                                       # noqa: BLE001 — X1V 读不到不挡单票
         core = {"ok": False, "asof": asof, "why": f"X1V 计划读不到:{type(e).__name__}: {str(e)[:200]}"}
-    # 12-07 第 5 步开关(默认关;开 = Jazz 签字,Railway 环境变量 REAL_FOLLOWS_DESK=on):加密腿跟风险台,不跟 X1V。
+    # 第 5 步(12-07 Jazz 签「清单当默认」⇒ 开;REAL_FOLLOWS_DESK=off 退回 X1V):加密腿跟风险台,不跟 X1V。
     # 只改发给主机的这份计划;plan_core 本身(X1V,曝光决定与死机守卫也读它)不变。
     from src.data.execution import desk_follow as _df
     if _df.enabled():
         try:
-            desk_row, call_state, mcaps = await _df.load_inputs(asof, now.astimezone(dt.timezone.utc).date())
-            e, why = _df.exposure_today(desk_row, call_state)
+            desk_row, call_state, mcaps, checklist = await _df.load_inputs(asof, now.astimezone(dt.timezone.utc).date())
+            e, why = _df.exposure_today(desk_row, call_state, checklist)
             core = _df.apply(core, e, why, mcaps)
         except Exception as e:                                   # noqa: BLE001 — 开关开着却读不到 ⇒ 不出计划(主机不动)
             core = {**core, "ok": False, "why": f"第 5 步开着,风险台读不到:{type(e).__name__}: {str(e)[:160]}"}

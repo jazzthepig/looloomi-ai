@@ -47,7 +47,8 @@ Z0_OUT_STATES = ("off", "flat", "short")
 #: 12-06 第 5 步的纸面孪生(「真钱跟风险台」签字之前的前向对照):同一个 RB 账户,加密腿 = 中心风险台的纸面 NAV
 #: (`allocation_nav_daily`:① × 敞口 + 现金袖,含 Jazz 的 ⓪)。风险台 d ≤ 今天 − 2 才冻结 ⇒ 只用已冻结的日子(晚两天,不改写)。
 ARM_DESK = "RB_DESK"
-RULE_DESK = ("cis_default_desk_v1:同 RB_CORE,加密腿 = 中心风险台纸面 NAV(allocation_nav_daily,l3-v4:① × 敞口 + 现金袖,⓪ flat / short ⇒ 0);"
+RULE_DESK = ("cis_default_desk_v1:同 RB_CORE,加密腿 = 中心风险台纸面 NAV(allocation_nav_daily:① × 敞口 + 现金袖,⓪ flat / short ⇒ 0;"
+             "12-08 起 l3-v5:没有生效的 Jazz 判断时清单防守 ⇒ 0);"
              "只用 d ≤ cutoff − 1 的已冻结行;第 5 步「真钱跟风险台」的纸面孪生")
 #: S-968:⓪ 的两条加密腿(名册 zero_chk / zero_jazz 读这里)
 ZERO_BOOK, ARM_ZERO_CHK, ARM_ZERO_JAZZ = "zero", "ZERO_CHK", "ZERO_JAZZ"
