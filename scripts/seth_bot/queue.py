@@ -28,7 +28,13 @@ def _id(tag: str) -> str:
 
 
 def _write(job: dict) -> Path:
+    """12-07:同一秒排两条,id 相同 ⇒ 第二条把第一条的文件覆盖了(13 个路径的提交凭空消失,只剩后一条)。
+    撞名就在 id 后加「~n」—— seth_bot 按文件名排序取单,「~」排在「.json」之后,先排的仍先跑。"""
     QUEUE.mkdir(parents=True, exist_ok=True)
+    base, n = job["id"], 1
+    while (QUEUE / f"{job['id']}.json").exists() or (DONE / f"{job['id']}.json").exists():
+        n += 1
+        job["id"] = f"{base}~{n}"
     p = QUEUE / f"{job['id']}.json"
     p.write_text(json.dumps(job, ensure_ascii=False, indent=1), encoding="utf-8")
     return p
