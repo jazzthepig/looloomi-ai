@@ -76,6 +76,13 @@ def test_public_rows_are_aggregates_without_direction_words_or_symbols():
         assert w not in text, w
 
 
+def test_public_rows_carry_no_dollar_amounts():
+    """12-07:证据面写着 dollar amounts are not published,执行段却给了 notional_usd(接口与 MCP 可见)。只出 bp 与计数。"""
+    assert not [f for f in eq.PUBLIC_FIELDS if "usd" in f.lower() or "notional" in f.lower()]
+    pub = eq.public_rows([{"d": "2026-12-06", "sleeve": "t25_legs_live", "notional_usd": 321.35, "n_intents": 3}])
+    assert "notional_usd" not in pub[0]
+
+
 def test_the_table_is_anchored_and_the_loop_is_registered():
     from src.data.accounting import anchor
     from src.api import liveness

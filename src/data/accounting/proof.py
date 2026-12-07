@@ -53,16 +53,20 @@ def proof_rows(books: list, navs: Mapping[str, Optional[pd.Series]], core: Optio
         seg = cs[(cs.index >= s.index[0]) & (cs.index <= s.index[-1])] if len(s) >= 2 and len(cs) else cs.iloc[0:0]
         core_ret = float(seg.iloc[-1] / seg.iloc[0] - 1) if len(seg) >= 2 else None
         a = alloc.get(b.id) or {}
+        klass = evidence_class(b.status, b.caveat, n)
+        # 12-07:不满 MIN_DAYS 天的书不给年化值 —— 页面本来就不年化,但接口和 MCP 给了 agent:4 天的书写着 +558%/年。
+        # 年化的是噪声;GIPS 也不许不满一年的收益年化。配置层自己用 evidence(),不读这里。
+        young = klass == "forward_young"
         row.update({
-            "evidence_class": evidence_class(b.status, b.caveat, n),
+            "evidence_class": klass,
             "caveat": b.caveat or None,
             "window": [s.index[1].date().isoformat(), s.index[-1].date().isoformat()] if len(s) >= 2 else None,   # 首日是收益的起点,不算一天
             "forward_days": n,
             "total_return": total,
             "core_return_same_window": core_ret,
             "excess_vs_core": (total - core_ret) if total is not None and core_ret is not None else None,
-            "excess_ann": ev.get("mu"), "excess_vol_ann": ev.get("sigma"),
-            "anytime_lower_bound_ann": ev.get("mu_lo_cs"),
+            "excess_ann": None if young else ev.get("mu"), "excess_vol_ann": None if young else ev.get("sigma"),
+            "anytime_lower_bound_ann": None if young else ev.get("mu_lo_cs"),
             "l3_weight": a.get("weight", 0.0 if b.id != CORE else None),
             "l3_as_of": a.get("d"),
         })
@@ -80,6 +84,9 @@ HOW_TO_READ = {
               "Earlier history is not shown here - some of it is after-the-fact replay, not evidence.",
     "excess_vs_core": "Book total return minus the core's (24 names, market-cap weighted, spot only; single coin capped at 40% until 2026-10-12, uncapped since) "
                       "over the same window. The benchmark is always holding the core, never zero.",
+    "excess_ann": f"Mean daily excess over the core, annualised (excess_vol_ann: its volatility). Null for forward_young books: "
+                  f"with fewer than {MIN_DAYS} forward days an annualised figure is noise (four days can read as several hundred "
+                  f"percent a year), so it is withheld rather than shown. Use excess_vs_core, the period figure, instead.",
     "anytime_lower_bound_ann": "Anytime-valid lower bound on the mean daily excess, annualised: re-checking it daily does not "
                                f"inflate it. The allocation layer admits a book on either of two paths: forward - this bound is "
                                f"> 0 with at least {MIN_DAYS} forward days (the minimum to estimate a variance, not a waiting "

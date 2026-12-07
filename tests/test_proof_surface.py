@@ -38,6 +38,24 @@ def test_rows_share_the_allocation_window_and_bound():
     json.dumps(list(rows.values()), allow_nan=False)
 
 
+def test_young_books_get_no_annualised_figures():
+    """12-07:4 天的书在接口里写着 +558%/年 —— 页面不年化,但 agent 读的是接口。不满 MIN_DAYS ⇒ 年化三项一律 None,
+    期间数字(total / excess_vs_core)照给;满 MIN_DAYS 的书不受影响。"""
+    days = pd.date_range(pd.Timestamp(al.INCEPTION) - pd.Timedelta(days=5), periods=al.MIN_DAYS + 40, freq="D")
+    core = _nav(days, 0.001, 1)
+    books = [Book("core_cap", "①", "core", "c", "t", "arms"), Book("old", "②", "o", "c", "t", "arms"),
+             Book("young", "②", "y", "c", "t", "arms")]
+    young_nav = _nav(days, 0.01, 4)
+    young_nav[young_nav.index < days[-5]] = np.nan                 # 只有最后 5 天 ⇒ 4 个前向日
+    rows = {r["id"]: r for r in proof_rows(books, {"old": _nav(days, 0.002, 2), "young": young_nav}, core, {}, days[-1])}
+    y, o = rows["young"], rows["old"]
+    assert y["evidence_class"] == "forward_young" and y["forward_days"] < al.MIN_DAYS
+    assert y["excess_ann"] is None and y["excess_vol_ann"] is None and y["anytime_lower_bound_ann"] is None
+    assert y["excess_vs_core"] is not None and y["total_return"] is not None
+    assert o["evidence_class"] == "forward" and o["excess_ann"] is not None and o["anytime_lower_bound_ann"] is not None
+    assert "forward_young" in HOW_TO_READ["excess_ann"]
+
+
 def test_public_text_has_no_verdicts():
     text = json.dumps(HOW_TO_READ, ensure_ascii=False).lower()
     for w in ("outperforms", "beats", "positive edge", "buy", "sell"):

@@ -169,7 +169,9 @@ def rows_for(intents: list[dict], outcomes: list[dict], today: str, recent_days:
 
 
 #: 对外(证据面 `execution` 段):只出聚合,不出方向词与币名;每本账最新的一行累计。
-PUBLIC_FIELDS = ("sleeve", "d", "first_d", "n_intents", "n_resolved", "n_unresolved", "n_filled", "fill_rate", "notional_usd",
+#: 12-07:去掉 notional_usd —— 证据面自己写着「dollar amounts are not published」,执行段却在给成交名义额(页面没显示,
+#: 但接口和 MCP 给了 agent)。规模从这里能反推,和「只出收益与 bp」的口径矛盾。
+PUBLIC_FIELDS = ("sleeve", "d", "first_d", "n_intents", "n_resolved", "n_unresolved", "n_filled", "fill_rate",
                  "mean_slippage_bps", "mean_fee_bps", "mean_opportunity_bps", "implementation_shortfall_bps",
                  "median_quoted_spread_bps", *LATENCY_FIELDS, "note")
 HOW_TO_READ_EXEC = (

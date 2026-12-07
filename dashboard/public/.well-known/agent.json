@@ -2,7 +2,7 @@
   "schema_version": "0.3",
   "name": "CometCloud AI",
   "display_name": "CometCloud AI — Institutional Crypto Intelligence",
-  "description": "Institutional-grade crypto and TradFi intelligence for AI agents. CIS (CometCloud Intelligence Score) — 5-pillar scoring across 84 assets — plus macro regime detection, DeFi analytics, grade-change webhooks, and 9,946+ asset exclusion intelligence. Built for autonomous AI agents and human institutional investors. Hong Kong SAR.",
+  "description": "Institutional-grade crypto and TradFi intelligence for AI agents. CIS (CometCloud Intelligence Score) — 5-pillar scoring of a daily-rebuilt crypto + traditional-asset universe — plus the layer-0 cycle readings, forward evidence of every book against holding the core, the live account's daily decision receipt, macro regime, DeFi analytics and grade-change webhooks. Built for autonomous AI agents and human institutional investors. Hong Kong SAR.",
   "url": "https://looloomi.ai",
   "homepage": "https://looloomi.ai",
   "version": "0.4.4",
@@ -12,31 +12,109 @@
     "contact": "jazz@cometcloud.ai"
   },
   "capabilities": {
+    "design": {
+      "endpoint": "/api/v1/design/kernel",
+      "description": "How CometCloud reasons — read this first"
+    },
+    "layer0": {
+      "endpoint": "/api/v1/layer0",
+      "description": "Layer-0 cycle readings (descriptive, point-in-time)"
+    },
+    "proof": {
+      "endpoint": "/api/v1/proof/books",
+      "description": "Forward evidence of every book vs the core, labelled by evidence class"
+    },
+    "today": {
+      "endpoint": "/api/v1/today",
+      "description": "Daily decision receipt: risk-desk exposure and what set it, live-account leg weights, attribution bridge"
+    },
     "cis_scoring": {
       "description": "5-pillar cross-asset scoring engine (F/M/O/S/A) — CIS v4.3",
       "endpoint": "/api/v1/cis/universe",
-      "assets": 84,
-      "data_tiers": { "T1": 25, "T2": 59 },
-      "asset_classes": ["L1", "L2", "DeFi", "Infrastructure", "RWA", "Memecoin", "Gaming", "AI", "US Equity", "Commodity"],
+      "asset_classes": [
+        "L1",
+        "L2",
+        "DeFi",
+        "Infrastructure",
+        "RWA",
+        "Memecoin",
+        "Gaming",
+        "AI",
+        "US Equity",
+        "Commodity"
+      ],
       "grading": "absolute thresholds: A+(≥85) A(≥75) B+(≥65) B(≥55) C+(≥45) C(≥35) D(≥25) F(<25)",
-      "signals": ["STRONG OUTPERFORM", "OUTPERFORM", "NEUTRAL", "UNDERPERFORM", "UNDERWEIGHT"],
-      "compliance_note": "Positioning language only. Not investment advice. CometCloud AI does not hold SFC Type 4 or 9."
+      "signals": [
+        "STRONG OUTPERFORM",
+        "OUTPERFORM",
+        "NEUTRAL",
+        "UNDERPERFORM",
+        "UNDERWEIGHT"
+      ],
+      "compliance_note": "Positioning language only. Not investment advice. CometCloud AI does not hold SFC Type 4 or 9.",
+      "universe": "live list at /api/v1/cis/universe; the official score is published once a day on the UTC close"
     },
     "exclusions": {
       "description": "9,946+ assets evaluated and excluded with documented reasons",
       "endpoint": "/api/v1/cis/exclusions"
     },
-    "macro_pulse":  { "endpoint": "/api/v1/market/macro-pulse", "regimes": ["RISK_ON", "RISK_OFF", "TIGHTENING", "EASING", "STAGFLATION", "GOLDILOCKS"] },
-    "signals":      { "endpoint": "/api/v1/signals/feed", "sources": 7 },
-    "protocols":    { "endpoint": "/api/v1/defi/protocols", "count": 25 },
-    "defi":         { "endpoint": "/api/v1/defi/overview" },
-    "yields":       { "endpoint": "/api/v1/defi/yields" },
-    "vc_funding":   { "endpoint": "/api/v1/intelligence/vc" },
-    "portfolio":    { "endpoint": "/api/v1/portfolio/stats", "method": "POST" },
-    "webhooks":     { "endpoint": "/api/v1/webhooks/subscribe", "events": ["GRADE_UPGRADE", "GRADE_DOWNGRADE"], "auth": "X-API-Key" },
-    "api_keys":     { "endpoint": "/api/v1/keys/create", "method": "POST", "free_tier": "60rpm/1000rpd" },
-    "realtime":     { "websocket": "/ws/cis", "events": ["score_update", "signal_change"] },
-    "agent_tasks":  { "endpoint": "/api/v1/agent/tasks", "method": "POST", "description": "A2A async task queue" }
+    "macro_pulse": {
+      "endpoint": "/api/v1/market/macro-pulse",
+      "regimes": [
+        "RISK_ON",
+        "RISK_OFF",
+        "TIGHTENING",
+        "EASING",
+        "STAGFLATION",
+        "GOLDILOCKS"
+      ]
+    },
+    "signals": {
+      "endpoint": "/api/v1/signals/feed",
+      "sources": 7
+    },
+    "protocols": {
+      "endpoint": "/api/v1/defi/protocols",
+      "count": 25
+    },
+    "defi": {
+      "endpoint": "/api/v1/defi/overview"
+    },
+    "yields": {
+      "endpoint": "/api/v1/defi/yields"
+    },
+    "vc_funding": {
+      "endpoint": "/api/v1/intelligence/vc"
+    },
+    "portfolio": {
+      "endpoint": "/api/v1/portfolio/stats",
+      "method": "POST"
+    },
+    "webhooks": {
+      "endpoint": "/api/v1/webhooks/subscribe",
+      "events": [
+        "GRADE_UPGRADE",
+        "GRADE_DOWNGRADE"
+      ],
+      "auth": "X-API-Key"
+    },
+    "api_keys": {
+      "endpoint": "/api/v1/keys/create",
+      "method": "POST",
+      "free_tier": "60rpm/1000rpd"
+    },
+    "realtime": {
+      "websocket": "/ws/cis",
+      "events": [
+        "score_update",
+        "signal_change"
+      ]
+    },
+    "agent_tasks": {
+      "endpoint": "/api/v1/agent/tasks",
+      "method": "POST",
+      "description": "A2A async task queue"
+    }
   },
   "mcp": {
     "transport": "streamable-http",
@@ -47,31 +125,57 @@
       "cometcloud_get_cis_asset",
       "cometcloud_get_cis_history",
       "cometcloud_get_cis_top",
-      "cometcloud_get_cis_report",
-      "cometcloud_get_cis_exclusions",
-      "cometcloud_get_inclusion_standard",
+      "cometcloud_get_prices",
+      "cometcloud_get_market_movers",
+      "cometcloud_get_track_record",
+      "cometcloud_get_proof",
+      "cometcloud_get_design",
+      "cometcloud_get_layer0",
+      "cometcloud_get_today",
+      "cometcloud_get_edge_map",
+      "cometcloud_get_signal_attribution",
+      "cometcloud_get_current_band",
+      "cometcloud_get_conviction",
       "cometcloud_get_macro_pulse",
       "cometcloud_get_signal_feed",
       "cometcloud_get_macro_events",
-      "cometcloud_get_prices",
-      "cometcloud_get_market_movers",
-      "cometcloud_get_regime_context",
+      "cometcloud_get_institutional_flows",
       "cometcloud_get_protocols",
       "cometcloud_get_defi_overview",
       "cometcloud_get_defi_yields",
-      "cometcloud_get_institutional_flows",
       "cometcloud_get_fund_portfolio",
       "cometcloud_get_portfolio_stats",
-      "cometcloud_regime_allocation",
+      "cometcloud_get_cis_report",
+      "cometcloud_get_cis_exclusions",
+      "cometcloud_get_inclusion_standard",
+      "cometcloud_get_regime_context",
       "cometcloud_market_snapshot",
       "cometcloud_asset_deep_dive",
-      "cometcloud_portfolio_brief"
+      "cometcloud_portfolio_brief",
+      "cometcloud_regime_allocation",
+      "cometcloud_get_grade_changes",
+      "cometcloud_get_trade_signal",
+      "cometcloud_submit_paper_order",
+      "cometcloud_get_positions",
+      "cometcloud_close_position",
+      "cometcloud_mine_alpha",
+      "cometcloud_find_similar_assets",
+      "cometcloud_get_asset_clusters",
+      "cometcloud_get_funding_rates",
+      "cometcloud_get_factor_registry",
+      "cometcloud_get_factor_selection_standard"
     ],
-    "tool_count": 23
+    "tool_count": 43,
+    "thinking_path": [
+      "cometcloud_get_design",
+      "cometcloud_get_layer0",
+      "cometcloud_get_proof"
+    ]
   },
   "a2a": {
     "task_endpoint": "https://looloomi.ai/api/v1/agent/tasks",
-    "discovery": "https://looloomi.ai/.well-known/agent.json"
+    "discovery": "https://looloomi.ai/.well-known/agent-card.json",
+    "discovery_alias": "https://looloomi.ai/.well-known/agent.json"
   },
   "authentication": {
     "type": "api_key",

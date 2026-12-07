@@ -5783,8 +5783,12 @@ except Exception:
     _AGENT_CARD = None
 
 @app.get("/.well-known/agent.json", include_in_schema=False)
+@app.get("/.well-known/agent-card.json", include_in_schema=False)
 async def agent_card():
-    """A2A Agent Card — standard discovery document for agent-to-agent protocols."""
+    """A2A Agent Card — standard discovery document for agent-to-agent protocols.
+
+    12-07:A2A 现行路径是 agent-card.json,旧路径 agent.json 留作别名。之前只有旧路径是真的,
+    新路径在 Pages 上回落成首页 HTML(200)—— agent 拿到的是一页网页。三份文件逐字节相同(tests/test_agent_surfaces.py)。"""
     if _AGENT_CARD is None:
         return JSONResponse(status_code=404, content={"error": "agent card not found"})
     return JSONResponse(content=_AGENT_CARD)

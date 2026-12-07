@@ -1160,9 +1160,9 @@ async def cometcloud_get_track_record() -> str:
     },
 )
 async def cometcloud_get_proof() -> str:
-    """Returns the forward evidence of CometCloud's core holding (24 names, market-cap weighted, single coin <= 40%, spot only) and of every paper book built on top of it, in the same terms the allocation layer uses: the forward window, total return, the core's return over the same window, excess vs the core, an anytime-valid lower bound on the excess, and the weight the allocation layer currently gives the book.
+    """Returns the forward evidence of CometCloud's core holding (24 names, market-cap weighted, spot only; single coin capped at 40% until 2026-10-12, uncapped since) and of every paper book built on top of it, in the same terms the allocation layer uses: the forward window, total return, the core's return over the same window, excess vs the core, an anytime-valid lower bound on the excess, and the weight the allocation layer currently gives the book.
 
-    Every row carries an `evidence_class` (forward / forward_young / caveat / retired / no_record). Books with fewer than 20 forward days are descriptive only (20 = the minimum to estimate a variance); a book can also be admitted on simulated evidence from a sealed point-in-time holdout - see `how_to_read`. `no_record` means the record could not be read - it is not a zero. No book is pre-judged; read `how_to_read`. Paper records, not live-traded P&L.
+    Every row carries an `evidence_class` (forward / forward_young / caveat / retired / frozen / no_record). Books with fewer than 20 forward days are descriptive only (20 = the minimum to estimate a variance) and their annualised fields (excess_ann, excess_vol_ann, anytime_lower_bound_ann) are null on purpose - quote excess_vs_core, the period figure, for them; a book can also be admitted on simulated evidence from a sealed point-in-time holdout - see `how_to_read`. `no_record` means the record could not be read - it is not a zero. No book is pre-judged; read `how_to_read`. Paper records, not live-traded P&L, except the lines marked live (the real account, returns only) and the execution section (real fills, in basis points).
 
     Returns:
         str: {as_of, allocation_as_of, core, books: [{id, layer, name, thesis, evidence_class, window, forward_days, total_return, core_return_same_window, excess_vs_core, excess_ann, excess_vol_ann, anytime_lower_bound_ann, l3_weight}], how_to_read, note, compliance}
@@ -1227,6 +1227,43 @@ async def cometcloud_get_layer0() -> str:
     """
     try:
         data = await _get("/api/v1/layer0")
+        return json.dumps(data, indent=2, ensure_ascii=False)
+    except Exception as e:
+        return _err(e)
+
+
+class TodayInput(BaseModel):
+    """Input for cometcloud_get_today."""
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    d: Optional[str] = Field(default=None, description="A past day (YYYY-MM-DD) to read the record as it was written then; "
+                             "omit for the latest day.", pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+@mcp.tool(
+    name="cometcloud_get_today",
+    annotations={
+        "title": "Today — the account's decision receipt",
+        "readOnlyHint": True,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": True,
+    },
+)
+async def cometcloud_get_today(params: TodayInput) -> str:
+    """Returns today's decision receipt for CometCloud's own live account: the layer-zero readings the cycle judgment is made on, the risk desk's crypto exposure and which input set it (a signed manager call, the system checklist, or the default rules), the live account's four legs as shares of net value (no dollar amounts), the account's curve and drawdown since it opened, the bridge from holding the core to real money (steps that add up), and the risk desk's roster of paper books with their rulers and stops.
+
+    Read after cometcloud_get_proof when the question is "what is the account doing now, and why". Pass d to read a past day exactly as it was written (past days are frozen). Every section can be missing on its own; `missing` lists what could not be read - never treat it as zero. Describes what the account did; not advice and not a forecast.
+
+    Returns:
+        str: {status, d, plan_for, is_latest, history: {first, latest}, zero, desk: {crypto_exposure, set_by, reason: {en, zh}},
+              legs: [{leg, target, actual, status}], account_curve, bridge: {windows}, pods: [...], missing, how_to_read, compliance}
+
+    Examples:
+        - "What is CometCloud's live account holding today, and who decided it?" → use this tool
+        - "What did the risk desk decide on 2026-12-06?" → use this tool with d
+    """
+    try:
+        data = await _get("/api/v1/today", params={"d": params.d} if params.d else None)
         return json.dumps(data, indent=2, ensure_ascii=False)
     except Exception as e:
         return _err(e)
