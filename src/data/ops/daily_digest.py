@@ -122,6 +122,15 @@ def decision_lines(d: str, equity: Optional[float], leg_targets: dict[str, float
     return out
 
 
+def record_index(rows: list[dict]) -> Optional[dict]:
+    """纯函数。system_nav_rows(BASE_D) → 最后一天相对第一天(基准日)的指数 {d, nav};少于两点 ⇒ None。"""
+    pts = [(str(r.get("d"))[:10], _f(r.get("nav"))) for r in rows or []]
+    pts = [(d, v) for d, v in sorted(pts) if v is not None and v > 0]
+    if len(pts) < 2:
+        return None
+    return {"d": pts[-1][0], "nav": pts[-1][1] / pts[0][1], "since": pts[0][0]}
+
+
 def compose(d: str, live: list[dict], exec_rows: list[dict], host_events: list[dict], bad_loops: list[dict],
             n_open_risks: Optional[int], unreadable: Optional[list[str]] = None,
             host_code: Optional[str] = None, railway_code: Optional[str] = None,
@@ -138,7 +147,9 @@ def compose(d: str, live: list[dict], exec_rows: list[dict], host_events: list[d
         L.append(f"真钱 {cur.get('d')}: 净值 {eq:.2f} USDC" if eq is not None else f"真钱 {cur.get('d')}: 净值读不到")
         # 12-05:开账以来读系统子账(账户 nav 在 12-03 混进手动交易、12-04 换子账户后从 1 重开)
         snav = _f((system or {}).get("nav"))
-        since = f"系统开账以来 {_pct(snav - 1)}" if snav is not None else f"开账以来 {_pct((nav - 1) if nav is not None else None)}"
+        s0 = (system or {}).get("since")
+        lab = f"系统开账({s0[5:]})以来" if s0 else "系统开账以来"
+        since = f"{lab} {_pct(snav - 1)}" if snav is not None else f"开账以来 {_pct((nav - 1) if nav is not None else None)}"
         L.append(f"  当日 {_pct(ret)} · {since} · "
                  f"USDC {usdc:.0f}" + (f" · {legs}" if legs else "") + (f" · {cur.get('account_mode')}" if cur.get("account_mode") else ""))
         if cur.get("note"):
@@ -222,7 +233,10 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     live = await _try("live_account_daily", _read_all("live_account_daily", {"select": "d,equity_usd,usdc,spot_usd,nav,ret,account_mode,note",
                                                                            "order": "d.desc", "limit": "2"}))
     live = sorted(live, key=lambda r: str(r.get("d")))
-    sysrow = await _try("system_account_daily", _read_all("system_account_daily", {"select": "d,nav", "order": "d.desc", "limit": "1"}))
+    # 12-07 Jazz「之前那个是试错盘」:系统开账以来 = 从系统子账基准日(11-30)算,不从 10-30 的试错盘算
+    from src.data.accounting.system_account import BASE_D, system_nav_rows
+    sysrow = await _try("system_nav_rows", system_nav_rows(BASE_D))
+    sysrow = [record_index(sysrow)] if sysrow and record_index(sysrow) else None
     exec_rows = await _try("execution_quality_daily", _read_all("execution_quality_daily", {
         "select": "sleeve,d,n_intents,fill_rate,mean_slippage_bps,implementation_shortfall_bps,median_decision_to_fill_s",
         "span": "eq.since_inception",

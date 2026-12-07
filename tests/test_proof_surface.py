@@ -53,7 +53,12 @@ def test_young_books_get_no_annualised_figures():
     assert y["excess_ann"] is None and y["excess_vol_ann"] is None and y["anytime_lower_bound_ann"] is None
     assert y["excess_vs_core"] is not None and y["total_return"] is not None
     assert o["evidence_class"] == "forward" and o["excess_ann"] is not None and o["anytime_lower_bound_ann"] is not None
-    assert "forward_young" in HOW_TO_READ["excess_ann"]
+    # 判据是天数不是等级:带警示的书只有 4 天,也不给年化(上线当天 r_v4 是 caveat、5 天、+1525%/年)
+    cav = {r["id"]: r for r in proof_rows([Book("core_cap", "①", "core", "c", "t", "arms"),
+                                           Book("cav", "单票", "c", "c", "t", "arms", caveat="比法事先写死")],
+                                          {"cav": young_nav}, core, {}, days[-1])}["cav"]
+    assert cav["evidence_class"] == "caveat" and cav["excess_ann"] is None and cav["anytime_lower_bound_ann"] is None
+    assert "whatever its evidence class" in HOW_TO_READ["excess_ann"]
 
 
 def test_public_text_has_no_verdicts():

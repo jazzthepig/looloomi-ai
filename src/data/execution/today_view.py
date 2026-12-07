@@ -75,9 +75,9 @@ HOW_TO_READ = {
     "bridge": "Period total returns of five levels over the same window, and the steps between them in percentage points: "
               "benchmark -> core (weighting) -> executable core (liquidity) -> live account (everything else the account does). "
               "The steps add up to live minus benchmark. desk_vs_core is the risk desk's paper record against the core; it is "
-              "not on the chain. Differences of period returns, not annualised. real_scope = "
-              "includes_unverified_account_stretch when the window starts before 2026-12-01: the live level then carries "
-              "the whole account's unverified stretch (see account_curve), and the last step should be read with that in mind.",
+              "not on the chain. Differences of period returns, not annualised. Windows that would start before the live "
+              "record opened (2026-11-30) are left out and listed in dropped_before_record: the account's first month was a "
+              "trial run and is not part of the record.",
 }
 HOW_TO_READ["pods"] = ("Every paper book on the roster, as the risk desk sees it on d: its layer, role (core / source = reads a "
                        "cause / execution = how the core is held / control / zero = a cycle call), the ruler it is judged by "
@@ -90,50 +90,39 @@ HOW_TO_READ["time_machine"] = ("?d=YYYY-MM-DD returns the record as it was writt
 COMPLIANCE = ("Describes what CometCloud's own account did and why; positioning language only; "
               "not investment advice and not a forecast.")
 
+#: 真钱记录的起点 = 系统子账的基准日(12-07 Jazz:「不算数。之前那个是试错盘」—— 10-30 → 11-30 是试错盘,
+#: 不画、不进任何窗口)。与 other_lines.SYSTEM_RECORD_START、decision_record.REAL_START、system_account.BASE_D 同一天。
+RECORD_START = "2026-11-30"
 HOW_TO_READ["account_curve"] = (
-    "The live account's value indexed to 1 on its first day. Two stretches, kept apart: up to 2026-11-30 the line is the "
-    "whole account's daily mark (scope = account); from 2026-12-01 it is the system's own sub-ledger, with the owner's "
-    "separate trades and their capital excluded (scope = system). On several days in the first stretch cash moved by about "
-    "a sixth of the account without a recorded flow or system order, so that stretch is unverified; drawdown and days "
-    "under water are therefore given for the system stretch only, measured from its 2026-11-30 base. If any day moves "
-    "by more than 50% the curve is withheld - that is a flow, not a return.")
+    "The live record: the system's own sub-ledger in the live account, indexed to 1 on 2026-11-30 (its base), with its "
+    "drawdown from the running peak and days under water. The owner's separate trades and their capital are excluded. The "
+    "account's first month (2026-10-30 to 2026-11-30) was a trial run and is not part of the record. If any day moves by "
+    "more than 50% the curve is withheld - that is a flow, not a return.")
 #: 真钱曲线里单日 |收益| 超过这个 ⇒ 疑似出入金没扣全,整条不画(与 decision_record.SUSPECT_DAY_RET 同一口径)
 SUSPECT_DAY_RET = 0.5
-REAL_START = "2026-10-30"
-#: 系统子账从这天起(system_account.SPLIT_FROM / BASE_D);之前是整个账户的日终盯市
-SPLIT_FROM = "2026-12-01"
-SPLIT_BASE = "2026-11-30"
-#: 12-07 发现:11-15 / 11-19 / 11-23–25 / 11-26–27 现金单日动了账户的约 1/6,flows = 0、执行表里没有系统的单 ——
-#: 来源(单票、所有者自己的交易、划转)待对 HL 成交史;在那之前,分账前这一段在页面上标「未核」,回撤只算系统段。
 
 
 def curve_section(rows: Optional[list[Mapping[str, Any]]], upto: Optional[str] = None) -> Optional[dict]:
-    """真钱 NAV(分账前 = 整个账户,分账后 = 系统子账)→ 以首日为 1 的指数,每点带 scope;回撤 / 水下天数只算系统段
-    (从 SPLIT_BASE 那天的水平起)。疑似出入金的一天(单日 > 50%)⇒ None(不画错的曲线)。"""
+    """真钱系统子账的 NAV → 从 RECORD_START(基准日 = 1)起的指数 + 从高点的回撤 + 水下天数。
+    RECORD_START 之前的点(试错盘)一律不取。疑似出入金的一天(单日 > 50%)⇒ None(不画错的曲线)。"""
     pts = [(str(r.get("d"))[:10], _f(r.get("nav"))) for r in rows or []]
-    pts = sorted((d, v) for d, v in pts if v is not None and v > 0 and (upto is None or d <= upto))
-    if len(pts) < 2:
+    pts = sorted((d, v) for d, v in pts
+                 if v is not None and v > 0 and d >= RECORD_START and (upto is None or d <= upto))
+    if len(pts) < 2 or pts[0][0] != RECORD_START:
         return None
     for (_, a), (_, b) in zip(pts, pts[1:]):
         if abs(b / a - 1.0) > SUSPECT_DAY_RET:
             return None
-    base = pts[0][1]
-    out = [{"d": d, "index": round(v / base, 5), "scope": "system" if d >= SPLIT_FROM else "account"} for d, v in pts]
-    sys_pts = [(d, v) for d, v in pts if d >= SPLIT_BASE]          # 系统段的起点 = 分账基准日的水平
-    system = None
-    if len(sys_pts) >= 2 and sys_pts[0][0] == SPLIT_BASE:
-        b0, peak, uw, worst = sys_pts[0][1], 0.0, 0, 0.0
-        for d, v in sys_pts:
-            idx = v / b0
-            peak = max(peak, idx)
-            dd = idx / peak - 1.0
-            uw = uw + 1 if dd < 0 else 0
-            worst = min(worst, dd)
-        system = {"from": SPLIT_BASE, "to": sys_pts[-1][0], "total": round(sys_pts[-1][1] / b0 - 1.0, 5),
-                  "max_dd": round(worst, 5), "dd_now": round(dd, 5), "uw_days": uw}
-    return {"from": pts[0][0], "to": pts[-1][0], "split": SPLIT_FROM, "points": out,
-            "whole_account_total": round(pts[-1][1] / base - 1.0, 5), "account_stretch": "unverified",
-            "system": system}
+    base, peak, uw, worst, out = pts[0][1], 0.0, 0, 0.0, []
+    for d, v in pts:
+        idx = v / base
+        peak = max(peak, idx)
+        dd = idx / peak - 1.0
+        uw = uw + 1 if dd < 0 else 0
+        worst = min(worst, dd)
+        out.append({"d": d, "index": round(idx, 5), "dd": round(dd, 5)})
+    return {"from": pts[0][0], "to": pts[-1][0], "points": out, "total": round(out[-1]["index"] - 1.0, 5),
+            "max_dd": round(worst, 5), "dd_now": out[-1]["dd"], "uw_days": uw}
 
 
 #: pod 的对外键 —— 内部 id 里带人名的两本换掉(名字用 combine.PUBLIC)
@@ -312,14 +301,17 @@ def bridge_section(bench: Optional[Mapping[str, Any]]) -> Optional[dict]:
             steps.append({"step": key, "from": a, "to": b, "value": _r(v, 5), "label": en, "label_zh": zh,
                           "short": s_en, "short_zh": s_zh})
         dvc = (lv["desk"] - lv["core"]) if lv["desk"] is not None and lv["core"] is not None else None
-        f0 = _day(w.get("from"))
-        wins[name] = {"from": f0, "to": _day(bench.get("d")),
-                      "levels": {k: _r(v, 5) for k, v in lv.items()}, "steps": steps, "desk_vs_core": _r(dvc, 5),
-                      # 窗口起点在分账前 ⇒ 真钱这一层含未核的整户那一段(见 account_curve)
-                      "real_scope": "includes_unverified_account_stretch" if f0 and f0 < SPLIT_FROM else "system"}
-    return {"windows": wins,
+        wins[name] = {"from": _day(w.get("from")), "to": _day(bench.get("d")),
+                      "levels": {k: _r(v, 5) for k, v in lv.items()}, "steps": steps, "desk_vs_core": _r(dvc, 5)}
+    # 起点在真钱记录开账(RECORD_START)之前的窗口不出 —— 它的真钱一层含试错盘(12-07 Jazz:不算数)
+    dropped = sorted(k for k, v in wins.items() if v["from"] and v["from"] < RECORD_START)
+    for k in dropped:
+        wins.pop(k)
+    if not wins:
+        return None
+    return {"windows": wins, "dropped_before_record": dropped, "record_start": RECORD_START,
             "level_labels": {k: {"en": v[0], "zh": v[1], "short": v[2], "short_zh": v[3]} for k, v in BRIDGE_LEVELS.items()},
-            "order": ["since_real_start", "30d", "1d"]}
+            "order": [k for k in ("since_real_start", "30d", "1d") if k in wins]}
 
 
 def build(day: Optional[Mapping[str, Any]], core_alloc: Optional[Mapping[str, Any]], nav_row: Optional[Mapping[str, Any]],
@@ -424,7 +416,7 @@ async def load(d: Optional[str] = None) -> dict[str, Any]:
                 "missing": ["decision_record"], "how_to_read": HOW_TO_READ, "compliance": COMPLIANCE}
     try:
         from src.data.accounting.system_account import system_nav_rows
-        navs = await system_nav_rows(REAL_START)
+        navs = await system_nav_rows(RECORD_START)
     except Exception:                                            # noqa: BLE001 —— 曲线读不到只少这一段
         navs = None
     return build(day, core, nav, acct, desk_follow.enabled(), pods, hist, navs)

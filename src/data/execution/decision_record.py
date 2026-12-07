@@ -196,7 +196,9 @@ def assemble(d: str, case: dict, call: dict, state_rows: list[dict], alloc: Opti
 #: S-967:基准 → ① → 风险台 → 可执行核心 → 真钱。真钱的第一天(开账)= 归因窗口的起点
 BENCH_LAYERS = (("benchmark", "等权基准(24 名,按时点)"), ("core", "① 市值加权"), ("desk", "风险台(纸面)"),
                 ("exec", "可执行核心(BTC + ETH)"), ("real", "真钱(12-01 起只算系统子账)"))
-REAL_START = "2026-10-30"
+#: 真钱记录的起点 = 系统子账的基准日(12-07 Jazz:「不算数。之前那个是试错盘」—— 10-30 → 11-30 是试错盘,
+#: 不进归因桥的「真钱开账以来」窗口)。过去写下的 decision_day 冻结不改;从下一份记录起按新起点算。
+REAL_START = "2026-11-30"
 SUSPECT_DAY_RET = 0.5
 
 

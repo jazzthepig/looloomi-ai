@@ -74,13 +74,18 @@ def test_public_text_has_no_verdicts():
 
 
 def test_the_real_money_line_is_measured_against_the_paper_t25():
-    """10-29(P1):真钱账户对纸面 T25 —— 差距 = 实施缺口;开账前写开账日;只给收益。"""
-    days = pd.date_range("2026-10-29", periods=30, freq="D")
+    """10-29(P1):真钱账户对纸面 T25 —— 差距 = 实施缺口;开账前写开账日;只给收益。
+    12-07 Jazz「之前那个是试错盘」:记录从系统子账的基准日 11-30 开,10-30 → 11-30 不进窗口。"""
+    from src.data.accounting import system_account as SA
+    assert ol.SYSTEM_RECORD_START == SA.BASE_D, "真钱记录的开账日 = 系统子账的基准日"
+    days = pd.date_range("2026-10-29", periods=70, freq="D")
     navs = {**_navs(days), "live:T25": _nav(days, 0.0002, 99)}
-    early = {r["id"]: r for r in ol.other_line_rows(navs, pd.Timestamp("2026-10-28"))}
-    assert early["t25_live"]["evidence_class"] == "not_started" and early["t25_live"]["opens"] == ol.LIVE_OPEN
+    early = {r["id"]: r for r in ol.other_line_rows(navs, pd.Timestamp("2026-11-29"))}
+    assert early["t25_live"]["evidence_class"] == "not_started" and early["t25_live"]["opens"] == "2026-11-30"
     r = {x["id"]: x for x in ol.other_line_rows(navs, days[-1])}["t25_live"]
+    assert r["window"][0] == "2026-12-01", "第一天收益 = 12-01;试错盘那一个月不在窗口里"
     assert r["benchmark"] == "flex_x1v:T25" and r["excess_vs_benchmark"] is not None
+    assert "trial run" in [ln for ln in ol.LINES if ln.id == "t25_live"][0].thesis
     assert "usd" not in json.dumps(r).lower(), "证据面不出美元额"
     missing = {r["id"]: r for r in ol.other_line_rows(_navs(days), days[-1])}["t25_live"]
     assert missing["evidence_class"] == "no_record", "读不到 ≠ 0"

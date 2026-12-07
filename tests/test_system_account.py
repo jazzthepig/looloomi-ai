@@ -187,3 +187,10 @@ def test_weekly_letter_and_digest_read_the_system_ledger_not_the_account():
     live = [{"d": "2026-12-04", "equity_usd": 602.1, "nav": 1.0, "ret": None, "usdc": 351.0, "spot_usd": {}}]
     txt = DD.compose("2026-12-05", live, [], [], [], 0, system={"d": "2026-12-04", "nav": 0.7349})
     assert "系统开账以来 -26.51%" in txt and "开账以来 +0.00%" not in txt
+    # 12-07 Jazz「之前那个是试错盘」:日报的「开账以来」从系统子账的基准日 11-30 算
+    idx = DD.record_index([{"d": "2026-11-30", "nav": 0.73041}, {"d": "2026-12-01", "nav": 0.7311},
+                           {"d": "2026-12-06", "nav": 0.73609}])
+    assert idx["since"] == "2026-11-30" and idx["d"] == "2026-12-06" and abs(idx["nav"] - 0.73609 / 0.73041) < 1e-9
+    txt2 = DD.compose("2026-12-07", live, [], [], [], 0, system=idx)
+    assert "系统开账(11-30)以来 +0.78%" in txt2
+    assert DD.record_index([{"d": "2026-11-30", "nav": 0.73}]) is None

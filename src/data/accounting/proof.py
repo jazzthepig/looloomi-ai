@@ -56,7 +56,8 @@ def proof_rows(books: list, navs: Mapping[str, Optional[pd.Series]], core: Optio
         klass = evidence_class(b.status, b.caveat, n)
         # 12-07:不满 MIN_DAYS 天的书不给年化值 —— 页面本来就不年化,但接口和 MCP 给了 agent:4 天的书写着 +558%/年。
         # 年化的是噪声;GIPS 也不许不满一年的收益年化。配置层自己用 evidence(),不读这里。
-        young = klass == "forward_young"
+        # 判据是天数,不是等级:带警示 / 冻结的书一样会把 5 天年化成 +1525%/年(上线当天实测 r_v4)。
+        young = n < MIN_DAYS
         row.update({
             "evidence_class": klass,
             "caveat": b.caveat or None,
@@ -84,9 +85,10 @@ HOW_TO_READ = {
               "Earlier history is not shown here - some of it is after-the-fact replay, not evidence.",
     "excess_vs_core": "Book total return minus the core's (24 names, market-cap weighted, spot only; single coin capped at 40% until 2026-10-12, uncapped since) "
                       "over the same window. The benchmark is always holding the core, never zero.",
-    "excess_ann": f"Mean daily excess over the core, annualised (excess_vol_ann: its volatility). Null for forward_young books: "
-                  f"with fewer than {MIN_DAYS} forward days an annualised figure is noise (four days can read as several hundred "
-                  f"percent a year), so it is withheld rather than shown. Use excess_vs_core, the period figure, instead.",
+    "excess_ann": f"Mean daily excess over the core, annualised (excess_vol_ann: its volatility). Null for any book with fewer "
+                  f"than {MIN_DAYS} forward days, whatever its evidence class: an annualised figure from a few days is noise (four "
+                  f"days can read as several hundred percent a year), so it is withheld rather than shown. Use excess_vs_core, "
+                  f"the period figure, instead.",
     "anytime_lower_bound_ann": "Anytime-valid lower bound on the mean daily excess, annualised: re-checking it daily does not "
                                f"inflate it. The allocation layer admits a book on either of two paths: forward - this bound is "
                                f"> 0 with at least {MIN_DAYS} forward days (the minimum to estimate a variance, not a waiting "

@@ -38,8 +38,10 @@ DAY = {
         "benchmark": {"d": "2026-12-06", "windows": {
             "1d": {"from": "2026-12-05", "total": {"core": 0.07535, "desk": 0.07535, "exec": 0.07797, "real": 0.00307,
                                                      "benchmark": 0.05661}},
-            "since_real_start": {"from": "2026-10-30", "total": {"core": -0.38748, "desk": -0.38748, "exec": -0.39384,
-                                                                   "real": -0.26391, "benchmark": -0.3524}}}},
+            "since_real_start": {"from": "2026-11-30", "total": {"core": -0.20213, "desk": -0.20213, "exec": -0.20991,
+                                                                   "real": 0.0078, "benchmark": -0.16852}},
+            "30d": {"from": "2026-11-06", "total": {"core": -0.37411, "desk": -0.37411, "exec": -0.38341, "real": -0.26427,
+                                                      "benchmark": -0.31897}}}},
     },
 }
 CORE = {"d": "2026-12-06", "weight": 1, "exposure": 0,
@@ -85,10 +87,16 @@ def test_legs_are_shares_of_net_value_not_dollars():
     assert off["crypto"]["status"] == "trend_rule" and "in_market_target" not in off["crypto"]
 
 
-def test_windows_that_start_before_the_split_say_so():
-    wins = _out()["bridge"]["windows"]
-    assert wins["since_real_start"]["real_scope"] == "includes_unverified_account_stretch"
-    assert wins["1d"]["real_scope"] == "system"
+def test_windows_that_start_before_the_record_are_left_out():
+    """12-07 Jazz「不算数。之前那个是试错盘」:起点在 11-30 之前的窗口(真钱一层含试错盘)不出,并写明拿掉了哪几个。"""
+    b = _out()["bridge"]
+    assert set(b["windows"]) == {"since_real_start", "1d"} and b["dropped_before_record"] == ["30d"]
+    assert b["order"] == ["since_real_start", "1d"] and b["record_start"] == "2026-11-30"
+    old = {**DAY, "real_money": {**DAY["real_money"], "benchmark": {"d": "2026-12-06", "windows": {
+        "since_real_start": {"from": "2026-10-30", "total": {"core": -0.38, "desk": -0.38, "exec": -0.39, "real": -0.26,
+                                                               "benchmark": -0.35}}}}}}
+    o = _out(day=old)
+    assert o["bridge"] is None and "bridge" in o["missing"], "只剩试错盘的窗口 ⇒ 整段不出,不拿别的顶替"
 
 
 def test_the_bridge_adds_up_end_to_end():
@@ -98,8 +106,8 @@ def test_the_bridge_adds_up_end_to_end():
     assert steps["weighting"] == pytest.approx(lv["core"] - lv["benchmark"])
     assert steps["liquidity"] == pytest.approx(lv["executable"] - lv["core"])
     assert sum(steps.values()) == pytest.approx(lv["real"] - lv["benchmark"], abs=1e-6)
-    assert steps["account"] == pytest.approx(0.12993, abs=1e-5) and w["desk_vs_core"] == 0
-    assert w["from"] == "2026-10-30" and w["to"] == "2026-12-06"
+    assert steps["account"] == pytest.approx(0.0078 + 0.20991, abs=1e-5) and w["desk_vs_core"] == 0
+    assert w["from"] == "2026-11-30" and w["to"] == "2026-12-06"
 
 
 def test_nothing_leaves_that_should_not():
@@ -191,23 +199,20 @@ def test_the_time_machine_knows_whether_it_is_looking_at_the_latest_day():
     assert "pods" in _out(pods=None)["missing"]
 
 
-def test_the_account_curve_keeps_the_unverified_stretch_apart_and_refuses_unnetted_flows():
-    """12-07:分账前(≤ 11-30)是整个账户的盯市,几天现金动了约 1/6 而没有记录到出入金或系统的单 ⇒ 那一段标「未核」,
-    回撤 / 水下天数只算系统段(从 11-30 的基准起);整段的总数照给,但名字写明是整个账户。"""
+def test_the_account_curve_starts_at_the_record_and_refuses_unnetted_flows():
+    """12-07 Jazz「之前那个是试错盘」:曲线只从系统子账的基准日 11-30(= 1)画起,试错盘那一个月不取;
+    回撤与水下天数都在这一段上算。"""
     rows = [{"d": "2026-10-30", "nav": 1.0}, {"d": "2026-11-15", "nav": 0.9}, {"d": "2026-11-30", "nav": 0.72},
             {"d": "2026-12-03", "nav": 0.74}, {"d": "2026-12-06", "nav": 0.7347}]
     c = tv.curve_section(rows)
-    assert c["from"] == "2026-10-30" and c["to"] == "2026-12-06" and c["split"] == "2026-12-01"
-    assert [p["scope"] for p in c["points"]] == ["account", "account", "account", "system", "system"]
-    assert c["whole_account_total"] == pytest.approx(-0.2653, abs=1e-4) and c["account_stretch"] == "unverified"
-    s = c["system"]
-    assert s["from"] == "2026-11-30" and s["total"] == pytest.approx(0.7347 / 0.72 - 1, abs=1e-5)
-    assert s["max_dd"] == pytest.approx(0.7347 / 0.74 - 1, abs=1e-5) and s["uw_days"] == 1
-    assert "max_dd" not in c and "uw_days" not in c, "整段的回撤不出 —— 未核的那一段会把它带歪"
-    assert tv.curve_section(rows, upto="2026-11-15")["system"] is None, "时光机:分账前的日子没有系统段"
-    assert tv.curve_section(rows, upto="2026-11-15")["to"] == "2026-11-15", "时光机:曲线截在那一天"
+    assert c["from"] == "2026-11-30" and c["to"] == "2026-12-06" and [p["d"] for p in c["points"]][0] == "2026-11-30"
+    assert c["points"][0] == {"d": "2026-11-30", "index": 1.0, "dd": 0.0}
+    assert c["total"] == pytest.approx(0.7347 / 0.72 - 1, abs=1e-5)
+    assert c["max_dd"] == pytest.approx(0.7347 / 0.74 - 1, abs=1e-5) and c["uw_days"] == 1
+    assert tv.curve_section(rows, upto="2026-11-15") is None, "时光机:记录开账之前的日子没有曲线"
+    assert tv.curve_section(rows, upto="2026-12-03")["to"] == "2026-12-03", "时光机:曲线截在那一天"
     assert tv.curve_section(rows + [{"d": "2026-12-07", "nav": 1.5}]) is None, "单日 +100% = 没扣掉的入金,不画"
-    assert tv.curve_section(rows[:1]) is None
+    assert tv.curve_section([r for r in rows if r["d"] != "2026-11-30"]) is None, "没有基准日 ⇒ 不画"
     o = _out(nav_rows=rows)
     assert o["account_curve"]["to"] == "2026-12-06" and "account_curve" not in o["missing"]
     assert "account_curve" in _out()["missing"]

@@ -17,9 +17,11 @@ import pandas as pd
 
 from src.data.allocation.allocator import MIN_DAYS, evidence
 from src.data.universe.world50_book import OPEN_DATE as WORLD50_OPEN   # 10-29:World50 不等 12-31,10-28 收盘开账
-from src.data.accounting.live_account import OPEN_DATE as LIVE_OPEN     # 10-29:真钱账户每日快照(P1)
 
 FORWARD_START = "2026-12-31"
+#: 12-07 Jazz:「不算数。之前那个是试错盘」—— 10-30 → 11-30 的真钱是试错盘,真钱的前向记录从系统子账的基准日起
+#: (`system_account.BASE_D`;第一天收益 = 12-01)。字面量而不是 import:system_account 在这里只在函数里懒加载(避免循环)。
+SYSTEM_RECORD_START = "2026-11-30"
 
 
 @dataclass(frozen=True)
@@ -60,13 +62,13 @@ LINES: tuple[Line, ...] = (
          "The mix the simulations put at a worst-5% drawdown of about -25% with the crypto leg on the trend rules; the tier used until execution is live.",
          "flex_x1v:T25", "flex_x1v:H_T25", ("flex_x1v:T35",), "2026-10-16"),
     Line("t25_live", "flex", "Real money: the live account at the -25% tier",
-         "The account itself, marked once a day from the host's own readings and anchored. All four legs are live since "
-         "2026-10-30 (crypto on the trend rules, global equities and gold as tokenised spot, cash held as a stablecoin; the "
-         "yield part of cash is not built yet); the R-v2 ticket sleeve trades inside the same account. The gap to the paper "
-         "tier is the implementation shortfall, shown as it is. From 2026-12-01 the line is the system's own sub-ledger: the "
-         "account also carried the owner's discretionary trades until the system moved to a dedicated sub-account on 2026-12-04, "
-         "and those trades and their capital are excluded.",
-         "live:T25", "flex_x1v:T25", ("flex_x1v:H_T25",), LIVE_OPEN),
+         "The system's own sub-ledger in the live account, marked once a day from the host's own readings and anchored. The "
+         "record opens on 2026-11-30, the sub-ledger's base; the account's first month (2026-10-30 to 2026-11-30) was a trial "
+         "run and is not part of it. Four legs: crypto on the risk desk's exposure, global equities and gold as tokenised spot, "
+         "cash held as a stablecoin (its yield part is not built yet); the R-v2 ticket sleeve trades inside the same account; "
+         "the owner's separate trades and their capital are excluded. The gap to the paper tier is the implementation "
+         "shortfall, shown as it is.",
+         "live:T25", "flex_x1v:T25", ("flex_x1v:H_T25",), SYSTEM_RECORD_START),
     Line("tom_core_x1v", "tom_trader", "Trend trader on the crypto core: add on profit, out on a 20-day low, smaller when volatility runs hot",
          "Long and adding only while the core is making money; out entirely on a 20-day low; exposure scaled down when volatility is "
          "above its own two-year norm; small bear-rally positions that are closed at +15%.",
@@ -119,6 +121,7 @@ def other_line_rows(navs: Mapping[str, Optional[pd.Series]], asof: pd.Timestamp,
             out.append(row)
             continue
         n = max(0, len(w) - 1)
+        young = n < MIN_DAYS                                     # 12-07:与 proof_rows 同一条 —— 不满 MIN_DAYS 不给年化值
         row.update({"evidence_class": "forward" if n >= MIN_DAYS else "forward_young", "forward_days": n,
                     "window": [w.index[1].date().isoformat(), w.index[-1].date().isoformat()] if len(w) >= 2 else None,
                     "total_return": _ret(w)})
@@ -128,8 +131,8 @@ def other_line_rows(navs: Mapping[str, Optional[pd.Series]], asof: pd.Timestamp,
             ev = evidence(w, b) if b is not None else {"n_days": 0}
             row.update({"benchmark_return_same_window": br,
                         "excess_vs_benchmark": (row["total_return"] - br) if row["total_return"] is not None and br is not None else None,
-                        "excess_ann": ev.get("mu"), "excess_vol_ann": ev.get("sigma"),
-                        "anytime_lower_bound_ann": ev.get("mu_lo_cs")})
+                        "excess_ann": None if young else ev.get("mu"), "excess_vol_ann": None if young else ev.get("sigma"),
+                        "anytime_lower_bound_ann": None if young else ev.get("mu_lo_cs")})
         row["also_same_window"] = {k: _ret(_same_window(navs.get(k), w)) for k in ln.also}
         out.append(row)
     return out
