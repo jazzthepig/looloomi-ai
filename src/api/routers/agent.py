@@ -761,22 +761,30 @@ async def layer0_case():
     return body
 
 
-_TODAY_CACHE: Dict[str, Any] = {"at": None, "body": None}
-_TODAY_TTL_S = 600
+_TODAY_CACHE: Dict[str, Any] = {}
+_TODAY_TTL_S = 600            # 最新一天:决策记录每小时可能补写
+_TODAY_PAST_TTL_S = 6 * 3600  # 过去的天已冻结(forward_lock),只防刷
 
 
 @router.get("/api/v1/today")
-async def today_receipt():
-    """前端升级 P0(12-07):今天的决策回执 —— ⓪ 读数、风险台给加密腿的敞口与由谁定、真钱四条腿(只给权重,金额不出门)、
-    归因桥。句子由 `execution/today_view` 按状态码生成,不搬内部理由句。10 分钟缓存;某一段读不到 ⇒ 列进 missing。"""
+async def today_receipt(d: Optional[str] = None):
+    """前端升级(12-07):今天的决策回执 —— ⓪ 读数、风险台给加密腿的敞口与由谁定、真钱四条腿(只给权重,金额不出门)、
+    真钱曲线、归因桥、风险台名册。句子由 `execution/today_view` 按状态码生成,不搬内部理由句。
+    `?d=YYYY-MM-DD` = 时光机:那一天写下的记录,不重算。某一段读不到 ⇒ 列进 missing。"""
     now = datetime.now(timezone.utc)
-    if _TODAY_CACHE["body"] is not None and _TODAY_CACHE["at"] and (now - _TODAY_CACHE["at"]).total_seconds() < _TODAY_TTL_S:
-        return _TODAY_CACHE["body"]
+    key = d or ""
+    hit = _TODAY_CACHE.get(key)
+    if hit and (now - hit[0]).total_seconds() < (_TODAY_PAST_TTL_S if d else _TODAY_TTL_S):
+        return hit[1]
     try:
         from src.data.execution.today_view import load as _today_load
-        body = await _today_load()
+        body = await _today_load(d)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={"status": "error", "why": str(e)[:200]})
     except Exception as e:  # noqa: BLE001 —— 读不到就说读不到
         return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
-    if body.get("status") == "ok":
-        _TODAY_CACHE.update({"at": now, "body": body})
+    if body.get("status") == "ok" or (d and body.get("status") == "unavailable"):
+        if len(_TODAY_CACHE) > 64:
+            _TODAY_CACHE.clear()
+        _TODAY_CACHE[key] = (now, body)
     return body

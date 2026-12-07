@@ -77,8 +77,76 @@ HOW_TO_READ = {
               "The steps add up to live minus benchmark. desk_vs_core is the risk desk's paper record against the core; it is "
               "not on the chain. Differences of period returns, not annualised.",
 }
+HOW_TO_READ["pods"] = ("Every paper book on the roster, as the risk desk sees it on d: its layer, role (core / source = reads a "
+                       "cause / execution = how the core is held / control / zero = a cycle call), the ruler it is judged by "
+                       "(excess over the core, its own return, or for layer zero the drawdown it cuts), the cap it may take "
+                       "(budget), the weight the desk gave it (desk_weight), and its stop: drawdown so far (dd), the stop line "
+                       "(max_dd_stop), days under water, forward days of record. stop_state: ok | near | breached | n/a. "
+                       "No book takes weight until its forward evidence clears the desk's bar.")
+HOW_TO_READ["time_machine"] = ("?d=YYYY-MM-DD returns the record as it was written for that day; past days are frozen and are "
+                               "not recomputed. history gives the first and latest day on record.")
 COMPLIANCE = ("Describes what CometCloud's own account did and why; positioning language only; "
               "not investment advice and not a forecast.")
+
+HOW_TO_READ["account_curve"] = ("The live account's own value, indexed to 1 on its first day (the system sub-ledger: deposits, "
+                                "withdrawals and the owner's separate trades excluded), with its drawdown from the running peak. "
+                                "If any day moves by more than 50% the curve is withheld rather than drawn - that is a flow that "
+                                "was not netted out, not a return.")
+#: 真钱曲线里单日 |收益| 超过这个 ⇒ 疑似出入金没扣全,整条不画(与 decision_record.SUSPECT_DAY_RET 同一口径)
+SUSPECT_DAY_RET = 0.5
+REAL_START = "2026-10-30"
+
+
+def curve_section(rows: Optional[list[Mapping[str, Any]]], upto: Optional[str] = None) -> Optional[dict]:
+    """真钱系统子账的 NAV → 以首日为 1 的指数 + 从高点的回撤 + 水下天数。疑似出入金的一天 ⇒ None(不画错的曲线)。"""
+    pts = [(str(r.get("d"))[:10], _f(r.get("nav"))) for r in rows or []]
+    pts = sorted((d, v) for d, v in pts if v is not None and v > 0 and (upto is None or d <= upto))
+    if len(pts) < 2:
+        return None
+    for (_, a), (_, b) in zip(pts, pts[1:]):
+        if abs(b / a - 1.0) > SUSPECT_DAY_RET:
+            return None
+    base, peak, uw, worst, out = pts[0][1], 0.0, 0, 0.0, []
+    for d, v in pts:
+        idx = v / base
+        peak = max(peak, idx)
+        dd = idx / peak - 1.0
+        uw = uw + 1 if dd < 0 else 0
+        worst = min(worst, dd)
+        out.append({"d": d, "index": round(idx, 5), "dd": round(dd, 5)})
+    return {"from": pts[0][0], "to": pts[-1][0], "points": out, "total": round(out[-1]["index"] - 1.0, 5),
+            "max_dd": round(worst, 5), "dd_now": out[-1]["dd"], "uw_days": uw}
+
+
+#: pod 的对外键 —— 内部 id 里带人名的两本换掉(名字用 combine.PUBLIC)
+POD_KEY = {"zero_jazz": "zero_manager", "hl_jev": "hl_discretionary"}
+LAYER_ORDER = ("⓪", "①", "①+③", "②", "③", "ⓠ", "④", "组合层", "单票")
+ROLE_ORDER = ("zero", "core", "source", "execution", "control")
+
+
+def pods_section(rows: Optional[list[Mapping[str, Any]]]) -> Optional[list[dict]]:
+    """decision_pods_daily(kind = book)→ 对外的 pod 表。只出状态码与数字;why / desk_reason / rule / pod_spec 的文字一律不出。"""
+    if not rows:
+        return None
+    from src.data.accounting.combine import PUBLIC
+    out = []
+    for r in rows:
+        if r.get("kind") not in (None, "book") or not r.get("pod"):
+            continue
+        pid = str(r["pod"])
+        name = (PUBLIC.get(pid) or (None,))[0]
+        if not name:                                             # 没有对外名字的书不出门(名册里的新书要先起名)
+            continue
+        ev = ((r.get("pod_spec") or {}).get("evidence") or {})
+        out.append({"key": POD_KEY.get(pid, pid), "name": name, "layer": r.get("layer"), "role": r.get("role"),
+                    "ruler": r.get("ruler"), "budget": _r(r.get("budget")), "desk_weight": _r(r.get("desk_weight")),
+                    "stop_state": r.get("stop_state"), "dd": _r(r.get("pod_dd")), "max_dd_stop": _r(r.get("max_dd_stop")),
+                    "uw_days": r.get("pod_uw_days"), "review_days": r.get("review_days"),
+                    "forward_days": ev.get("n_days"), "status": r.get("status")})
+    lo = {k: i for i, k in enumerate(LAYER_ORDER)}
+    ro = {k: i for i, k in enumerate(ROLE_ORDER)}
+    out.sort(key=lambda x: (lo.get(x["layer"], 99), ro.get(x["role"], 99), x["name"]))
+    return out
 
 
 def _f(x: Any) -> Optional[float]:
@@ -234,7 +302,8 @@ def bridge_section(bench: Optional[Mapping[str, Any]]) -> Optional[dict]:
 
 
 def build(day: Optional[Mapping[str, Any]], core_alloc: Optional[Mapping[str, Any]], nav_row: Optional[Mapping[str, Any]],
-          acct: Optional[Mapping[str, Any]], follows_desk: bool) -> dict[str, Any]:
+          acct: Optional[Mapping[str, Any]], follows_desk: bool, pods: Optional[list[Mapping[str, Any]]] = None,
+          history: Optional[Mapping[str, Any]] = None, nav_rows: Optional[list[Mapping[str, Any]]] = None) -> dict[str, Any]:
     """纯函数。各段独立降级;缺的列进 missing。"""
     missing: list[str] = []
     d = _day((day or {}).get("d")) or _day((core_alloc or {}).get("d"))
@@ -267,37 +336,74 @@ def build(day: Optional[Mapping[str, Any]], core_alloc: Optional[Mapping[str, An
     bridge = bridge_section(((day or {}).get("real_money") or {}).get("benchmark"))
     if bridge is None:
         missing.append("bridge")
+    pod_rows = pods_section(pods)
+    if pod_rows is None:
+        missing.append("pods")
+    curve = curve_section(nav_rows, d)
+    if curve is None:
+        missing.append("account_curve")
     plan_for = (dt.date.fromisoformat(d) + dt.timedelta(days=1)).isoformat() if d else None
+    hist = {"first": _day((history or {}).get("first")), "latest": _day((history or {}).get("latest"))}
     return {
         "status": "ok" if d else "unavailable",
         "d": d, "plan_for": plan_for,
+        "is_latest": bool(d and hist["latest"] and d == hist["latest"]),
+        "history": hist,
         "as_of": {"decision": d, "desk": desk["d"], "account": acct_d, "computed_at": (day or {}).get("computed_at")},
         "zero": zero, "desk": desk,
         "legs": legs, "legs_other": other,
         "tickets": {"gross_cap": _r(rv2.get("target_w"))} if rv2 else None,
+        "pods": pod_rows,
+        "account_curve": curve,
         "bridge": bridge,
         "missing": missing,
         "how_to_read": HOW_TO_READ, "compliance": COMPLIANCE,
     }
 
 
-async def load() -> dict[str, Any]:
-    """读四张表的最新一行(各自失败各自降级),交给 build。"""
+D_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+async def load(d: Optional[str] = None) -> dict[str, Any]:
+    """读五张表(各自失败各自降级),交给 build。d = None ⇒ 最新一天;给了 d ⇒ 那一天写下的记录(时光机:过去的天已冻结,
+    不重算)。账户盯市取 ≤ d 的最近一行。决策记录 d 那天没有 ⇒ status = unavailable,不拿别的天顶替。"""
+    if d is not None and not D_RE.fullmatch(d):
+        raise ValueError("d must be YYYY-MM-DD")
     from src.data.allocation.allocator import CORE
     from src.data.execution import desk_follow
     from src.data.style.header import _read_all
 
-    async def one(table: str, q: dict) -> Optional[dict]:
+    async def rows(table: str, q: dict) -> Optional[list[dict]]:
         try:
-            rows = await _read_all(table, q)
+            return await _read_all(table, q)
         except Exception:                                        # noqa: BLE001 —— 读不到 = 这一段降级,不是整页 500
             return None
-        return rows[0] if rows else None
 
-    day = await one("decision_day", {"select": "d,case_file,zero_call,real_money,computed_at", "order": "d.desc", "limit": "1"})
-    core = await one("allocation_daily", {"select": "d,weight,exposure,evidence", "book": f"eq.{CORE}", "order": "d.desc",
-                                          "limit": "1"})
-    nav = await one("allocation_nav_daily", {"select": "d,exposure,cash_sleeve", "order": "d.desc", "limit": "1"})
-    acct = await one("system_account_daily", {"select": "d,cash_usd,tokens_usd,perp_mark_usd,equity_usd", "order": "d.desc",
-                                              "limit": "1"})
-    return build(day, core, nav, acct, desk_follow.enabled())
+    async def one(table: str, q: dict) -> Optional[dict]:
+        r = await rows(table, q)
+        return r[0] if r else None
+
+    at = (lambda col="d": {col: f"eq.{d}"}) if d else (lambda col="d": {})
+    latest = {"order": "d.desc", "limit": "1"}
+    first_row = await one("decision_day", {"select": "d", "order": "d.asc", "limit": "1"})
+    latest_row = await one("decision_day", {"select": "d", **latest})
+    day = await one("decision_day", {"select": "d,case_file,zero_call,real_money,computed_at", **latest, **at()})
+    dd = (day or {}).get("d") or d
+    core = await one("allocation_daily", {"select": "d,weight,exposure,evidence", "book": f"eq.{CORE}", **latest,
+                                          **({"d": f"eq.{dd}"} if dd else {})})
+    nav = await one("allocation_nav_daily", {"select": "d,exposure,cash_sleeve", **latest, **({"d": f"eq.{dd}"} if dd else {})})
+    acct = await one("system_account_daily", {"select": "d,cash_usd,tokens_usd,perp_mark_usd,equity_usd", **latest,
+                                              **({"d": f"lte.{dd}"} if dd else {})})
+    pods = await rows("decision_pods_daily", {"select": "pod,kind,layer,role,ruler,budget,desk_weight,stop_state,pod_dd,"
+                                                        "max_dd_stop,pod_uw_days,review_days,status,pod_spec",
+                                              "kind": "eq.book", "d": f"eq.{dd}", "order": "pod.asc"}) if dd else None
+    hist = {"first": (first_row or {}).get("d"), "latest": (latest_row or {}).get("d")}
+    if d and not day:
+        return {"status": "unavailable", "d": d, "history": {k: _day(v) for k, v in hist.items()},
+                "missing": ["decision_record"], "how_to_read": HOW_TO_READ, "compliance": COMPLIANCE}
+    try:
+        from src.data.accounting.system_account import system_nav_rows
+        navs = await system_nav_rows(REAL_START)
+    except Exception:                                            # noqa: BLE001 —— 曲线读不到只少这一段
+        navs = None
+    return build(day, core, nav, acct, desk_follow.enabled(), pods, hist, navs)

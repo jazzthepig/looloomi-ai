@@ -54,6 +54,17 @@ const L = {
     howTo: "How to read this page",
     proof: "Every book, its evidence class and the daily anchors",
     agents: "For agents: the same receipt as JSON",
+    day: "Day",
+    latest: "Latest",
+    viewing: (d) => `You are looking at the record written for ${d}. Past days are frozen; nothing on this view is recomputed.`,
+    noRecord: (d) => `No decision record was written for ${d}.`,
+    pods: "The risk desk's roster",
+    podsNote: "Every paper book, the ruler it is judged by, the cap it may take and the weight the desk gave it today. No book takes weight until its forward evidence clears the desk's bar.",
+    colBook: "Book", colRole: "Role", colRuler: "Ruler", colBudget: "Cap", colDesk: "Desk weight",
+    colStop: "Drawdown / stop", colUw: "Days under water", colN: "Forward days",
+    curve: "Live account since the start",
+    curveNote: "The account's own value indexed to its first day (deposits, withdrawals and separate trades excluded), and its drawdown from the running peak.",
+    cTotal: "Since start", cMax: "Deepest drawdown", cNow: "Drawdown now", cUw: "Days under water",
   },
   zh: {
     title: "今天",
@@ -95,8 +106,26 @@ const L = {
     howTo: "怎么读这一页",
     proof: "全部账本、证据等级与每日锚定",
     agents: "给 agent:同一份回执的 JSON",
+    day: "日期",
+    latest: "最新",
+    viewing: (d) => `你在看 ${d} 那天写下的记录。过去的日子已冻结,这一页不重算任何数字。`,
+    noRecord: (d) => `${d} 没有写决策记录。`,
+    pods: "风险台的名册",
+    podsNote: "每一本纸面账本:用哪把尺评、最多能拿多少、风险台今天给了多少。前向证据过不了风险台的门槛,就一分不给。",
+    colBook: "账本", colRole: "岗位", colRuler: "尺", colBudget: "上限", colDesk: "风险台权重",
+    colStop: "回撤 / 止损线", colUw: "水下天数", colN: "前向天数",
+    curve: "真钱账户,开账以来",
+    curveNote: "账户自身的价值,以首日为 1(出入金与另外的交易不计),以及离最高点的回撤。",
+    cTotal: "开账以来", cMax: "最深回撤", cNow: "当前回撤", cUw: "水下天数",
   },
 };
+const ROLE = { zero: ["Layer zero", "⓪"], core: ["Core", "核心"], source: ["Reads a cause", "读因"],
+  execution: ["How the core is held", "持有方式"], control: ["Control", "对照"] };
+const RULER = { excess: ["Excess over the core", "对 ① 的超额"], own: ["Own return", "自身收益"],
+  zero: ["Drawdown cut", "削掉的回撤"] };
+const STOP = { ok: ["Within range", "在范围内"], near: ["Near the stop", "接近止损"], breached: ["Stop reached", "到线"],
+  "n/a": ["—", "—"] };
+const LAYER = { "组合层": ["Portfolio layer", "组合层"], "单票": ["Tickets", "单票"] };
 const SET_BY = {
   manager_call: ["Manager's call", "管理人判断"],
   system_checklist: ["System checklist (default)", "系统清单(默认)"],
@@ -194,8 +223,9 @@ function ZeroGrid({ z, s, i }) {
   const xa = z.cross_asset;
   const sty = z.crypto_style;
   const tiles = [];
-  tiles.push(chk ? <Tile key="chk" title={s.checklist} value={`${tr(CHECK, chk.state, i)} · ${s.since} ${chk.since ?? "—"}`}
-    lines={[`${s.structure}: ${chk.weekly_structure_broken == null ? "—" : chk.weekly_structure_broken ? s.yes : s.no}`,
+  tiles.push(chk ? <Tile key="chk" title={s.checklist} value={tr(CHECK, chk.state, i)}
+    lines={[`${s.since} ${chk.since ?? "—"}`,
+      `${s.structure}: ${chk.weekly_structure_broken == null ? "—" : chk.weekly_structure_broken ? s.yes : s.no}`,
       `${s.stable}: ${spct(chk.stablecoin_supply_30d)}`, `${s.taker}: ${pct(chk.taker_buy_share_30d)}`]} />
     : <Tile key="chk" title={s.checklist} value={s.notReadable} dim />);
   tiles.push(nar ? <Tile key="nar" title={s.narrative} value={tr(NARR, nar.state, i)}
@@ -229,7 +259,7 @@ function ZeroGrid({ z, s, i }) {
 }
 
 function Legs({ legs, other, tickets, s, i }) {
-  const W = 640, rowH = 54, top = 8, x0 = 190, barW = W - x0 - 70;
+  const W = 900, rowH = 56, top = 8, x0 = 300, barW = W - x0 - 150;
   const H = top + legs.length * rowH + 4;
   const X = (v) => x0 + Math.max(0, Math.min(1, v || 0)) * barW;
   return (
@@ -278,7 +308,8 @@ function Bridge({ bridge, s, i }) {
   bars.push({ key: "real", lo: 0, hi: lv.real, kind: "level" });
   const vals = bars.flatMap((b) => [b.lo, b.hi]).filter((v) => v != null);
   const lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
-  const W = 640, H = 250, padT = 22, padB = 46, x0 = 8, colW = (W - x0 * 2) / bars.length;
+  // padB holds two rows under the lowest bar: its value label, then the category name (the two collided on 12-07).
+  const W = 900, H = 320, padT = 26, padB = 78, x0 = 8, colW = (W - x0 * 2) / bars.length;
   const Y = (v) => padT + (hi - v) / ((hi - lo) || 1) * (H - padT - padB);
   const name = (b) => (b.kind === "level"
     ? (ll[b.key] || {})[i ? "short_zh" : "short"] || (ll[b.key] || {})[i ? "zh" : "en"] || b.key : b.label);
@@ -320,7 +351,7 @@ function Bridge({ bridge, s, i }) {
               <text x={x + bw / 2} y={b.hi >= b.lo ? yTop - 6 : yBot + 14} textAnchor="middle" fill={b.kind === "level" ? T.t1 : tone(b.v)}
                 fontFamily={F.mono} fontSize="12">{val}</text>
               {lines.slice(0, 3).map((ln, j) => (
-                <text key={j} x={x + bw / 2} y={H - padB + 16 + j * 12} textAnchor="middle" fill={T.t3} fontFamily={F.body}
+                <text key={j} x={x + bw / 2} y={H - padB + 46 + j * 14} textAnchor="middle" fill={T.t3} fontFamily={F.body}
                   fontSize="10.5">{ln}</text>
               ))}
             </g>
@@ -342,8 +373,111 @@ function Bridge({ bridge, s, i }) {
   );
 }
 
+function AccountCurve({ c, s }) {
+  const pts = c.points || [];
+  if (pts.length < 2) return null;
+  const W = 900, x0 = 52, x1 = W - 12, top = 14, midB = 170, ddT = 188, ddB = 246, H = 266;
+  const rets = pts.map((p) => p.index - 1);
+  const lo = Math.min(0, ...rets), hi = Math.max(0, ...rets);
+  const dmin = Math.min(-0.01, ...pts.map((p) => p.dd));
+  const X = (k) => x0 + (k / (pts.length - 1)) * (x1 - x0);
+  const Y = (r) => top + (hi - r) / ((hi - lo) || 1) * (midB - top);
+  const D = (dd) => ddT + (dd / dmin) * (ddB - ddT);
+  const line = pts.map((p, k) => `${k ? "L" : "M"}${X(k).toFixed(1)} ${Y(p.index - 1).toFixed(1)}`).join(" ");
+  const area = `M${X(0)} ${ddT} ` + pts.map((p, k) => `L${X(k).toFixed(1)} ${D(p.dd).toFixed(1)}`).join(" ") + ` L${X(pts.length - 1)} ${ddT} Z`;
+  const stat = (label, v, col) => (
+    <div><div style={{ fontFamily: F.body, fontSize: 11, color: T.t3 }}>{label}</div>
+      <div style={{ ...mono, fontSize: 16, color: col || T.t1 }}>{v}</div></div>);
+  return (
+    <section style={card} aria-labelledby="td-curve">
+      <h2 id="td-curve" style={h2}>{s.curve}</h2>
+      <p style={note}>{s.curveNote} <span style={mono}>{c.from} → {c.to}</span></p>
+      <div style={{ display: "flex", gap: 28, flexWrap: "wrap", marginTop: 12 }}>
+        {stat(s.cTotal, spct(c.total), tone(c.total))}
+        {stat(s.cMax, spct(c.max_dd), c.max_dd < 0 ? T.red : T.t1)}
+        {stat(s.cNow, spct(c.dd_now), c.dd_now < 0 ? T.red : T.t1)}
+        {stat(s.cUw, c.uw_days ?? "—")}
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={s.curve} style={{ width: "100%", marginTop: 10 }}>
+        <line x1={x0} x2={x1} y1={Y(0)} y2={Y(0)} stroke={T.borderMd} />
+        <text x={x0 - 6} y={Y(hi) + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(hi, 0)}</text>
+        <text x={x0 - 6} y={Y(lo) + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(lo, 0)}</text>
+        <path d={line} fill="none" stroke={T.lavender} strokeWidth="1.6" />
+        <line x1={x0} x2={x1} y1={ddT} y2={ddT} stroke={T.borderMd} />
+        <path d={area} fill={T.red} fillOpacity="0.22" stroke={T.red} strokeOpacity="0.6" strokeWidth="1" />
+        <text x={x0 - 6} y={ddB + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(dmin, 0)}</text>
+        <text x={x0} y={H - 2} fill={T.t3} fontFamily={F.mono} fontSize="10">{pts[0].d}</text>
+        <text x={x1} y={H - 2} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{pts[pts.length - 1].d}</text>
+      </svg>
+    </section>
+  );
+}
+
+function StopBar({ dd, stop }) {
+  if (dd == null || stop == null || stop <= 0) return <span style={{ ...mono, color: T.t3 }}>{dd == null ? "—" : spct(dd)}</span>;
+  const f = Math.max(0, Math.min(1, Math.abs(dd) / stop));
+  const c = f >= 1 ? T.red : f >= 0.75 ? T.gold : T.indigo;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+      <svg width="64" height="8" aria-hidden="true">
+        <rect x="0" y="0" width="64" height="8" rx="2" fill="none" stroke={T.borderMd} />
+        <rect x="0" y="0" width={64 * f} height="8" rx="2" fill={c} fillOpacity="0.8" />
+      </svg>
+      <span style={{ ...mono, fontSize: 11, color: T.t2 }}>{spct(dd)} / −{(stop * 100).toFixed(1)}%</span>
+    </span>
+  );
+}
+
+function Pods({ pods, s, i }) {
+  const th = { fontFamily: F.body, fontSize: 11, color: T.t3, fontWeight: 500, textAlign: "left", padding: "8px 10px",
+    borderBottom: `1px solid ${T.border}`, whiteSpace: "nowrap" };
+  const td = { fontFamily: F.body, fontSize: 12, color: T.t2, padding: "8px 10px", borderBottom: `1px solid ${T.border}`,
+    verticalAlign: "top" };
+  let last = null;
+  return (
+    <section style={card} aria-labelledby="td-pods">
+      <h2 id="td-pods" style={h2}>{s.pods}</h2>
+      <p style={note}>{s.podsNote}</p>
+      <div style={{ overflowX: "auto", marginTop: 12 }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+          <thead><tr>
+            {[s.colBook, s.colRole, s.colRuler, s.colBudget, s.colDesk, s.colStop, s.colUw, s.colN].map((h) => <th key={h} style={th}>{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {pods.flatMap((p) => {
+              const out = [];
+              if (p.layer !== last) {
+                last = p.layer;
+                out.push(<tr key={`l-${p.layer}`}><td colSpan={8} style={{ ...td, color: T.t1, fontFamily: F.brand, fontWeight: 700,
+                  fontSize: 12, paddingTop: 14 }}>{tr(LAYER, p.layer, i)}</td></tr>);
+              }
+              out.push(
+                <tr key={p.key}>
+                  <td style={{ ...td, color: T.t1 }}>{p.name}</td>
+                  <td style={td}>{tr(ROLE, p.role, i)}</td>
+                  <td style={td}>{tr(RULER, p.ruler, i)}</td>
+                  <td style={{ ...td, ...mono }}>{p.budget == null ? "—" : pct(p.budget, 0)}</td>
+                  <td style={{ ...td, ...mono, color: p.desk_weight ? T.t1 : T.t3 }}>{p.desk_weight == null ? "—" : pct(p.desk_weight, 0)}</td>
+                  <td style={td}>{p.role === "zero" || p.role === "core" || p.role === "control"
+                    ? <span style={{ ...mono, color: T.t3 }}>{p.dd == null ? "—" : spct(p.dd)}</span>
+                    : <StopBar dd={p.dd} stop={p.max_dd_stop} />}
+                    {p.stop_state && p.stop_state !== "n/a" && p.stop_state !== "ok" &&
+                      <div style={{ fontSize: 11, color: p.stop_state === "breached" ? T.red : T.gold }}>{tr(STOP, p.stop_state, i)}</div>}
+                  </td>
+                  <td style={{ ...td, ...mono }}>{p.uw_days ?? "—"}</td>
+                  <td style={{ ...td, ...mono }}>{p.forward_days ?? "—"}</td>
+                </tr>);
+              return out;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 // Sections are exported so each can be rendered on its own (a static render check); the page is the default export.
-export { Receipt, ZeroGrid, Legs, Bridge, L };
+export { Receipt, ZeroGrid, Legs, Bridge, Pods, AccountCurve, L };
 
 // ── page ──────────────────────────────────────────────────────────────────────────────────────────────
 function initialLang() {
@@ -354,34 +488,48 @@ function initialLang() {
   } catch { return "en"; }
 }
 
+function initialDay() {
+  try {
+    const q = new URLSearchParams(window.location.search).get("d");
+    return q && /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : "";
+  } catch { return ""; }
+}
+
+function setParam(k, v) {
+  try {
+    const u = new URL(window.location.href);
+    if (v) u.searchParams.set(k, v); else u.searchParams.delete(k);
+    window.history.replaceState(null, "", u.toString());
+  } catch { /* the controls still work without the URL */ }
+}
+
 export default function TodayPage() {
   const [lang, setLang] = useState(initialLang);
+  const [day, setDay] = useState(initialDay);
   const [state, setState] = useState({ status: "loading", data: null });
   const s = L[lang];
   const i = lang === "zh" ? 1 : 0;
 
-  const load = useMemo(() => async () => {
+  const load = useMemo(() => async (d) => {
     setState({ status: "loading", data: null });
     try {
-      const r = await fetch("/api/v1/today", { headers: { Accept: "application/json" } });
+      const r = await fetch(`/api/v1/today${d ? `?d=${d}` : ""}`, { headers: { Accept: "application/json" } });
       const j = await r.json();
+      if (r.ok && j.status === "unavailable" && d) { setState({ status: "norecord", data: j }); return; }
       if (!r.ok || j.status !== "ok") throw new Error(j.why || `HTTP ${r.status}`);
       setState({ status: "ok", data: j });
     } catch (e) {
       setState({ status: "error", data: null, why: String(e && e.message ? e.message : e) });
     }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(day); }, [load, day]);
 
   const switchLang = (l) => {
     setLang(l);
-    try {
-      const u = new URL(window.location.href);
-      u.searchParams.set("lang", l);
-      window.history.replaceState(null, "", u.toString());
-    } catch { /* the toggle still works without the URL */ }
+    setParam("lang", l);
     document.documentElement.lang = l === "zh" ? "zh-Hans" : "en";
   };
+  const switchDay = (d) => { setDay(d); setParam("d", d); };
 
   const d = state.data;
   return (
@@ -392,17 +540,45 @@ export default function TodayPage() {
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
           <div>
             <h1 style={{ fontFamily: F.brand, fontWeight: 800, fontSize: 30, margin: 0, letterSpacing: "0.01em" }}>{s.title}</h1>
-            <p style={{ ...note, fontSize: 13 }}>{d ? s.sub(d.plan_for, d.d) : state.status === "loading" ? s.loading : ""}</p>
+            <p style={{ ...note, fontSize: 13 }}>{state.status === "ok" ? s.sub(d.plan_for, d.d) : state.status === "loading" ? s.loading : ""}</p>
           </div>
-          <div role="group" aria-label="Language" style={{ display: "flex", gap: 6 }}>
-            {[["en", "EN"], ["zh", "中文"]].map(([k, lab]) => (
-              <button key={k} onClick={() => switchLang(k)} aria-pressed={lang === k}
-                style={{ ...mono, fontSize: 11, cursor: "pointer", borderRadius: 6, padding: "5px 10px",
-                  background: lang === k ? T.raised : "transparent", color: lang === k ? T.t1 : T.t3,
-                  border: `1px solid ${lang === k ? T.borderHi : T.border}` }}>{lab}</button>
-            ))}
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {d && d.history && d.history.first && (
+              <label style={{ display: "flex", gap: 6, alignItems: "center", fontFamily: F.body, fontSize: 11, color: T.t3 }}>
+                {s.day}
+                <input type="date" value={day || d.d || ""} min={d.history.first} max={d.history.latest || undefined}
+                  onChange={(e) => switchDay(e.target.value && e.target.value !== d.history.latest ? e.target.value : "")}
+                  style={{ ...mono, fontSize: 11, background: T.raised, color: T.t1, border: `1px solid ${T.border}`,
+                    borderRadius: 6, padding: "4px 8px", colorScheme: "dark" }} />
+              </label>
+            )}
+            {day && (
+              <button onClick={() => switchDay("")} style={{ ...mono, fontSize: 11, cursor: "pointer", borderRadius: 6,
+                padding: "5px 10px", background: "transparent", color: T.t2, border: `1px solid ${T.border}` }}>{s.latest}</button>
+            )}
+            <div role="group" aria-label="Language" style={{ display: "flex", gap: 6 }}>
+              {[["en", "EN"], ["zh", "中文"]].map(([k, lab]) => (
+                <button key={k} onClick={() => switchLang(k)} aria-pressed={lang === k}
+                  style={{ ...mono, fontSize: 11, cursor: "pointer", borderRadius: 6, padding: "5px 10px",
+                    background: lang === k ? T.raised : "transparent", color: lang === k ? T.t1 : T.t3,
+                    border: `1px solid ${lang === k ? T.borderHi : T.border}` }}>{lab}</button>
+              ))}
+            </div>
           </div>
         </header>
+
+        {state.status === "ok" && d.is_latest === false && (
+          <div role="status" style={{ ...card, padding: "12px 16px", borderColor: T.gold, background: T.goldDim,
+            fontFamily: F.body, fontSize: 13, color: T.t1 }}>{s.viewing(d.d)}</div>
+        )}
+
+        {state.status === "norecord" && (
+          <section style={card}>
+            <p style={{ fontFamily: F.body, fontSize: 14, color: T.t2, margin: 0 }}>{s.noRecord(day)}</p>
+            <button onClick={() => switchDay("")} style={{ ...mono, fontSize: 12, marginTop: 12, cursor: "pointer", borderRadius: 6,
+              padding: "6px 12px", background: T.raised, color: T.t1, border: `1px solid ${T.borderHi}` }}>{s.latest}</button>
+          </section>
+        )}
 
         {state.status === "loading" && (<><Skeleton h={190} /><Skeleton h={260} /><Skeleton h={240} /></>)}
 
@@ -414,12 +590,14 @@ export default function TodayPage() {
           </section>
         )}
 
-        {d && (
+        {d && state.status === "ok" && (
           <>
             <Receipt d={d} s={s} i={i} lang={lang} />
             {d.zero && <ZeroGrid z={d.zero} s={s} i={i} />}
             {d.legs && d.legs.length > 0 && <Legs legs={d.legs} other={d.legs_other} tickets={d.tickets} s={s} i={i} />}
+            {d.account_curve && <AccountCurve c={d.account_curve} s={s} />}
             {d.bridge && <Bridge bridge={d.bridge} s={s} i={i} />}
+            {d.pods && d.pods.length > 0 && <Pods pods={d.pods} s={s} i={i} />}
             <footer style={{ ...card, background: "transparent" }}>
               <div style={{ fontFamily: F.body, fontSize: 12, color: T.t3 }}>
                 {s.asOf}: {s.decision} <span style={mono}>{d.as_of?.decision ?? "—"}</span> · {s.desk}{" "}

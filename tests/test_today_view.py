@@ -140,6 +140,74 @@ def test_tokens_outside_the_four_legs_are_shown_not_dropped():
     assert other["HYPE"] == pytest.approx(30 / 633.5093, abs=1e-4) and "perpetual tickets (mark)" in other
 
 
+#: decision_pods_daily(kind = book)12-06 的几行,形状照抄;why / desk_reason 带人名与内部说法,必须不出门
+PODS = [
+    {"pod": "zero_jazz", "kind": "book", "layer": "⓪", "role": "zero", "ruler": "zero", "budget": 0, "desk_weight": 0,
+     "stop_state": "n/a", "pod_dd": -0.2032, "max_dd_stop": None, "pod_uw_days": 5, "review_days": None, "status": "paper",
+     "pod_spec": {"evidence": {"n_days": 6}}, "why": "⓪ · Jazz 的签 …", "desk_reason": "Jazz …"},
+    {"pod": "hl_jev", "kind": "book", "layer": "①+③", "role": "execution", "ruler": "excess", "budget": 0.4, "desk_weight": 0,
+     "stop_state": "ok", "pod_dd": 0.0, "max_dd_stop": 0.15, "pod_uw_days": 0, "review_days": 180, "status": "paper",
+     "pod_spec": {"evidence": {"n_days": 64}}, "why": "Jev 的人工判断"},
+    {"pod": "core_cap", "kind": "book", "layer": "①", "role": "core", "ruler": "excess", "budget": 1, "desk_weight": 1,
+     "stop_state": "n/a", "pod_dd": None, "max_dd_stop": None, "pod_uw_days": None, "review_days": None, "status": "paper",
+     "pod_spec": {"evidence": {"n_days": 65}}},
+    {"pod": "cis_tilt", "kind": "book", "layer": "②", "role": "source", "ruler": "excess", "budget": 0.4, "desk_weight": 0,
+     "stop_state": "ok", "pod_dd": -0.0044, "max_dd_stop": 0.1129, "pod_uw_days": 1, "review_days": 1291, "status": "paper",
+     "pod_spec": {"evidence": {"n_days": 61}}},
+    {"pod": "zero_chk", "kind": "book", "layer": "⓪", "role": "zero", "ruler": "zero", "budget": 0, "desk_weight": 0,
+     "stop_state": "n/a", "pod_dd": 0.0, "max_dd_stop": None, "pod_uw_days": 0, "review_days": None, "status": "paper",
+     "pod_spec": {"evidence": {"n_days": 6}}},
+    {"pod": "brand_new_book", "kind": "book", "layer": "②", "role": "source", "ruler": "excess", "budget": 0.4},
+]
+HIST = {"first": "2026-12-03", "latest": "2026-12-06"}
+
+
+def test_pods_come_out_in_layer_order_with_public_names_only():
+    o = _out(pods=PODS, history=HIST)
+    p = o["pods"]
+    assert [r["layer"] for r in p] == ["⓪", "⓪", "①", "①+③", "②"]
+    keys = [r["key"] for r in p]
+    assert "zero_manager" in keys and "hl_discretionary" in keys and "brand_new_book" not in keys, "没有对外名字的书不出门"
+    assert {r["name"] for r in p} >= {"Manager's cycle call (layer zero)", "Core holding", "CIS tilt"}
+    cis = next(r for r in p if r["key"] == "cis_tilt")
+    assert cis["max_dd_stop"] == 0.1129 and cis["forward_days"] == 61 and cis["stop_state"] == "ok"
+    text = json.dumps(o, ensure_ascii=False).lower()
+    for name in ("jazz", "jev"):
+        assert name not in text, name
+    assert all(not ({"why", "desk_reason", "rule", "pod_spec"} & set(r)) for r in p), "内部理由与规格的文字不出门"
+    assert not pt.internal_findings(o) and not pt.wording_findings(o)
+
+
+def test_the_time_machine_knows_whether_it_is_looking_at_the_latest_day():
+    assert _out(pods=PODS, history=HIST)["is_latest"] is True
+    old = _out(day={**DAY, "d": "2026-12-04"}, pods=PODS, history=HIST)
+    assert old["is_latest"] is False and old["history"] == HIST and old["plan_for"] == "2026-12-05"
+    assert "pods" in _out(pods=None)["missing"]
+
+
+def test_the_account_curve_is_indexed_and_refuses_unnetted_flows():
+    rows = [{"d": "2026-10-30", "nav": 1.0}, {"d": "2026-11-15", "nav": 0.9}, {"d": "2026-11-30", "nav": 0.72},
+            {"d": "2026-12-06", "nav": 0.7347}]
+    c = tv.curve_section(rows)
+    assert c["from"] == "2026-10-30" and c["to"] == "2026-12-06"
+    assert c["total"] == pytest.approx(-0.2653, abs=1e-4) and c["max_dd"] == pytest.approx(-0.28, abs=1e-4)
+    assert c["uw_days"] == 3 and c["points"][0] == {"d": "2026-10-30", "index": 1.0, "dd": 0.0}
+    assert tv.curve_section(rows, upto="2026-11-15")["to"] == "2026-11-15", "时光机:曲线截在那一天"
+    assert tv.curve_section(rows + [{"d": "2026-12-07", "nav": 1.5}]) is None, "单日 +100% = 没扣掉的入金,不画"
+    assert tv.curve_section(rows[:1]) is None
+    o = _out(nav_rows=rows)
+    assert o["account_curve"]["to"] == "2026-12-06" and "account_curve" not in o["missing"]
+    assert "account_curve" in _out()["missing"]
+
+
+def test_the_endpoint_takes_a_day_and_rejects_anything_else():
+    import asyncio
+
+    import pytest as _pt
+    with _pt.raises(ValueError):
+        asyncio.run(tv.load("12/04/2026"))
+
+
 def test_the_endpoint_is_public_and_registered():
     import pathlib
     src = (pathlib.Path(__file__).resolve().parents[1] / "src/api/routers/agent.py").read_text(encoding="utf-8")
