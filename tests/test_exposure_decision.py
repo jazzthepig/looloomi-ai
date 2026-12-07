@@ -248,3 +248,12 @@ def test_joint_model_z_is_described_not_ruled():
     assert "联合模型" not in ed.rationale("2026-11-05", 0.0, "down|RISK_OFF", probs, 100, "bucket", base, None)
     import inspect
     assert "joint" not in inspect.getsource(ed.rule_exposure) and "joint" not in inspect.getsource(ed.flag_for), "z 不进规则 / 分歧标记"
+
+
+def test_the_daily_decision_names_the_rule_that_sets_real_money():
+    """12-07 第 5 步开:日报 / feed 的那句「③ 加密腿敞口」要写风险台,不能还写 X1V。"""
+    from src.data.execution import exposure_decision as ED
+    t = ED.rationale("2026-12-08", 0.0, "down|RISK_OFF", {"down": 0.4, "flat": 0.4, "up": 0.2}, 100, "bucket",
+                     {"rule_name": "中心风险台(第 5 步;没有生效判断时清单当默认)"}, None)
+    assert "中心风险台" in t and "X1V" not in t
+    assert "X1V 趋势规则" in ED.rationale("2026-12-08", 1.0, "up|RISK_ON", {"down": 0.2, "flat": 0.5, "up": 0.3}, 0, "all", {}, None)

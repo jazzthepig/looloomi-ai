@@ -28,7 +28,7 @@ TABLE = "exposure_decision_daily"
 WRITES_TABLES = (TABLE,)
 WRITES_COLUMNS = {"exposure_decision_daily": ("d", "sleeve", "rule_exposure", "mult_arm", "mult_m", "inputs", "bucket", "probs",
                                               "n_bucket", "flag", "rationale", "scenario_ids", "posted_at", "code_ref")}
-CODE_REF = "exposure_decision v1.3 (11-13: + inputs.context 背景栏:边际流动性 / 减半相位 / MVRV·Puell·算力 / 信用利差;只描述)"
+CODE_REF = "exposure_decision v1.4 (12-07: 第 5 步开后报风险台的敞口,X1V 记在 inputs.x1v_exposure;11-13 背景栏照旧)"
 AUTHOR = "seth:exposure"
 SLEEVE = "crypto_core"
 HORIZON_D = 30
@@ -167,7 +167,8 @@ def rationale(d: str, exposure: Optional[float], bucket: str, probs: dict, n: in
     exp_txt = "收盘没齐,规则未给出" if exposure is None else f"{exposure:.0%}"
     ev = inputs.get("events_7d") or {}
     g = lambda k: (_f(inputs.get(k)) or 0.0) * 100   # noqa: E731
-    parts = [f"③ 加密腿敞口 {exp_txt}(X1V 趋势规则,{d} 收盘)。",
+    rule = inputs.get("rule_name") or "X1V 趋势规则"
+    parts = [f"③ 加密腿敞口 {exp_txt}({rule},{d} 收盘)。",
              f"状态:面板 200 日动量 {g('mom_200'):+.1f}%,30 日宏观状态以 {reg} 为主;"
              f"资金费年化 {g('funding_7d_ann'):.1f}%,30 日 OI {g('oi_chg_30d'):+.0f}%,站上 50 日均线的成员 {g('breadth_above_ma50'):.0f}%。"]
     if inputs.get("cycle_phase"):
@@ -325,6 +326,16 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         return {"ok": True, "status": "skipped", "why": f"{d} 的状态 / 收盘还没齐(state {bool(today)}, close {d in closes})"}
     plan = await plan_core(d)
     exposure = rule_exposure(plan)
+    rule_name, rule_why, x1v_exposure = "X1V 趋势规则", None, None
+    from src.data.execution import desk_follow as _df
+    if _df.enabled():                     # 12-07 第 5 步开:真钱加密腿跟风险台,这里报的也是它(X1V 的数留在 x1v_exposure)
+        try:
+            desk_row, call_state, _mc, ck = await _df.load_inputs(d, now.date())
+            e, rule_why = _df.exposure_today(desk_row, call_state, ck)
+            if e is not None:
+                x1v_exposure, exposure, rule_name = exposure, e, "中心风险台(第 5 步;没有生效判断时清单当默认)"
+        except Exception:                                                     # noqa: BLE001 —— 读不到 ⇒ 照旧报 X1V,写明
+            rule_why = "风险台读不到 —— 这一行报的是 X1V"
     bucket = bucket_of(today)
     fwd = forward_returns({k: v for k, v in closes.items() if k < d})
     probs, n, used = base_rates(buckets, fwd, bucket)
@@ -352,6 +363,9 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     except Exception:                                                     # noqa: BLE001
         inputs["joint_z"], inputs["joint_d"] = None, None
     inputs["events_7d"] = await _events_7d(d)
+    inputs["rule_name"], inputs["rule_why"] = rule_name, rule_why
+    if rule_name != "X1V 趋势规则":
+        inputs["x1v_exposure"] = x1v_exposure
     inputs["btc_close"] = closes[d]
     inputs["probs_uncond"], inputs["n_uncond"], inputs["bucket_today"] = p_unc, n_unc, bucket
     try:
