@@ -1303,8 +1303,10 @@ class Executor:
         return hits
 
     def _maybe_short_cycle(self, now: dt.datetime) -> None:
+        """空票一轮:看空票段自己的 ready(12-07 起不等 R-v2 的面板 —— 那要到 ~09:45 UTC;空票段在 J 扫描推进后就 ready)。"""
         tp = self.state.get("ticket_plan") or {}
-        if (self.cfg.short_mode != "off" and tp.get("ready") and isinstance(tp.get("short"), dict)
+        sp = tp.get("short")
+        if (self.cfg.short_mode != "off" and isinstance(sp, dict) and sp.get("ready")
                 and tp.get("asof") == asof_for(now) and self.state.get("short_done_asof") != tp["asof"]):
             r = self.run_short_cycle(now)
             log.info("short cycle %s: %d entries, %d exits, %d not executable", tp["asof"], len(r["entries"]),

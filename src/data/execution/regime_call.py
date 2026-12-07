@@ -205,6 +205,12 @@ def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict], j_last_d:
     段里少了今天的新票,主机就永远错过它 —— 不给段,主机 15 分钟后取到新计划再跑)。默认 "" = 不查(旧调用 / 测试)。"""
     out = dict(tplan)
     out["regime_call"] = call_view(call)
+    # 12-07:空票段不等 R-v2 的面板(面板 ~09:45 UTC 才到,R-v2 的计划那之前都不 ready);空票只要 J 扫描推进到 asof
+    a0 = _d(tplan.get("asof"))
+    if a0 is not None and (j_last_d == "" or (_d(j_last_d) is not None and _d(j_last_d) >= a0)):
+        out["short"] = short_section(a0, call, [r for r in j_rows if r.get("side") == "short"])
+    elif a0 is not None:
+        out["short_waiting"] = f"J 票扫描只推进到 {j_last_d},还没到 {a0} —— 这一轮不给空票段"
     if not tplan.get("ready"):
         return out
     state = (call or {}).get("state") or "on"
@@ -224,11 +230,7 @@ def overlay(tplan: dict, call: Optional[dict], j_rows: Iterable[dict], j_last_d:
         exit_ += [{"ticket_id": h["ticket_id"], "symbol": h.get("symbol"), "why": f"{state}: Jazz ⓪", "at": "today_open"}
                   for h in hold]
         hold = []
-    # 12-05 T-370:空票单独一段(`short`)—— 只认得多头的旧主机不读这个键,不会把空票当成多头开
-    if j_last_d == "" or (_d(j_last_d) is not None and _d(j_last_d) >= a):
-        out["short"] = short_section(a, call, [r for r in j_rows if r.get("side") == "short"])
-    else:
-        out["short_waiting"] = f"J 票扫描只推进到 {j_last_d},还没到 {a} —— 这一轮不给空票段"
+    # 12-05 T-370:空票单独一段(`short`,上面已给)—— 只认得多头的旧主机不读这个键,不会把空票当成多头开
     for r in sorted((r for r in j_rows if r.get("side") != "short"), key=lambda r: r["ticket_id"]):
         st, tid = r.get("status"), r["ticket_id"]
         if st == "pending" and _d(r.get("signal_d")) == a and state == "on":
@@ -283,7 +285,10 @@ def short_section(asof: dt.date, call: Optional[dict], s_rows: Iterable[dict]) -
         elif st == "closed" and _d(r.get("exit_d")) and _d(r["exit_d"]) >= asof - dt.timedelta(days=_CLOSED_LOOKBACK_DAYS):
             exit_.append({"ticket_id": tid, "symbol": r["coin"], "side": "short", "why": r.get("exit_reason"),
                           "book": "jazz_short", "at": str(r.get("exit_d"))[:10], "paper_exit_px": r.get("exit_px")})
-    return {"rule": "T-370 v1", "state": state, "tier": short_tier(call) if state == "short" else 0.0,
+    # 12-07:`ready` / `asof` 必须在段里 —— 主机的 `short_actions` 没有 ready 就只守止损(12-05 → 07 的段漏了这两个键,
+    # 一张空票都开不出来;今天还没有触发日,没有错过的票)。只在 J 扫描推进到 asof 时才给这一段,所以给了就是 ready。
+    return {"rule": "T-370 v1", "asof": asof.isoformat(), "ready": True, "state": state,
+            "tier": short_tier(call) if state == "short" else 0.0,
             "max_total_frac": max(T370["tiers"]), "enter": enter, "hold": hold, "exit": exit_}
 
 

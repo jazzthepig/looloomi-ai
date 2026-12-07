@@ -333,3 +333,24 @@ def test_panel_state_is_read_as_of_three_days_and_the_short_section_waits_for_th
     assert "short" not in late and "2026-12-05" in late["short_waiting"]     # 主机这一轮不跑空票,15 分钟后再取
     assert "short" in RC.overlay(plan, call, [], "2026-12-06")
     assert "short" not in RC.overlay(plan, call, [], None)                  # 读不到推进日 ⇒ 不给段(不开不平)
+
+
+# ── 12-07 端到端:Railway 出的段原样交给主机,能开出票(之前段里没有 ready,主机只守止损)───────────────
+def test_end_to_end_railway_section_opens_a_host_ticket_even_before_the_rv2_panel(tmp_path, monkeypatch):
+    signed = _signed_call()
+    call = {**CALL, "effective_d": ASOF, "signed": signed["signed"], "sig": signed["sig"], "battlefield": ["BTC", "ETH"]}
+    rv2_waiting = {"asof": ASOF, "ready": False, "why": "r_tickets_scan 还没推进到", "enter": [], "hold": [], "exit": []}
+    js = [{"ticket_id": f"JS:BTC:{ASOF}", "coin": "BTC", "side": "short", "status": "pending", "signal_d": ASOF,
+           "lo20": 50000.0, "notional_frac": 0.1, "ref_close": 45500.0}]
+    plan = TP.scale_to_system(RC.overlay(rv2_waiting, call, js, ASOF), 600.0, 600.0)
+    sh = plan["short"]
+    assert sh["ready"] is True and sh["asof"] == ASOF and not plan["ready"]     # R-v2 没 ready,空票段照样 ready
+    assert "short" not in RC.overlay(rv2_waiting, call, js, "2026-12-03")       # J 扫描没到 ⇒ 不给段
+    v = PerpVenue()
+    e = _exe(tmp_path, "dry_run", v, monkeypatch)
+    e.state.set(ticket_plan=plan)
+    e._maybe_short_cycle(NOW)
+    b = e.state.get("short_book")[f"JS:BTC:{ASOF}"]
+    assert b["entry_px"] == 45500.0 and b["stop_px"] == pytest.approx(49140.0) and e.state.get("short_done_asof") == ASOF
+    (rep,) = _ob(e)
+    assert rep["detail"]["verify"]["call_signed"] is True and rep["detail"]["guard_only"] is False
