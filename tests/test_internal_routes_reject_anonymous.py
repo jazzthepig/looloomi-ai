@@ -159,6 +159,7 @@ VALID_BODIES: dict[str, dict] = {
     "/internal/scenarios": {"author": "auth-probe", "entries": []},
     "/internal/overlays": {"id": "OV-probe", "source": "seth"},
     "/internal/overlays/cancel": {"id": "OV-probe", "reason": "auth probe"},
+    "/internal/clients/invite": {"email": "auth-probe@example.invalid"},
 }
 
 GATED, OPEN, WRONG_SHAPE, BROKEN = "gated", "open", "wrong_shape", "broken"

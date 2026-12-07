@@ -37,6 +37,8 @@
     "cis_standard_outcomes",
     "cis_tilt_daily",
     "cis_v2_daily",
+    "client_events",
+    "clients",
     "coin_supply_daily",
     "combined_book_nav",
     "core_cap_daily",
@@ -295,6 +297,11 @@
       "first_seen_at",
       "name",
       "symbol"
+    ],
+    "client_events": [
+      "client_id",
+      "detail",
+      "kind"
     ],
     "coin_supply_daily": [
       "anomaly",

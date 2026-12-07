@@ -17,6 +17,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         today: resolve(__dirname, 'today.html'),
+        client: resolve(__dirname, 'client.html'),
         vision: resolve(__dirname, 'vision.html'),
         app: resolve(__dirname, 'app.html'),
         quant: resolve(__dirname, 'quant.html'),

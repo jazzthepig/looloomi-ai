@@ -56,6 +56,7 @@ from src.api.routers.onchain import router as onchain_router
 from src.api.routers.macro import router as macro_router
 from src.api.routers.quant import router as quant_router
 from src.api.routers.auth import router as auth_router
+from src.api.routers.client_portal import router as client_portal_router   # 12-07 客户门户:邮箱验证码 + 按客户配置的看板
 from src.api.routers.leads import router as leads_router
 from src.api.routers.social import router as social_router
 from src.api.routers.factory import router as factory_router
@@ -134,6 +135,7 @@ app.include_router(onchain_router)
 app.include_router(macro_router)
 app.include_router(quant_router)
 app.include_router(auth_router)
+app.include_router(client_portal_router)
 app.include_router(leads_router)
 app.include_router(social_router)
 app.include_router(factory_router)

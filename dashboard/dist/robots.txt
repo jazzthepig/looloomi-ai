@@ -7,5 +7,6 @@ User-agent: *
 Content-Signal: search=yes, ai-input=yes
 Allow: /
 Disallow: /internal/
+Disallow: /api/v1/client/
 
 Sitemap: https://looloomi.ai/sitemap.xml

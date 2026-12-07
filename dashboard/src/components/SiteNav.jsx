@@ -125,7 +125,15 @@ export default function SiteNav({
         )}
       </div>
 
-      {/* ── Right: rightSlot (e.g. WalletConnect) or default CTA ── */}
+      {/* ── Right: client sign-in (invitation only) + rightSlot (e.g. WalletConnect) or default CTA ── */}
+      <div style={{ display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+      <a href="/client.html" className="sitenav-client" style={{
+        fontFamily: FONTS.display, fontSize: 11, fontWeight: 600, letterSpacing: "0.04em",
+        textDecoration: "none", whiteSpace: "nowrap",
+        color: activePage === "client" ? T.indigo : T.t3,
+      }}>
+        Client sign-in
+      </a>
       {rightSlot ? rightSlot : <a href={ctaHref} style={{
         fontFamily: FONTS.display, fontSize: 11, fontWeight: 700,
         letterSpacing: "0.07em", textTransform: "uppercase",
@@ -150,6 +158,7 @@ export default function SiteNav({
       >
         {ctaLabel}
       </a>}
+      </div>
 
       {/* ── Mobile responsive styles ── */}
       <style>{`
@@ -157,6 +166,9 @@ export default function SiteNav({
           .sitenav-centre { max-width: 55vw; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
           .sitenav-centre::-webkit-scrollbar { display: none; }
           .sitenav-centre a, .sitenav-centre button { min-height: 34px; }
+        }
+        @media (max-width: 1100px) {
+          .sitenav-client { display: none; }
         }
         @media (max-width: 600px) {
           .sitenav-centre { display: none !important; }
