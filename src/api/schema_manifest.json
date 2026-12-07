@@ -178,7 +178,8 @@
     "world50_mcap_weekly",
     "world50_onchain_forms",
     "world50_revenue",
-    "write_log"
+    "write_log",
+    "zero_prompts"
   ],
   "write_columns": {
     "agent_judgment_daily": [
@@ -1052,6 +1053,13 @@
       "titles",
       "total",
       "z"
+    ],
+    "zero_prompts": [
+      "d",
+      "key",
+      "kind",
+      "sent",
+      "text"
     ]
   },
   "rpc_functions": [

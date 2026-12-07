@@ -2676,6 +2676,14 @@ async def _decision_record_loop():
         except Exception as _e:
             print(f"[DECISION] ⚠️  narrative_surge FAILED: {_e}")
             await _iteration_error("_narrative_surge", _e)
+        try:                                       # 12-07 S-971:⓪ 提醒(系统读数与 Jazz 的判断对不上 ⇒ 带签名命令的提醒;不动钱)
+            from src.data.execution.zero_prompt import run_once as _zp_run
+            _zp = await _zp_run()
+            await _iteration_result("_zero_prompt", {"ok": bool(_zp.get("ok")), "why": _zp.get("why") or
+                                                     f"{_zp.get('d')}:发出 {_zp.get('sent')} 条 {_zp.get('kinds')}"})
+        except Exception as _e:
+            print(f"[DECISION] ⚠️  zero_prompt FAILED: {_e}")
+            await _iteration_error("_zero_prompt", _e)
         try:
             from src.data.execution.decision_record import run_once as _dr_run
             r = await _dr_run()
