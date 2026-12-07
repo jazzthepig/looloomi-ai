@@ -63,8 +63,11 @@ const L = {
     colBook: "Book", colRole: "Role", colRuler: "Ruler", colBudget: "Cap", colDesk: "Desk weight",
     colStop: "Drawdown / stop", colUw: "Days under water", colN: "Forward days",
     curve: "Live account since the start",
-    curveNote: "The account's own value indexed to its first day (deposits, withdrawals and separate trades excluded), and its drawdown from the running peak.",
-    cTotal: "Since start", cMax: "Deepest drawdown", cNow: "Drawdown now", cUw: "Days under water",
+    curveNote: "The account's value indexed to its first day. Up to 30 November it is the whole account's daily mark, and on several days cash moved by about a sixth of the account without a recorded flow or system order — that stretch is unverified (dashed). From 1 December it is the system's own sub-ledger, with the owner's separate trades excluded (solid).",
+    cSys: (d) => `System, since ${d}`, cMax: "Deepest drawdown (system)", cNow: "Drawdown now (system)",
+    cUw: "Days under water (system)", cWhole: (d) => `Whole account since ${d} (unverified stretch)`,
+    splitMark: "system sub-ledger from here",
+    bridgeCaveat: "This window starts before 1 December, so the live-account level carries the unverified stretch of the whole account.",
   },
   zh: {
     title: "今天",
@@ -115,8 +118,11 @@ const L = {
     colBook: "账本", colRole: "岗位", colRuler: "尺", colBudget: "上限", colDesk: "风险台权重",
     colStop: "回撤 / 止损线", colUw: "水下天数", colN: "前向天数",
     curve: "真钱账户,开账以来",
-    curveNote: "账户自身的价值,以首日为 1(出入金与另外的交易不计),以及离最高点的回撤。",
-    cTotal: "开账以来", cMax: "最深回撤", cNow: "当前回撤", cUw: "水下天数",
+    curveNote: "账户价值,以首日为 1。11 月 30 日及以前是整个账户的日终盯市,其中几天现金动了账户的约六分之一,却没有记录到出入金或系统的单 —— 这一段未核(虚线)。12 月 1 日起是系统自己的子账,所有者另外的交易不计(实线)。",
+    cSys: (d) => `系统,自 ${d}`, cMax: "最深回撤(系统)", cNow: "当前回撤(系统)",
+    cUw: "水下天数(系统)", cWhole: (d) => `整个账户,自 ${d}(含未核的一段)`,
+    splitMark: "此处起为系统子账",
+    bridgeCaveat: "这个窗口从 12 月 1 日之前开始,真钱这一层含整个账户未核的那一段。",
   },
 };
 const ROLE = { zero: ["Layer zero", "⓪"], core: ["Core", "核心"], source: ["Reads a cause", "读因"],
@@ -368,6 +374,9 @@ function Bridge({ bridge, s, i }) {
             <dd key={`d-${k}`} style={{ margin: 0, color: T.t3 }}>{long}</dd>];
         })}
       </dl>
+      {w.real_scope === "includes_unverified_account_stretch" && (
+        <p style={{ ...note, color: T.gold }}>{s.bridgeCaveat}</p>
+      )}
       <p style={note}>{s.deskVsCore}: <span style={{ ...mono, color: tone(w.desk_vs_core) }}>{pp(w.desk_vs_core)}</span></p>
     </section>
   );
@@ -376,15 +385,19 @@ function Bridge({ bridge, s, i }) {
 function AccountCurve({ c, s }) {
   const pts = c.points || [];
   if (pts.length < 2) return null;
-  const W = 900, x0 = 52, x1 = W - 12, top = 14, midB = 170, ddT = 188, ddB = 246, H = 266;
+  // Two stretches drawn apart: the whole account's marks (unverified, dashed) and the system sub-ledger (solid).
+  const W = 900, x0 = 52, x1 = W - 12, top = 22, bot = 200, H = 222;
   const rets = pts.map((p) => p.index - 1);
   const lo = Math.min(0, ...rets), hi = Math.max(0, ...rets);
-  const dmin = Math.min(-0.01, ...pts.map((p) => p.dd));
   const X = (k) => x0 + (k / (pts.length - 1)) * (x1 - x0);
-  const Y = (r) => top + (hi - r) / ((hi - lo) || 1) * (midB - top);
-  const D = (dd) => ddT + (dd / dmin) * (ddB - ddT);
-  const line = pts.map((p, k) => `${k ? "L" : "M"}${X(k).toFixed(1)} ${Y(p.index - 1).toFixed(1)}`).join(" ");
-  const area = `M${X(0)} ${ddT} ` + pts.map((p, k) => `L${X(k).toFixed(1)} ${D(p.dd).toFixed(1)}`).join(" ") + ` L${X(pts.length - 1)} ${ddT} Z`;
+  const Y = (r) => top + (hi - r) / ((hi - lo) || 1) * (bot - top);
+  const seg = (keep) => pts.map((p, k) => [p, k]).filter(([p, k]) => keep(p, k))
+    .map(([p, k], j) => `${j ? "L" : "M"}${X(k).toFixed(1)} ${Y(p.index - 1).toFixed(1)}`).join(" ");
+  const kSplit = pts.findIndex((p) => p.scope === "system");
+  // the dashed stretch runs up to and including the last account point; the solid one starts there (the sub-ledger's base)
+  const dashed = seg((p, k) => kSplit < 0 || k <= kSplit - 1);
+  const solid = kSplit > 0 ? seg((p, k) => k >= kSplit - 1) : kSplit === 0 ? seg(() => true) : "";
+  const sys = c.system;
   const stat = (label, v, col) => (
     <div><div style={{ fontFamily: F.body, fontSize: 11, color: T.t3 }}>{label}</div>
       <div style={{ ...mono, fontSize: 16, color: col || T.t1 }}>{v}</div></div>);
@@ -393,19 +406,24 @@ function AccountCurve({ c, s }) {
       <h2 id="td-curve" style={h2}>{s.curve}</h2>
       <p style={note}>{s.curveNote} <span style={mono}>{c.from} → {c.to}</span></p>
       <div style={{ display: "flex", gap: 28, flexWrap: "wrap", marginTop: 12 }}>
-        {stat(s.cTotal, spct(c.total), tone(c.total))}
-        {stat(s.cMax, spct(c.max_dd), c.max_dd < 0 ? T.red : T.t1)}
-        {stat(s.cNow, spct(c.dd_now), c.dd_now < 0 ? T.red : T.t1)}
-        {stat(s.cUw, c.uw_days ?? "—")}
+        {sys && stat(s.cSys(sys.from), spct(sys.total), tone(sys.total))}
+        {sys && stat(s.cNow, spct(sys.dd_now), sys.dd_now < 0 ? T.red : T.t1)}
+        {sys && stat(s.cMax, spct(sys.max_dd), sys.max_dd < 0 ? T.red : T.t1)}
+        {sys && stat(s.cUw, sys.uw_days ?? "—")}
+        {stat(s.cWhole(c.from), spct(c.whole_account_total), T.t3)}
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={s.curve} style={{ width: "100%", marginTop: 10 }}>
         <line x1={x0} x2={x1} y1={Y(0)} y2={Y(0)} stroke={T.borderMd} />
         <text x={x0 - 6} y={Y(hi) + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(hi, 0)}</text>
         <text x={x0 - 6} y={Y(lo) + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(lo, 0)}</text>
-        <path d={line} fill="none" stroke={T.lavender} strokeWidth="1.6" />
-        <line x1={x0} x2={x1} y1={ddT} y2={ddT} stroke={T.borderMd} />
-        <path d={area} fill={T.red} fillOpacity="0.22" stroke={T.red} strokeOpacity="0.6" strokeWidth="1" />
-        <text x={x0 - 6} y={ddB + 4} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{spct(dmin, 0)}</text>
+        {dashed && <path d={dashed} fill="none" stroke={T.t3} strokeWidth="1.4" strokeDasharray="5 4" />}
+        {solid && <path d={solid} fill="none" stroke={T.lavender} strokeWidth="2" />}
+        {kSplit > 0 && (
+          <g>
+            <line x1={X(kSplit - 1)} x2={X(kSplit - 1)} y1={top - 8} y2={bot} stroke={T.borderHi} strokeDasharray="2 3" />
+            <text x={X(kSplit - 1) - 6} y={top - 10} textAnchor="end" fill={T.t2} fontFamily={F.body} fontSize="11">{s.splitMark} →</text>
+          </g>
+        )}
         <text x={x0} y={H - 2} fill={T.t3} fontFamily={F.mono} fontSize="10">{pts[0].d}</text>
         <text x={x1} y={H - 2} textAnchor="end" fill={T.t3} fontFamily={F.mono} fontSize="10">{pts[pts.length - 1].d}</text>
       </svg>

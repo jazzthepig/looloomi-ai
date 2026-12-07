@@ -85,6 +85,12 @@ def test_legs_are_shares_of_net_value_not_dollars():
     assert off["crypto"]["status"] == "trend_rule" and "in_market_target" not in off["crypto"]
 
 
+def test_windows_that_start_before_the_split_say_so():
+    wins = _out()["bridge"]["windows"]
+    assert wins["since_real_start"]["real_scope"] == "includes_unverified_account_stretch"
+    assert wins["1d"]["real_scope"] == "system"
+
+
 def test_the_bridge_adds_up_end_to_end():
     w = _out()["bridge"]["windows"]["since_real_start"]
     steps = {s["step"]: s["value"] for s in w["steps"]}
@@ -185,13 +191,20 @@ def test_the_time_machine_knows_whether_it_is_looking_at_the_latest_day():
     assert "pods" in _out(pods=None)["missing"]
 
 
-def test_the_account_curve_is_indexed_and_refuses_unnetted_flows():
+def test_the_account_curve_keeps_the_unverified_stretch_apart_and_refuses_unnetted_flows():
+    """12-07:分账前(≤ 11-30)是整个账户的盯市,几天现金动了约 1/6 而没有记录到出入金或系统的单 ⇒ 那一段标「未核」,
+    回撤 / 水下天数只算系统段(从 11-30 的基准起);整段的总数照给,但名字写明是整个账户。"""
     rows = [{"d": "2026-10-30", "nav": 1.0}, {"d": "2026-11-15", "nav": 0.9}, {"d": "2026-11-30", "nav": 0.72},
-            {"d": "2026-12-06", "nav": 0.7347}]
+            {"d": "2026-12-03", "nav": 0.74}, {"d": "2026-12-06", "nav": 0.7347}]
     c = tv.curve_section(rows)
-    assert c["from"] == "2026-10-30" and c["to"] == "2026-12-06"
-    assert c["total"] == pytest.approx(-0.2653, abs=1e-4) and c["max_dd"] == pytest.approx(-0.28, abs=1e-4)
-    assert c["uw_days"] == 3 and c["points"][0] == {"d": "2026-10-30", "index": 1.0, "dd": 0.0}
+    assert c["from"] == "2026-10-30" and c["to"] == "2026-12-06" and c["split"] == "2026-12-01"
+    assert [p["scope"] for p in c["points"]] == ["account", "account", "account", "system", "system"]
+    assert c["whole_account_total"] == pytest.approx(-0.2653, abs=1e-4) and c["account_stretch"] == "unverified"
+    s = c["system"]
+    assert s["from"] == "2026-11-30" and s["total"] == pytest.approx(0.7347 / 0.72 - 1, abs=1e-5)
+    assert s["max_dd"] == pytest.approx(0.7347 / 0.74 - 1, abs=1e-5) and s["uw_days"] == 1
+    assert "max_dd" not in c and "uw_days" not in c, "整段的回撤不出 —— 未核的那一段会把它带歪"
+    assert tv.curve_section(rows, upto="2026-11-15")["system"] is None, "时光机:分账前的日子没有系统段"
     assert tv.curve_section(rows, upto="2026-11-15")["to"] == "2026-11-15", "时光机:曲线截在那一天"
     assert tv.curve_section(rows + [{"d": "2026-12-07", "nav": 1.5}]) is None, "单日 +100% = 没扣掉的入金,不画"
     assert tv.curve_section(rows[:1]) is None

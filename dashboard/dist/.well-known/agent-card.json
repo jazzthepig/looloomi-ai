@@ -131,6 +131,7 @@
       "cometcloud_get_proof",
       "cometcloud_get_design",
       "cometcloud_get_layer0",
+      "cometcloud_get_today",
       "cometcloud_get_edge_map",
       "cometcloud_get_signal_attribution",
       "cometcloud_get_current_band",
@@ -164,7 +165,7 @@
       "cometcloud_get_factor_registry",
       "cometcloud_get_factor_selection_standard"
     ],
-    "tool_count": 42,
+    "tool_count": 43,
     "thinking_path": [
       "cometcloud_get_design",
       "cometcloud_get_layer0",

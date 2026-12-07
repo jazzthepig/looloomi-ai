@@ -30,12 +30,13 @@ claude mcp add --transport http cometcloud https://looloomi.ai/mcp
 
 Agent discovery card: https://looloomi.ai/.well-known/agent-card.json (same card at /.well-known/agent.json)
 
-## MCP Tools (42 available)
+## MCP Tools (43 available)
 
 ### Start here — how CometCloud reasons (the thinking path, in this order)
 - `cometcloud_get_design` — The design kernel: one portfolio, a layer-0 cycle judgment over everything, pods with risk budgets and drawdown stops, attribution. Call this first.
 - `cometcloud_get_layer0` — The readings the layer-0 cycle judgment is made on: liquidity, leverage, crypto style, cross-asset leadership, the weekly checklist, risk-theme headline surges. Descriptive, point-in-time.
 - `cometcloud_get_proof` — Forward evidence of the core holding and every paper book, each labelled with its evidence class; the live account, marked daily and anchored; execution quality of real fills. Annualised figures are withheld for books with fewer than 20 forward days.
+- `cometcloud_get_today` — Then: what the live account is doing now and why — the risk desk's crypto exposure and what set it, the four legs as weights, the account's curve, the bridge from holding the core to real money, the roster of paper books. Pass d (YYYY-MM-DD) to read a past day as it was written.
 - `cometcloud_get_track_record` — 30-day benchmark-relative record of every directional CIS signal, raw and beta-adjusted layers kept apart.
 
 ### Signal evidence & positioning
