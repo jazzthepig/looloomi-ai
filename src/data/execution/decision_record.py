@@ -139,11 +139,15 @@ def book_row(d: str, b: Any, desk_w: float, reason: Optional[str], sv: Optional[
 def sleeve_row(d: str, t: dict, sv: Optional[dict]) -> dict:
     sleeve = t["sleeve"]
     target, rule = REAL_SLEEVES.get(sleeve, (None, "未登记的规则"))
+    from src.data.execution.desk_follow import enabled as _desk_on
+    follows = sleeve == "crypto_x1v" and _desk_on()               # 12-07 第 5 步开关(REAL_FOLLOWS_DESK=on = Jazz 签过)
+    if follows:
+        rule = "中心风险台(第 5 步,REAL_FOLLOWS_DESK=on):① 敞口 × BTC / ETH 市值份额;X1V 退为记录"
     w = t.get("target_w")
     wtxt = "读不到" if w is None else (f"名义上限 {w * 100:.0f}%" if t.get("kind") == "gross_cap" else f"目标 {w * 100:.1f}%")
     note = f"当天目标表:{t['why']}。" if t.get("why") else ""
-    why = (f"真钱 · {sleeve} —— {wtxt}。谁定的:{rule}。{note}这还不是风险台的结果(第 5 步切换要 Jazz 签)。"
-           + (state_sentence(sv) if target else ""))
+    tail = "加密腿在场多少由风险台定(第 5 步已开)。" if follows else "这还不是风险台的结果(第 5 步切换要 Jazz 签)。"
+    why = (f"真钱 · {sleeve} —— {wtxt}。谁定的:{rule}。{note}{tail}" + (state_sentence(sv) if target else ""))
     return {"d": d, "pod": f"real:{sleeve}", "kind": "real_sleeve", "layer": "真钱", "status": "live", "cycle": None,
             "desk_weight": None, "desk_reason": None, "state": sv, "real_weight": w, "rule": rule,
             "budget": None, "max_dd_stop": None, "why": why, "code_ref": CODE_REF,
