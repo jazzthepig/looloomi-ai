@@ -3,7 +3,7 @@
   "title": "BTC 锚定随机本底的检验力曲线:世界接近真实面板(24 币 / ≥ 720 个交易日),信号强度分档,量出「多大的信号这把尺才看得见」",
   "lane": "lane-c",
   "owner": "lane-c",
-  "status": "open",
+  "status": "claimed",
   "created": "2026-12-08",
   "source": "seth 12-08 定时评审轮派活;T-480 已合并 fe9ef3ab(判语「BTC 权重对齐后仍过随机本底」),但 ⑥ 埋信号条没过(12 个种子里周频 9 个、月频 8 个 ≥ 0.95;合成世界 10 币 / 120 个交易日 / 每种子 60 次抽样)。lane-c 的解释是「检验力不足」—— 这是假设,没量过。",
   "assigned_by": "seth",
@@ -40,6 +40,6 @@
     "docs/research/T-481_btc_anchored_null_power_results.json",
     "docs/research/scenarios/lane-c-T-481.json"
   ],
-  "notes": "Seth 派活备注:先切新分支 `git fetch origin && git switch -c lane-c/T-481 origin/main`。算力预估:周频 720 天一次抽样约 0.2 s ⇒ 5 档 × 24 种子 × 200 次 ≈ 24,000 次 ≈ 80 分钟(8 进程更短),必须后台跑、分档落盘、可续跑。T-480 报告里「T-479 偏保守」的方向是反的(新本底更严),本卡报告里不要再沿用。",
+  "notes": "Seth 派活备注:先切新分支 `git fetch origin && git switch -c lane-c/T-481 origin/main`。算力预估:周频 720 天一次抽样约 0.2 s ⇒ 5 档 × 24 种子 × 200 次 ≈ 24,000 次 ≈ 80 分钟(8 进程更短),必须后台跑、分档落盘、可续跑。T-480 报告里「T-479 偏保守」的方向是反的(新本底更严),本卡报告里不要再沿用。 · 【12-09 本轮 lane-c】脚本 docs/research/t481_btc_anchored_null_power.py 已写好,--selftest 七项全过:生成期分数与生产 combo_signal_60 逐位相同(max_abs_diff 0.0)、漂移规格最高名 +0.004 / 最低名 −0.004 / 中间线性、本底 BTC 保留自己的分且其余币分数多重集不变、apparatus 的 NoOpNull 反向对照照响、端到端小跑通(k=0.002 的实际对数超额 0.209804)、种子公式 481000+1000·i+100·j+n、判据三条分支用假读数跑通。情景文件 docs/research/scenarios/lane-c-T-481.json 已在看到读数之前写下(6 条:最小可见强度落档 / 本底不偏松 / 判语分支 / close:BTC 与 close:ETH 两条自动结算)。长跑 12-09 本轮后台起:nohup python3 docs/research/t481_btc_anchored_null_power.py --run --nproc 10,日志 /Volumes/CometCloudAI/cometcloud-local/research/t481/run.log,中间产物同目录(curve_*.json 每(档,臂,种子,抽样段)一个;regress_*.json 与 shrink_*.json 是 ⑥),脚本可续跑(已落盘的跳过)。规模:曲线 5 档 × 24 种子 × 2 臂 × 200 次抽样 = 480 个任务,加 ⑥ 的 96 个。**这一轮还没交** —— 结果 JSON 与报告要等长跑跑完再 --merge,所以 status 先记 claimed(不是 in_review)。下一轮:先看 run.log 尾巴与产物时间戳(不要重跑);跑完后 python3 docs/research/t481_btc_anchored_null_power.py --merge 出 docs/research/T-481_btc_anchored_null_power_results.json 与 docs/research/T-481_btc_anchored_null_power.md,把 ①~⑥ 逐条数字与判语填进报告与本卡 notes,status 改 in_review 再推。⑥ 按卡做了两条:⑥a 用 T-480 阶段 S 的埋信号世界(10 币 / 120 天 / 60 次抽样 / 种子 20000+i)走同一本子(流水线回归,应落在 9/12 与 8/12),⑥b 把本卡的世界(排名漂移)缩到同尺寸、k=0.004 作对照 —— 两个合成世界的差别(漂移定义:T-480 是 0.004·q 的因子线性漂移,本卡是上一日分数排名的线性漂移;分数来源:T-480 是 q+噪声,本卡是生产的 combo_signal_60)会在报告里写明;若 ⑥b 落在 9/12、8/12 的二项区间外,按卡先报,在报告与最终回复里点名。",
   "verified": null
 }
