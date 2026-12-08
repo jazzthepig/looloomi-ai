@@ -143,4 +143,6 @@ def test_exit_leg_asks_the_table_before_any_vendor():
     run = src[src.index("async def run_outcome_tracker"):]
     assert run.index("_ohlcv_close_at(client, sym, target)") < run.index("_crypto_price_at(sym, target, age_days)")
     res = (ROOT / "src/data/signals/prediction_resolver.py").read_text(encoding="utf-8")
-    assert res.index("_ohlcv_close_at(client, sym, dt)") < res.index("_crypto_price_at(sym, dt, age_days)")
+    pair = res[res.index("async def pair("):]
+    # 12-08:两条腿成对取(S-241)—— 库里的两头先问,外部源只在库里配不成对时才问
+    assert pair.index("_ohlcv_close_at(client, s, entry_dt)") < pair.index("ext_at(s, entry_dt)")

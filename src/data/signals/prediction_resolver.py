@@ -122,15 +122,20 @@ async def _resolve_alpha(client, sym: str, cls: str, entry_dt: datetime,
     target = entry_dt + timedelta(days=horizon)
     is_tradfi = cls in _TRADFI_CLASSES
 
-    async def px_at(dt):
-        p = await _ohlcv_close_at(client, sym, dt)
-        if p is None:
-            p = (await asyncio.to_thread(_tradfi_price_at_sync, sym, dt) if is_tradfi
-                 else await _crypto_price_at(sym, dt, age_days))
-        return p
+    async def ext_at(s, dt):
+        return (await asyncio.to_thread(_tradfi_price_at_sync, s, dt) if is_tradfi
+                else await _crypto_price_at(s, dt, age_days))
 
-    entry_px = await px_at(entry_dt)
-    exit_px = await px_at(target)
+    async def pair(s):
+        """12-08(S-241 同一个形状):两条腿取同一个源 —— 先 ohlcv_daily 两头都有,否则外部源两头都有,否则不结。
+        原来每条腿各自回退,入口 ohlcv、出口 CoinGecko 的拼接也会被当成收益。"""
+        a, b = await _ohlcv_close_at(client, s, entry_dt), await _ohlcv_close_at(client, s, target)
+        if a and b and a > 0:
+            return a, b
+        a, b = await ext_at(s, entry_dt), await ext_at(s, target)
+        return (a, b) if (a and b and a > 0) else (None, None)
+
+    entry_px, exit_px = await pair(sym)
     if not (entry_px and exit_px and entry_px > 0):
         return None, None, None, None
     ret = (exit_px - entry_px) / entry_px
@@ -138,8 +143,10 @@ async def _resolve_alpha(client, sym: str, cls: str, entry_dt: datetime,
     bench = _benchmark_for(cls)
     alpha = bench_ret = None
     if bench != sym:
-        b0 = await _bench_price(client, bench, entry_dt, age_days, cache)
-        b1 = await _bench_price(client, bench, target, age_days, cache)
+        key = (bench, entry_dt.date().isoformat(), target.date().isoformat())
+        if key not in cache:
+            cache[key] = await pair(bench)
+        b0, b1 = cache[key]
         if b0 and b1 and b0 > 0:
             bench_ret = (b1 - b0) / b0
             alpha = ret - bench_ret
@@ -226,17 +233,26 @@ async def resolve_source(source: str, *, horizon: int = 30, limit: int = 500,
                     return {"source": source, "status": "error",
                             "error": f"read {cfg['table']} HTTP {resp.status_code}"}
                 page = resp.json()
-                rows += [r for r in page if str(r.get(cfg["idc"])) not in done]
+                # 12-08:只收**有方向**的。中性行(d = 0)从不写进结果表 ⇒ 永远「未解析」⇒ 原来每一轮的前 500 条
+                # 都是同一批最老的中性行,后面有方向的永远轮不到:conviction 08-21、forward_supply 08-10、
+                # narrative 08-12 起一条都没结(同期有方向的 3,575 / 580 / 163 条)。
+                rows += [r for r in page if str(r.get(cfg["idc"])) not in done and cfg["dfn"](r) != 0]
                 if len(page) < 1000:
                     break
                 off += 1000
-            rows = rows[:limit]
+            # 取不到价的行(no_data)不写结果、下一轮还在最前 —— 只按「写成了几条」计数,最多看 4 × limit 条,
+            # 一批取不到价的行就挡不住后面的。
+            rows = rows[:limit * 4]
             already = len(done)
         except Exception as e:
             return {"source": source, "status": "error", "error": str(e)}
 
         cache: dict = {}
+        examined = 0
         for row in rows:
+            if hits + misses + flat >= limit:
+                break
+            examined += 1
             d = cfg["dfn"](row)
             if d == 0:
                 continue
@@ -267,7 +283,8 @@ async def resolve_source(source: str, *, horizon: int = 30, limit: int = 500,
 
     n = hits + misses
     return {"source": source, "status": "ok", "dry_run": dry_run,
-            "examined": len(rows), "already_resolved": already, "hits": hits, "misses": misses, "flat": flat, "no_data": nodata,
+            "examined": examined, "pending": len(rows) - examined, "already_resolved": already,
+            "hits": hits, "misses": misses, "flat": flat, "no_data": nodata,
             "hit_rate_pct": round(hits / n * 100, 1) if n else None,
             "avg_directional_alpha_pct": round(sum(alphas) / len(alphas) * 100, 3) if alphas else None,
             "rows_written": written}
@@ -294,12 +311,24 @@ async def source_track_record() -> dict:
     per-source conviction weighting (extends conviction_from_track_record beyond signals)."""
     if not (_SB_URL and _SB_KEY):
         return {"status": "skipped", "reason": "supabase_not_configured"}
+    # 12-08:原来一次要 100,000 行 —— 服务端每次最多给的行数(Max rows)比这小,超过就是静默截断,聚合只算到前一页;
+    # 积压清完表会到 ~9,000 行,再往后就会被截。按 id 翻页读全;读失败报 error,不当成 0 行。
+    rows: list = []
     async with httpx.AsyncClient(timeout=20) as client:
         try:
-            r = await client.get(f"{_SB_URL}/rest/v1/prediction_outcomes",
-                params={"select": "source,direction,alpha_pct,hit", "limit": "100000"},
-                headers=_sb_headers(), timeout=20)
-            rows = r.json() if r.status_code == 200 else []
+            off = 0
+            while True:
+                r = await client.get(f"{_SB_URL}/rest/v1/prediction_outcomes",
+                    params={"select": "source,direction,alpha_pct,hit", "order": "id.asc",
+                            "limit": "1000", "offset": str(off)},
+                    headers=_sb_headers(), timeout=20)
+                if r.status_code != 200:
+                    return {"status": "error", "error": f"read prediction_outcomes HTTP {r.status_code}"}
+                page = r.json()
+                rows += page
+                if len(page) < 1000:
+                    break
+                off += 1000
         except Exception as e:
             return {"status": "error", "error": str(e)}
     agg: dict = {}

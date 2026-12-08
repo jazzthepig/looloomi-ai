@@ -101,3 +101,47 @@ def test_a_failed_read_is_an_error_not_zero_rows(wired, monkeypatch):
     monkeypatch.setattr(_Client, "get", bad_get)
     res = asyncio.run(pr.resolve_source("narrative", dry_run=False))
     assert res["status"] == "error" and "503" in res["error"]
+
+
+def test_neutral_rows_cannot_starve_the_directional_ones(wired, monkeypatch):
+    """12-08:中性行从不写进结果表 ⇒ 原来每轮的前 500 条都是同一批最老的中性行,conviction 08-21 起一条没结。"""
+    neutral = [{"id": 1000 + i, "symbol": "BTC", "snapshot_date": "2026-08-01", "direction": "neutral"} for i in range(600)]
+    later = [{"id": 5000, "symbol": "SOL", "snapshot_date": "2026-09-01", "direction": "short"}]
+
+    async def get(self, url, params=None, headers=None, timeout=None):
+        if url.endswith("/prediction_outcomes"):
+            return _Resp(200, [])
+        return _Resp(200, (neutral + later) if params.get("offset") == "0" else [])
+    monkeypatch.setattr(_Client, "get", get)
+    res = asyncio.run(pr.resolve_source("conviction", limit=500, dry_run=False))
+    assert res["status"] == "ok" and res["rows_written"] == 1, res
+    assert '"ref_id": "5000"' in _Client.posts[0][2]
+
+
+def test_rows_without_prices_do_not_hold_the_window(wired, monkeypatch):
+    rows = [{"id": i, "symbol": f"DEAD{i}" if i < 3 else "SOL", "snapshot_date": "2026-09-01", "direction": "long"} for i in range(5)]
+
+    async def get(self, url, params=None, headers=None, timeout=None):
+        if url.endswith("/prediction_outcomes"):
+            return _Resp(200, [])
+        return _Resp(200, rows if params.get("offset") == "0" else [])
+
+    async def alpha(client, sym, cls, dt, horizon, cache):
+        return (None, None, None, None) if sym.startswith("DEAD") else (0.02, 0.0, 0.02, 1.0)
+    monkeypatch.setattr(_Client, "get", get)
+    monkeypatch.setattr(pr, "_resolve_alpha", alpha)
+    res = asyncio.run(pr.resolve_source("conviction", limit=2, dry_run=False))
+    assert res["no_data"] == 3 and res["rows_written"] == 2, "取不到价的 3 行不占名额,后面 2 行照结"
+
+
+def test_both_legs_come_from_one_source(monkeypatch):
+    """S-241 的形状:入口 ohlcv、出口外部源的拼接不算收益。"""
+    async def ohlcv(client, sym, dt, window_days=4):
+        return 100.0 if dt.month == 8 else None                    # 只有入口那天在库里
+
+    async def cg(sym, dt, age):
+        return 130.0                                                # 外部源两头都有
+    monkeypatch.setattr(pr, "_ohlcv_close_at", ohlcv)
+    monkeypatch.setattr(pr, "_crypto_price_at", cg)
+    ret, bench_ret, alpha, exit_px = asyncio.run(pr._resolve_alpha(None, "SOL", "crypto", datetime(2026, 8, 10, tzinfo=timezone.utc), 30, {}))   # 出口 09-09
+    assert ret == 0.0 and exit_px == 130.0, "两条腿都取外部源(130 → 130),不是 ohlcv 100 → 外部 130 的 +30%"

@@ -4431,8 +4431,11 @@ async def _outcome_tracker_loop():
                 "_outcome_tracker_loop",
                 "ok" if _ok else "refused" if _ref else "error",
                 reason=str(_why)[:400] if _why else None,
+                # 12-08(S-976):加上 no_data / pending_examined —— 08-18 起每轮 resolved = 0、全进 no_data(跨源不可量),
+                # 而这里只记了 resolved / rows_written,「写了 N 行」把「N 行都是不可量」盖住了 3.5 个月。
                 detail={"resolved": summary.get("resolved"), "wins": summary.get("wins"),
-                        "losses": summary.get("losses"), "rows_written": summary.get("rows_written")},
+                        "losses": summary.get("losses"), "rows_written": summary.get("rows_written"),
+                        "no_data": summary.get("no_data"), "pending_examined": summary.get("pending_examined")},
                 writer="src.api.main._outcome_tracker_loop")
         except Exception as _e:
             print(f"[OUTCOME] ⚠️  daily run failed: {_e}")
@@ -4527,7 +4530,16 @@ async def _prediction_resolver_loop():
             summ = {s: (v.get("status"), v.get("rows_written"), v.get("examined"),
                         v.get("error")) for s, v in res.get("sources", {}).items()}
             print(f"[PRED] daily resolve — per-source (status, written, examined, error)={summ}")
-            await _iteration_ok("_prediction_resolver_loop")   # S-564 / T-061
+            # 12-08:原来不论结果都记 ok —— 三个来源 3.5 个月一条没写,loop_attempt 里天天是 ok。现在每轮记下每个来源
+            # 写了几条、还欠几条;有来源读失败 ⇒ error。
+            _src = res.get("sources", {})
+            _bad = [s for s, v in _src.items() if v.get("status") == "error"]
+            await _record_loop_attempt(
+                "_prediction_resolver_loop", "error" if _bad else "ok",
+                reason=(f"读失败:{', '.join(_bad)}" if _bad else None),
+                detail={s: {"written": v.get("rows_written"), "pending": v.get("pending"), "no_data": v.get("no_data"),
+                            "status": v.get("status")} for s, v in _src.items()},
+                writer="src.api.main._prediction_resolver_loop")
         except Exception as _e:
             print(f"[PRED] ⚠️  daily resolve failed: {_e}")
             await _iteration_error("_prediction_resolver_loop", _e)   # S-564 / T-061
