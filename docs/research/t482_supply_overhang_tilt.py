@@ -99,6 +99,8 @@ PROXY_Q = 0.75                           # ④ 代理:流通量 30 日增速的�
 HIGH_CUT = 0.5                           # forward_supply_risk ≥ 0.5 算高压顶
 LOO_MIN_PCT = 0.90                       # 剔除任一单名后仍要 ≥ 0.90
 MAIN_MIN_PCT = 0.95                      # 主判据
+REGIME_SPLIT = "2025-05-03"              # regime_daily 的起点;之前用 cis_rebuild_daily.regime
+JUMP_THR = 0.20                          # 隐含流通量单日跳变 > 20% ⇒ 多半是数据源改口径
 
 TABLES = ["cause_snapshots_daily", "cis_standard_outcomes", "regime_daily",
           "coin_supply_daily", "asset_mcap_daily", "ohlcv_daily_canonical"]
@@ -145,15 +147,21 @@ def count_exact(url: str, key: str, table: str, params: dict | None = None) -> i
 
 def fetch_paged(url: str, key: str, table: str, params: dict, order: str,
                 page: int = 1000) -> list[dict]:
-    """分页读全表。**每页 ≤ 1000 行**,带 order=(主键列),页与页之间不漂。"""
+    """分页读全表。**每页 ≤ 1000 行**,带 order=(主键列),页与页之间不漂。
+    用 offset/limit 查询参数(不用 Range 头:Range 与 limit 同时给会 416)。"""
     out: list[dict] = []
     lo = 0
     while True:
         p = dict(params)
         p["order"] = order
         p["limit"] = str(page)
-        rows, _ = _rest_get(url, key, table, p,
-                            {"Range": f"{lo}-{lo + page - 1}", "Range-Unit": "items"})
+        p["offset"] = str(lo)
+        try:
+            rows, _ = _rest_get(url, key, table, p)
+        except urllib.error.HTTPError as exc:
+            if exc.code == 416:      # 越界 ⇒ 读完了
+                break
+            raise
         if not rows:
             break
         out.extend(rows)
@@ -185,11 +193,13 @@ def load_data(url: str, key: str) -> dict:
         "d.asc,symbol.asc"))
     regime = cached("regime", lambda: fetch_paged(
         url, key, "regime_daily", {"select": "d,regime_db"}, "d.asc"))
-    official = cached("official", lambda: fetch_paged(
-        url, key, "cis_official_daily",
-        {"select": "d,symbol", "asset_class": "eq.Crypto", "d": "gte.2026-08-01"}, "d.asc,symbol.asc"))
+    official = cached("official_empty", lambda: [])      # 占位(旧口径查不到 crypto 类)
     supply_raw = cached("coin_supply", lambda: fetch_paged(
         url, key, "coin_supply_daily", {"select": "d,coin_id,circulating_supply"}, "d.asc,coin_id.asc"))
+    # ② regime 两段:regime_daily 只从 2025-05-03 起 ⇒ 之前用 cis_rebuild_daily.regime
+    rebuild = cached("rebuild", lambda: fetch_paged(
+        url, key, "cis_rebuild_daily",
+        {"select": "d,symbol,regime", "d": f"lt.{REGIME_SPLIT}"}, "d.asc,symbol.asc"))
 
     uni: dict[str, set[str]] = {}
     for r in outcomes:
@@ -206,6 +216,18 @@ def load_data(url: str, key: str) -> dict:
             uni.setdefault(d, set()).update(syms)
 
     syms = sorted({s for v in uni.values() for s in v})
+    # 官方表接 11-07 之后的宇宙:先探 OUTCOMES_LAST 当日的 asset_class 取值(以 outcomes 的
+    # crypto 名单为锚),再用 in.(...) 读全段 —— 旧写法 asset_class=eq.Crypto 查不到(返回空)。
+    anchor = set(uni_from_outcomes.get(OUTCOMES_LAST, []))
+    probe = cached("official_probe", lambda: fetch_paged(
+        url, key, "cis_official_daily",
+        {"select": "d,symbol,asset_class", "d": f"eq.{OUTCOMES_LAST}"}, "d.asc,symbol.asc"))
+    crypto_classes = sorted({r.get("asset_class") for r in probe
+                              if r.get("symbol") in anchor and r.get("asset_class")})
+    official = cached("official_cls", lambda: fetch_paged(
+        url, key, "cis_official_daily",
+        {"select": "d,symbol", "asset_class": "in.(" + ",".join(crypto_classes) + ")",
+         "d": "gte.2026-08-01"}, "d.asc,symbol.asc")) if crypto_classes else []
     ohlcv = cached("ohlcv", lambda: fetch_paged(
         url, key, "ohlcv_daily_canonical",
         {"select": "trade_date,symbol,close", "asset_class": "eq.Crypto",
@@ -235,9 +257,11 @@ def load_data(url: str, key: str) -> dict:
 
     return {
         "cause": cause, "outcomes": outcomes, "regime": regime, "supply_raw": supply_raw,
+        "rebuild": rebuild,
         "universe": {d: sorted(v) for d, v in uni.items()},
         "universe_from_outcomes": {d: sorted(v) for d, v in uni_from_outcomes.items()},
         "official_by_day": {d: sorted(v) for d, v in official_by_day.items()},
+        "crypto_classes": crypto_classes,
         "overlap_check": {d: {"outcomes": sorted(a), "official": sorted(b),
                               "only_outcomes": sorted(a - b), "only_official": sorted(b - a)}
                           for d, (a, b) in overlap.items()},
@@ -368,6 +392,36 @@ def null_draws(core: dict, zs: dict, px: pd.DataFrame, days: list[pd.Timestamp],
     return draws, {reg: np.array(v) for reg, v in per_reg.items()}
 
 
+# ── ② regime 两段(2025-05-03 分界) ───────────────────────────────────────────────────────────
+def regime_map(data: dict) -> tuple[dict[str, str], dict[str, int], dict]:
+    """当日 regime 标签:≥2025-05-03 用 regime_daily.regime_db;之前用 cis_rebuild_daily.regime。
+    返回 (d → regime, 来源统计, 细节)。"""
+    m: dict[str, str] = {}
+    src: dict[str, int] = {"regime_daily": 0, "cis_rebuild_daily": 0}
+    conflicts: dict[str, int] = {}
+    for r in data["regime"]:
+        d, v = r.get("d"), r.get("regime_db")
+        if d and v:
+            m[d] = v
+            src["regime_daily"] += 1
+    for r in data["rebuild"]:
+        d, v = r.get("d"), r.get("regime")
+        if not d or not v or d >= REGIME_SPLIT:
+            continue
+        if d in m:                       # 同日两个来源 ⇒ 记冲突(不覆盖 regime_daily)
+            conflicts[d] = conflicts.get(d, 0) + 1
+            continue
+        m[d] = v
+        src["cis_rebuild_daily"] += 1
+    days = sorted(m)
+    detail = {"split_date": REGIME_SPLIT, "n_days_total": len(days),
+              "first": days[0] if days else None, "last": days[-1] if days else None,
+              "n_rebuild_days": sum(1 for d in days if d < REGIME_SPLIT),
+              "n_regime_db_days": sum(1 for d in days if d >= REGIME_SPLIT),
+              "conflicts": len(conflicts)}
+    return m, src, detail
+
+
 # ── ① 描述层 ──────────────────────────────────────────────────────────────────────────────────
 def describe_layer(data: dict, high: dict[str, set[str]], low: dict[str, set[str]],
                    window: tuple[str, str]) -> dict:
@@ -433,7 +487,7 @@ def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, s
                do_null: bool = True) -> dict:
     universe = data["universe"]
     uni_dates = sorted(universe)
-    reg_of = {r["d"]: r.get("regime_db") for r in data["regime"]}
+    reg_of = data.get("regime_map") or {r["d"]: r.get("regime_db") for r in data["regime"]}
     start_ts, end_ts = pd.Timestamp(window[0]), pd.Timestamp(window[1])
     days = [d for d in px.index if start_ts <= d <= end_ts]
     if not days:
@@ -486,6 +540,8 @@ def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, s
         "literal_half_maxdd": max_dd(literal_rows),
         "multiplier": mult,
         "regime_split": regime_split(book_rows, base_rows, reg_of),
+        "regime_source": data.get("regime_src"),
+        "regime_detail": data.get("regime_detail"),
         "n_universe_mean": float(np.mean([len(universe.get(d.strftime("%Y-%m-%d"), []))
                                           for d in days])) if universe else None,
     }
@@ -514,14 +570,35 @@ def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, s
 
 # ── ④ 代理 ───────────────────────────────────────────────────────────────────────────────────
 def proxy_signal_sets(supply: pd.DataFrame, universe: dict[str, list[str]],
-                      days: list[pd.Timestamp], uni_dates: list[str]) -> dict:
-    """d−1 的 30 日流通量增速(隐含供给 mcap÷price)的截面 75 分位以上 = 「压顶」代理。"""
+                      days: list[pd.Timestamp], uni_dates: list[str],
+                      drop_jumps: bool = False) -> tuple[dict, dict]:
+    """d−1 的 30 日流通量增速(隐含供给 mcap÷price)的截面 75 分位以上 = 「压顶」代理。
+    drop_jumps=True ⇒ 把「隐含流通量单日跳变 > 20%」的名字-日置空(多半是数据源改口径)。
+    返回 (信号集, 跳变统计)。"""
+    empty_stats = {"n_bad_symbol_days": 0, "n_symbols": 0, "examples": []}
     if supply is None or len(supply) == 0:
-        return {}
+        return {}, empty_stats
     s = supply.copy()
     s.index = pd.to_datetime(s.index)
     daily = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D")).ffill()
-    growth = (daily / daily.shift(30) - 1.0)
+    if drop_jumps:
+        chg = (daily / daily.shift(1) - 1.0)
+        bad = chg.abs() > JUMP_THR
+        growth_base = (daily / daily.shift(30) - 1.0)
+        growth = growth_base.mask(bad)
+        n_bad = int(np.nansum(bad.to_numpy(dtype=float)))
+        ex = []
+        for t in bad.index:
+            for sym in bad.columns[bad.loc[t].to_numpy(dtype=bool)]:
+                if len(ex) < 8:
+                    ex.append({"d": str(t.date()), "symbol": sym,
+                               "jump_pct": float(chg.loc[t, sym])})
+        bad_stats = {"n_bad_symbol_days": n_bad,
+                     "n_symbols": int(bad.any().sum()),
+                     "examples": ex}
+    else:
+        growth = (daily / daily.shift(30) - 1.0)
+        bad_stats = empty_stats
     out: dict[pd.Timestamp, set[str]] = {}
     for d in days:
         i = bisect.bisect_left(uni_dates, d.strftime("%Y-%m-%d")) - 1
@@ -538,16 +615,22 @@ def proxy_signal_sets(supply: pd.DataFrame, universe: dict[str, list[str]],
             continue
         cut = float(np.percentile(list(vals.values()), PROXY_Q * 100))
         out[d] = {sym for sym, v in vals.items() if v >= cut}
-    return out
+    return out, bad_stats
 
 
 # ── 命令 ─────────────────────────────────────────────────────────────────────────────────────
 def cmd_selftest() -> None:
     print("== T-482 selftest ==")
     src = Path(__file__).read_text(encoding="utf-8")
-    for bad in ("supabase_upsert", "requests.post", "method=\"POST\"", "'POST'", '"POST"',
-                "DELETE FROM", "INSERT INTO"):
-        assert bad not in src, f"脚本里有写库动作 {bad}"
+    # 只查 cmd_selftest 之外的正文(本函数自身写着这些字样,自指会误报)
+    body = src.split("def cmd_selftest", 1)[0] + src.split("def cmd_run", 1)[1]
+    banned = ["supabase_" + "upsert", "requests." + "post",
+              "method=" + '"' + "POST" + '"', "'" + "POST" + "'",
+              "DELETE " + "FROM", "INSERT " + "INTO"]
+    for bad in banned:
+        if bad in body:
+            hit = [ln.strip() for ln in body.splitlines() if bad in ln][:3]
+            raise AssertionError(f"脚本里有写库动作 {bad}: {hit}")
     print("  只读:脚本里没有写库调用 ✓")
 
     import numpy as np  # noqa: F401
@@ -565,8 +648,9 @@ def cmd_selftest() -> None:
     book_rows = nav_book(px, orders, list(days), label="tilt")
     core_total, book_total = total_of(base_rows), total_of(book_rows)
     prod = random_tilt_null(px, mc, signal, start=days[0], end=days[-1], mode="cis", n=20, seed=7)
-    assert abs(prod["core_total"] - core_total) < 1e-9, (prod["core_total"], core_total)
-    assert abs(prod["actual_excess"] - (book_total - core_total)) < 1e-9, "生产尺子与本脚本的账不一致"
+    # 生产尺子对 core_total/book_total/actual_excess 都做了 round(...,6) ⇒ 容差取半个末位
+    assert abs(prod["core_total"] - round(core_total, 6)) < 1e-9, (prod["core_total"], core_total)
+    assert abs(prod["actual_excess"] - round(book_total - core_total, 6)) < 1e-9, "生产尺子与本脚本的账不一致"
     print(f"  生产 random_tilt_null 与本脚本逐位一致 ✓(core={core_total:.6f}, excess={book_total - core_total:.6f})")
 
     w = capped_weights({s: 1.0 for s in syms}, 1.0, cap=CAP)
@@ -597,6 +681,9 @@ def cmd_run() -> None:
     universe = data["universe"]
     uni_dates = sorted(universe)
     mc = build_mcap_prev(px, universe, uni_dates)
+    # ② regime 两段(regime_daily ≥ 2025-05-03 / cis_rebuild_daily.regime 之前)
+    rmap, rsrc, rdet = regime_map(data)
+    data["regime_map"], data["regime_src"], data["regime_detail"] = rmap, rsrc, rdet
 
     res: dict = {"meta": {
         "task": "T-482", "lane": "lane-a", "code_ref": "T-482 v1 (lane-a)",
@@ -613,6 +700,9 @@ def cmd_run() -> None:
         "overlap_check": {d: v for d, v in list(data["overlap_check"].items())[:6]},
         "high_names": sorted({s for v in high.values() for s in v}),
         "supply_rows": int(data["n_mcap_rows"]),
+        "regime_source": rsrc, "regime_detail": rdet,
+        "judgement": {"main_min_pct": MAIN_MIN_PCT, "loo_min_pct": LOO_MIN_PCT,
+                      "window": list(MAIN), "rule": "主窗口分位 ≥ 0.95 且剔除任一单名后仍 ≥ 0.90"},
     }}
 
     res["describe_main"] = describe_layer(data, high, low, MAIN)
@@ -630,18 +720,36 @@ def cmd_run() -> None:
     res["leave_one_out"] = loo
 
     # ④ 代理(更长窗口;按卡不可执行的原文口径单列)
+    #    口径(Seth 12-08 22:40 ①):隐含流通量(mcap÷close,只用 d−1 及以前)的 30 日增速
+    #    = 「已发生的供给,不是未来解锁」;另报一行剔除单日跳变 > 20% 的名字-日。
     proxy_days = [d for d in px.index if pd.Timestamp(PROXY_FROM) <= d <= pd.Timestamp(FULL[1])]
-    psets = proxy_signal_sets(data["supply"], universe, proxy_days, uni_dates)
+    psets, bad_stats = proxy_signal_sets(data["supply"], universe, proxy_days, uni_dates,
+                                         drop_jumps=False)
+    psets_clean, bad_stats_clean = proxy_signal_sets(data["supply"], universe, proxy_days,
+                                                     uni_dates, drop_jumps=True)
     if psets:
         pstart = min(psets).strftime("%Y-%m-%d")
         res["proxy"] = book_layer(data, px, mc, high, snap_dates, (pstart, FULL[1]), "proxy",
                                   signal_override=psets, n_null=N_NULL, seed=SEED)
-        res["proxy"]["signal_rule"] = (f"流通量 30 日增速(隐含供给 mcap÷price,只用 d−1 及以前)的"
-                                       f"面板内 {PROXY_Q:.0%} 分位以上")
+        res["proxy"]["signal_rule"] = ("隐含流通量增速(已发生的供给,不是未来解锁):"
+                                       f"mcap÷close 的 30 日增速(只用 d−1 及以前),面板内 {PROXY_Q:.0%} 分位以上")
         res["proxy"]["n_flagged_mean"] = float(np.mean([len(v) for v in psets.values()]))
         res["proxy"]["proxy_start"] = pstart
+        res["proxy"]["jump_stats"] = bad_stats_clean
     else:
         res["proxy"] = {"error": "代理信号算不出来"}
+    if psets_clean:
+        cstart = min(psets_clean).strftime("%Y-%m-%d")
+        res["proxy_clean"] = book_layer(data, px, mc, high, snap_dates, (cstart, FULL[1]),
+                                        "proxy_clean", signal_override=psets_clean,
+                                        n_null=N_NULL, seed=SEED)
+        res["proxy_clean"]["signal_rule"] = ("隐含流通量增速(已发生的供给,不是未来解锁):"
+                                             f"同 ④ 主表,但剔除单日跳变 > {JUMP_THR:.0%} 的名字-日")
+        res["proxy_clean"]["n_flagged_mean"] = float(np.mean([len(v) for v in psets_clean.values()]))
+        res["proxy_clean"]["proxy_start"] = cstart
+        res["proxy_clean"]["jump_stats"] = bad_stats_clean
+    else:
+        res["proxy_clean"] = {"error": "代理信号算不出来"}
 
     # 卡片原文的 ④ 口径:coin_supply_daily 的覆盖
     sup = data["supply_raw"]
@@ -650,6 +758,22 @@ def cmd_run() -> None:
                                    "first": sdates[0] if sdates else None,
                                    "last": sdates[-1] if sdates else None,
                                    "note": "30 日增速需要 30 天历史 ⇒ 该口径最多 3 个信号日,按卡不可执行"}
+
+    # 判据(卡上写死;不事后改)
+    main_pct = res["tilt_main"].get("null", {}).get("pct")
+    loo_pcts = {s: v.get("null", {}).get("pct") for s, v in res.get("leave_one_out", {}).items()}
+    loo_ok = all(p is not None and p >= LOO_MIN_PCT for p in loo_pcts.values()) and bool(loo_pcts)
+    main_ok = main_pct is not None and main_pct >= MAIN_MIN_PCT
+    res["verdict"] = {
+        "main_pct": main_pct, "loo_pct": loo_pcts,
+        "main_ok": bool(main_ok), "loo_ok": bool(loo_ok),
+        "verdict": "有挑的信息" if (main_ok and loo_ok) else "没有",
+        "rule": f"主窗口({MAIN[0]}→{MAIN[1]})分位 ≥ {MAIN_MIN_PCT} 且剔除任一单名后仍 ≥ {LOO_MIN_PCT}",
+    }
+    pc = res.get("proxy", {})
+    pcc = res.get("proxy_clean", {})
+    res["verdict"]["proxy_main_pct"] = pc.get("null", {}).get("pct")
+    res["verdict"]["proxy_clean_pct"] = pcc.get("null", {}).get("pct")
 
     RESULTS_MAC.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(res.get("tilt_main", {}).get("null", {}), ensure_ascii=False)[:600])
@@ -678,7 +802,13 @@ def cmd_merge() -> None:
         "regime_pct": tm.get("null", {}).get("regime_pct"),
         "proxy": {k: res.get("proxy", {}).get(k) for k in
                   ("base_total", "book_total", "excess", "book_maxdd", "pct", "production_pct",
-                   "n_flagged_mean", "proxy_start")},
+                   "n_flagged_mean", "proxy_start", "jump_stats")},
+        "proxy_clean": {k: res.get("proxy_clean", {}).get(k) for k in
+                        ("base_total", "book_total", "excess", "book_maxdd", "pct",
+                         "production_pct", "n_flagged_mean", "proxy_start")},
+        "regime_source": res.get("meta", {}).get("regime_source"),
+        "regime_detail": res.get("meta", {}).get("regime_detail"),
+        "verdict": res.get("verdict"),
         "coin_supply": res.get("coin_supply_coverage"),
     }, ensure_ascii=False, indent=1))
 
@@ -694,8 +824,26 @@ if __name__ == "__main__":
     elif cmd == "--probe":
         url, key = _env()
         for t in TABLES:
-            n = count_exact(url, key, t)
+            try:
+                n = count_exact(url, key, t)
+            except Exception as exc:                      # count=exact 对大表可能 500
+                n = f"ERR({type(exc).__name__})"
             print(f"{t}: n={n}")
+        for t in ("cis_rebuild_daily", "regime_daily", "cis_official_daily"):
+            rows, _ = _rest_get(url, key, t, {"limit": "2"})
+            print(f"{t} keys: {sorted(rows[0].keys()) if rows else 'EMPTY'}")
+            for r in rows[:2]:
+                print("   ", {k: v for k, v in r.items()})
+        # rebuild_daily 的 d 范围与「每日是否唯一标签」
+        for direction in ("asc", "desc"):
+            rows, _ = _rest_get(url, key, "cis_rebuild_daily",
+                                 {"select": "d,regime", "order": f"d.{direction}", "limit": "1"})
+            print(f"cis_rebuild_daily d {direction}: {rows}")
+        try:
+            print("cis_rebuild_daily n(d<2025-05-03):",
+                  count_exact(url, key, "cis_rebuild_daily", {"d": "lt.2025-05-03"}))
+        except Exception as exc:
+            print("cis_rebuild_daily count ERR", type(exc).__name__)
     else:
         print(f"未知参数 {cmd}", file=sys.stderr)
         sys.exit(2)
