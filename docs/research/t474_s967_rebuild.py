@@ -155,6 +155,16 @@ def sb_get(path: str, params: dict | None = None, *, method: str = "GET",
     return rows, total
 
 
+def sb_count(path: str, params: dict | None = None) -> int:
+    """只数行数(HEAD + Prefer: count=exact)—— 不是翻页读,不需要 order=。
+
+    单独一个名字里带 count 的函数,是为了让 tests/test_research_paged_reads_have_order.py
+    认出「只数行数的调用」而放行(它按函数名豁免);请求本身与 `sb_get(..., method="HEAD")` 逐字相同。
+    """
+    _, total = sb_get(path, params, method="HEAD", prefer_count=True)
+    return int(total or 0)
+
+
 def read_all(table: str, params: dict, order: str, *, label: str = "") -> list[dict]:
     """分页读全表:每页 ≤ PAGE 行、必须带 order=;第一次用 count=exact 核总行数。"""
     out: list[dict] = []
@@ -201,7 +211,7 @@ def fetch_window(d0: str, d1: str) -> tuple[str, list[dict]]:
 
 # ── 探针 ─────────────────────────────────────────────────────────────────────
 def probe() -> None:
-    _, total = sb_get("asset_mcap_daily", {"select": "symbol", "limit": "1"}, method="HEAD", prefer_count=True)
+    total = sb_count("asset_mcap_daily", {"select": "symbol", "limit": "1"})
     print(f"asset_mcap_daily 行数(count=exact) = {total}")
     rows, _ = sb_get("asset_mcap_daily", {"select": "*", "limit": "3", "order": "symbol.asc,d.asc"})
     print("列:", list(rows[0].keys()) if rows else "无")
