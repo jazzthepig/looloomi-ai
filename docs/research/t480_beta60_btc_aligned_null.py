@@ -242,7 +242,7 @@ def _draw_one(perm: list) -> tuple:
                 tgt_max = max(tgt_max, diff)
                 tgt_sum += diff
                 tgt_n += 1
-        books.append(BPM._simulate(arr["px_df"], arr["hist_df"], sig_df,
+        books.append(BPM._simulate(arr["px_df"], days, arr["hist_df"], sig_df,
                                    _G["tilted"], is_sig, _G["arm"]))
     # 持仓里的 BTC 权重(漂移造成的差别;不是目标权重)
     navs = [bk[-1]["nav"] for bk in books]
