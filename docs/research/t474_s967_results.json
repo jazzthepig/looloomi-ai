@@ -1,0 +1,1141 @@
+{
+  "generated_at": "2026-12-08T14:42:47.281151+00:00",
+  "card": "T-474",
+  "ledger": "S-967",
+  "duplicate_symbol_day_rows": {},
+  "ew": {
+    "rebuilt_days": 2898,
+    "rebuilt_first_day": "2019-01-01",
+    "rebuilt_last_day": "2026-12-07",
+    "db_first_day": "2019-01-01",
+    "db_last_day": "2026-12-07",
+    "first_common_day": "2019-01-01",
+    "nav_ratio_at_first_common": 0.9999999974142785,
+    "n_not_24_days": 0,
+    "n_not_24_examples": [],
+    "months_without_full_base": [],
+    "nav_compare": {
+      "days_mine": 2898,
+      "days_db": 2898,
+      "days_common": 2898,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 2.1144199724432156e-08,
+      "max_abs_diff_day": "2026-12-07",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.534839005363665e-09
+    },
+    "nav_compare_rounded_rets": {
+      "days_mine": 2898,
+      "days_db": 2898,
+      "days_common": 2898,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 2.718902951670543e-06,
+      "max_abs_diff_day": "2021-11-08",
+      "days_over_tol": 1438,
+      "first10_over_tol": [
+        {
+          "d": "2021-02-19",
+          "mine": 9.040866872784495,
+          "db": 9.04086581,
+          "abs_diff": 1.06278449507613e-06
+        },
+        {
+          "d": "2021-02-20",
+          "mine": 8.6991890074081,
+          "db": 8.69918795,
+          "abs_diff": 1.057408098859014e-06
+        },
+        {
+          "d": "2021-02-21",
+          "mine": 9.018848101795966,
+          "db": 9.01884699,
+          "abs_diff": 1.1117959655138066e-06
+        },
+        {
+          "d": "2021-02-22",
+          "mine": 8.54887259023758,
+          "db": 8.54887153,
+          "abs_diff": 1.0602375812851506e-06
+        },
+        {
+          "d": "2021-02-24",
+          "mine": 7.67363146682173,
+          "db": 7.67363046,
+          "abs_diff": 1.0068217299874505e-06
+        },
+        {
+          "d": "2021-03-01",
+          "mine": 7.882578267143275,
+          "db": 7.88257717,
+          "abs_diff": 1.0971432748974053e-06
+        },
+        {
+          "d": "2021-03-02",
+          "mine": 7.874938708764108,
+          "db": 7.87493765,
+          "abs_diff": 1.0587641083859012e-06
+        },
+        {
+          "d": "2021-03-03",
+          "mine": 8.08407715727395,
+          "db": 8.08407605,
+          "abs_diff": 1.1072739489748074e-06
+        },
+        {
+          "d": "2021-03-04",
+          "mine": 7.939282200379985,
+          "db": 7.93928114,
+          "abs_diff": 1.060379984707538e-06
+        },
+        {
+          "d": "2021-03-05",
+          "mine": 7.860796282581934,
+          "db": 7.86079523,
+          "abs_diff": 1.0525819345019727e-06
+        }
+      ],
+      "median_abs_diff": 9.931826934206356e-07
+    },
+    "nav_compare_rebased": {
+      "days_mine": 2898,
+      "days_db": 2898,
+      "days_common": 2898,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 4.9359787368530306e-08,
+      "max_abs_diff_day": "2021-05-11",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 1.1102478492119872e-08
+    },
+    "ret_compare": {
+      "days_mine": 2898,
+      "days_db": 2898,
+      "days_common": 2898,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 4.9975643623412225e-09,
+      "max_abs_diff_day": "2019-05-13",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.4844968790627142e-09
+    },
+    "ret_compare_tol_1e7": {
+      "days_mine": 2898,
+      "days_db": 2898,
+      "days_common": 2898,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 4.9975643623412225e-09,
+      "max_abs_diff_day": "2019-05-13",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.4844968790627142e-09
+    },
+    "db_selfcheck": {
+      "n_rows": 2898,
+      "first_day": "2019-01-01",
+      "last_day": "2026-12-07",
+      "nav_at_first_row": 1.0361651,
+      "nav_at_last_row": 2.97819934,
+      "same_day": {
+        "n": 2897,
+        "max_abs": 1.1429912672583642e-08,
+        "median_abs": 2.5818105674202396e-09,
+        "days_over_1e6": 0,
+        "examples": [
+          {
+            "d": "2019-01-02",
+            "implied_from_nav": 0.036355113678312456,
+            "ret_in_db": 0.03635511,
+            "abs_diff": 3.6783124532369094e-09
+          },
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.048302346263625395,
+            "ret_in_db": -0.04830235,
+            "abs_diff": 3.736374605545212e-09
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.019625442621026057,
+            "ret_in_db": 0.01962545,
+            "abs_diff": 7.378973942290257e-09
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": 0.0025821604151288202,
+            "ret_in_db": 0.00258216,
+            "abs_diff": 4.151288202081105e-10
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.05297854590674067,
+            "ret_in_db": 0.05297854,
+            "abs_diff": 5.90674067296737e-09
+          }
+        ]
+      },
+      "prev_day": {
+        "n": 2897,
+        "max_abs": 0.5130442946415343,
+        "median_abs": 0.029614381744073784,
+        "days_over_1e6": 2897,
+        "examples": [
+          {
+            "d": "2019-01-02",
+            "implied_from_nav": 0.036355113678312456,
+            "ret_in_db": 0.0361651,
+            "abs_diff": 0.00019001367831245758
+          },
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.048302346263625395,
+            "ret_in_db": 0.03635511,
+            "abs_diff": 0.08465745626362539
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.019625442621026057,
+            "ret_in_db": -0.04830235,
+            "abs_diff": 0.06792779262102605
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": 0.0025821604151288202,
+            "ret_in_db": 0.01962545,
+            "abs_diff": 0.01704328958487118
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.05297854590674067,
+            "ret_in_db": 0.00258216,
+            "abs_diff": 0.05039638590674067
+          }
+        ]
+      },
+      "next_day": {
+        "n": 2896,
+        "max_abs": 0.5130442884416442,
+        "median_abs": 0.0296532797340454,
+        "days_over_1e6": 2896,
+        "examples": [
+          {
+            "d": "2019-01-02",
+            "implied_from_nav": 0.036355113678312456,
+            "ret_in_db": -0.04830235,
+            "abs_diff": 0.08465746367831245
+          },
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.048302346263625395,
+            "ret_in_db": 0.01962545,
+            "abs_diff": 0.0679277962636254
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.019625442621026057,
+            "ret_in_db": 0.00258216,
+            "abs_diff": 0.017043282621026057
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": 0.0025821604151288202,
+            "ret_in_db": 0.05297854,
+            "abs_diff": 0.05039637958487118
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.05297854590674067,
+            "ret_in_db": -0.02407942,
+            "abs_diff": 0.07705796590674067
+          }
+        ]
+      },
+      "nav_vs_own_ret_chain": {
+        "days_mine": 2898,
+        "days_db": 2898,
+        "days_common": 2898,
+        "days_only_mine": [],
+        "days_only_db": [],
+        "max_abs_diff": 2.718902951670543e-06,
+        "max_abs_diff_day": "2021-11-08",
+        "days_over_tol": 1438,
+        "first10_over_tol": [
+          {
+            "d": "2021-02-19",
+            "mine": 9.040866872784495,
+            "db": 9.04086581,
+            "abs_diff": 1.06278449507613e-06
+          },
+          {
+            "d": "2021-02-20",
+            "mine": 8.6991890074081,
+            "db": 8.69918795,
+            "abs_diff": 1.057408098859014e-06
+          },
+          {
+            "d": "2021-02-21",
+            "mine": 9.018848101795966,
+            "db": 9.01884699,
+            "abs_diff": 1.1117959655138066e-06
+          },
+          {
+            "d": "2021-02-22",
+            "mine": 8.54887259023758,
+            "db": 8.54887153,
+            "abs_diff": 1.0602375812851506e-06
+          },
+          {
+            "d": "2021-02-24",
+            "mine": 7.67363146682173,
+            "db": 7.67363046,
+            "abs_diff": 1.0068217299874505e-06
+          },
+          {
+            "d": "2021-03-01",
+            "mine": 7.882578267143275,
+            "db": 7.88257717,
+            "abs_diff": 1.0971432748974053e-06
+          },
+          {
+            "d": "2021-03-02",
+            "mine": 7.874938708764108,
+            "db": 7.87493765,
+            "abs_diff": 1.0587641083859012e-06
+          },
+          {
+            "d": "2021-03-03",
+            "mine": 8.08407715727395,
+            "db": 8.08407605,
+            "abs_diff": 1.1072739489748074e-06
+          },
+          {
+            "d": "2021-03-04",
+            "mine": 7.939282200379985,
+            "db": 7.93928114,
+            "abs_diff": 1.060379984707538e-06
+          },
+          {
+            "d": "2021-03-05",
+            "mine": 7.860796282581934,
+            "db": 7.86079523,
+            "abs_diff": 1.0525819345019727e-06
+          }
+        ],
+        "median_abs_diff": 9.931826934206356e-07
+      }
+    }
+  },
+  "cap_btceth": {
+    "db_days": 2897,
+    "db_first_day": "2019-01-02",
+    "db_last_day": "2026-12-07",
+    "first_common_day": "2019-01-02",
+    "union_shift_nav_compare": {
+      "days_mine": 2928,
+      "days_db": 2897,
+      "days_common": 2897,
+      "days_only_mine": [
+        "2018-12-02",
+        "2018-12-03",
+        "2018-12-04",
+        "2018-12-05",
+        "2018-12-06"
+      ],
+      "days_only_db": [],
+      "max_abs_diff": 1.7726198284655332,
+      "max_abs_diff_day": "2025-10-06",
+      "days_over_tol": 2897,
+      "first10_over_tol": [
+        {
+          "d": "2019-01-02",
+          "mine": 0.976259493106818,
+          "db": 1.03164792,
+          "abs_diff": 0.05538842689318191
+        },
+        {
+          "d": "2019-01-03",
+          "mine": 0.9443063872773745,
+          "db": 0.99788194,
+          "abs_diff": 0.053575552722625486
+        },
+        {
+          "d": "2019-01-04",
+          "mine": 0.9646719253441454,
+          "db": 1.01940292,
+          "abs_diff": 0.05473099465585474
+        },
+        {
+          "d": "2019-01-05",
+          "mine": 0.9608996080810953,
+          "db": 1.01541658,
+          "abs_diff": 0.05451697191890459
+        },
+        {
+          "d": "2019-01-06",
+          "mine": 1.0080516138492128,
+          "db": 1.06524377,
+          "abs_diff": 0.0571921561507871
+        },
+        {
+          "d": "2019-01-07",
+          "mine": 0.9986277358818696,
+          "db": 1.05528523,
+          "abs_diff": 0.05665749411813037
+        },
+        {
+          "d": "2019-01-08",
+          "mine": 0.9924282197377421,
+          "db": 1.04873398,
+          "abs_diff": 0.056305760262257865
+        },
+        {
+          "d": "2019-01-09",
+          "mine": 0.9963992288735306,
+          "db": 1.05293029,
+          "abs_diff": 0.05653106112646933
+        },
+        {
+          "d": "2019-01-10",
+          "mine": 0.8902383883177939,
+          "db": 0.94074637,
+          "abs_diff": 0.05050798168220616
+        },
+        {
+          "d": "2019-01-11",
+          "mine": 0.8941614839948049,
+          "db": 0.94489205,
+          "abs_diff": 0.0507305660051951
+        }
+      ],
+      "median_abs_diff": 0.6359295260021351
+    },
+    "calendar_nav_compare": {
+      "days_mine": 2928,
+      "days_db": 2897,
+      "days_common": 2897,
+      "days_only_mine": [
+        "2018-12-02",
+        "2018-12-03",
+        "2018-12-04",
+        "2018-12-05",
+        "2018-12-06"
+      ],
+      "days_only_db": [],
+      "max_abs_diff": 1.7726198284655332,
+      "max_abs_diff_day": "2025-10-06",
+      "days_over_tol": 2897,
+      "first10_over_tol": [
+        {
+          "d": "2019-01-02",
+          "mine": 0.976259493106818,
+          "db": 1.03164792,
+          "abs_diff": 0.05538842689318191
+        },
+        {
+          "d": "2019-01-03",
+          "mine": 0.9443063872773745,
+          "db": 0.99788194,
+          "abs_diff": 0.053575552722625486
+        },
+        {
+          "d": "2019-01-04",
+          "mine": 0.9646719253441454,
+          "db": 1.01940292,
+          "abs_diff": 0.05473099465585474
+        },
+        {
+          "d": "2019-01-05",
+          "mine": 0.9608996080810953,
+          "db": 1.01541658,
+          "abs_diff": 0.05451697191890459
+        },
+        {
+          "d": "2019-01-06",
+          "mine": 1.0080516138492128,
+          "db": 1.06524377,
+          "abs_diff": 0.0571921561507871
+        },
+        {
+          "d": "2019-01-07",
+          "mine": 0.9986277358818696,
+          "db": 1.05528523,
+          "abs_diff": 0.05665749411813037
+        },
+        {
+          "d": "2019-01-08",
+          "mine": 0.9924282197377421,
+          "db": 1.04873398,
+          "abs_diff": 0.056305760262257865
+        },
+        {
+          "d": "2019-01-09",
+          "mine": 0.9963992288735306,
+          "db": 1.05293029,
+          "abs_diff": 0.05653106112646933
+        },
+        {
+          "d": "2019-01-10",
+          "mine": 0.8902383883177939,
+          "db": 0.94074637,
+          "abs_diff": 0.05050798168220616
+        },
+        {
+          "d": "2019-01-11",
+          "mine": 0.8941614839948049,
+          "db": 0.94489205,
+          "abs_diff": 0.0507305660051951
+        }
+      ],
+      "median_abs_diff": 0.6359295260021351
+    },
+    "union_shift_nav_compare_rebased": {
+      "days_mine": 2928,
+      "days_db": 2897,
+      "days_common": 2897,
+      "days_only_mine": [
+        "2018-12-02",
+        "2018-12-03",
+        "2018-12-04",
+        "2018-12-05",
+        "2018-12-06"
+      ],
+      "days_only_db": [],
+      "max_abs_diff": 1.415154891049042e-07,
+      "max_abs_diff_day": "2026-12-07",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 3.3608653637884345e-08
+    },
+    "union_shift_ret_compare": {
+      "days_mine": 2928,
+      "days_db": 2897,
+      "days_common": 2897,
+      "days_only_mine": [
+        "2018-12-02",
+        "2018-12-03",
+        "2018-12-04",
+        "2018-12-05",
+        "2018-12-06"
+      ],
+      "days_only_db": [],
+      "max_abs_diff": 4.997783778840081e-09,
+      "max_abs_diff_day": "2022-06-29",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.5198013640925776e-09
+    },
+    "calendar_ret_compare": {
+      "days_mine": 2928,
+      "days_db": 2897,
+      "days_common": 2897,
+      "days_only_mine": [
+        "2018-12-02",
+        "2018-12-03",
+        "2018-12-04",
+        "2018-12-05",
+        "2018-12-06"
+      ],
+      "days_only_db": [],
+      "max_abs_diff": 4.997783778840081e-09,
+      "max_abs_diff_day": "2022-06-29",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.5198013640925776e-09
+    },
+    "union_vs_calendar_max_abs_diff": 0.0,
+    "db_selfcheck": {
+      "n_rows": 2897,
+      "first_day": "2019-01-02",
+      "last_day": "2026-12-07",
+      "nav_at_first_row": 1.03164792,
+      "nav_at_last_row": 12.10731971,
+      "same_day": {
+        "n": 2896,
+        "max_abs": 1.1833240425723757e-08,
+        "median_abs": 2.6059752220725096e-09,
+        "days_over_1e6": 0,
+        "examples": [
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.03273013917383749,
+            "ret_in_db": -0.03273014,
+            "abs_diff": 8.261625064620581e-10
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.021566659478775785,
+            "ret_in_db": 0.02156666,
+            "abs_diff": 5.21224216565308e-10
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": -0.003910465549775144,
+            "ret_in_db": -0.00391047,
+            "abs_diff": 4.450224856157592e-09
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.04907068781563528,
+            "ret_in_db": 0.04907069,
+            "abs_diff": 2.184364716883991e-09
+          },
+          {
+            "d": "2019-01-07",
+            "implied_from_nav": -0.009348601963661274,
+            "ret_in_db": -0.00934861,
+            "abs_diff": 8.036338726424841e-09
+          }
+        ]
+      },
+      "prev_day": {
+        "n": 2896,
+        "max_abs": 0.4545399937419071,
+        "median_abs": 0.024425558970855868,
+        "days_over_1e6": 2896,
+        "examples": [
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.03273013917383749,
+            "ret_in_db": 0.03164792,
+            "abs_diff": 0.06437805917383749
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.021566659478775785,
+            "ret_in_db": -0.03273014,
+            "abs_diff": 0.05429679947877578
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": -0.003910465549775144,
+            "ret_in_db": 0.02156666,
+            "abs_diff": 0.025477125549775145
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.04907068781563528,
+            "ret_in_db": -0.00391047,
+            "abs_diff": 0.05298115781563528
+          },
+          {
+            "d": "2019-01-07",
+            "implied_from_nav": -0.009348601963661274,
+            "ret_in_db": 0.04907069,
+            "abs_diff": 0.058419291963661274
+          }
+        ]
+      },
+      "next_day": {
+        "n": 2895,
+        "max_abs": 0.4545399976918271,
+        "median_abs": 0.024410366600012792,
+        "days_over_1e6": 2895,
+        "examples": [
+          {
+            "d": "2019-01-03",
+            "implied_from_nav": -0.03273013917383749,
+            "ret_in_db": 0.02156666,
+            "abs_diff": 0.05429679917383749
+          },
+          {
+            "d": "2019-01-04",
+            "implied_from_nav": 0.021566659478775785,
+            "ret_in_db": -0.00391047,
+            "abs_diff": 0.025477129478775784
+          },
+          {
+            "d": "2019-01-05",
+            "implied_from_nav": -0.003910465549775144,
+            "ret_in_db": 0.04907069,
+            "abs_diff": 0.052981155549775144
+          },
+          {
+            "d": "2019-01-06",
+            "implied_from_nav": 0.04907068781563528,
+            "ret_in_db": -0.00934861,
+            "abs_diff": 0.058419297815635284
+          },
+          {
+            "d": "2019-01-07",
+            "implied_from_nav": -0.009348601963661274,
+            "ret_in_db": -0.00620804,
+            "abs_diff": 0.003140561963661274
+          }
+        ]
+      },
+      "nav_vs_own_ret_chain": {
+        "days_mine": 2897,
+        "days_db": 2897,
+        "days_common": 2897,
+        "days_only_mine": [],
+        "days_only_db": [],
+        "max_abs_diff": 6.267265113990561e-06,
+        "max_abs_diff_day": "2026-09-21",
+        "days_over_tol": 1366,
+        "first10_over_tol": [
+          {
+            "d": "2023-03-13",
+            "mine": 7.42564626747837,
+            "db": 7.42564738,
+            "abs_diff": 1.1125216303753405e-06
+          },
+          {
+            "d": "2023-03-14",
+            "mine": 7.579912880581831,
+            "db": 7.579914,
+            "abs_diff": 1.119418168826769e-06
+          },
+          {
+            "d": "2023-03-15",
+            "mine": 7.4388356178475705,
+            "db": 7.43883668,
+            "abs_diff": 1.0621524291209994e-06
+          },
+          {
+            "d": "2023-03-16",
+            "mine": 7.629079449861007,
+            "db": 7.62908055,
+            "abs_diff": 1.100138993237465e-06
+          },
+          {
+            "d": "2023-03-17",
+            "mine": 8.269507025436464,
+            "db": 8.26950819,
+            "abs_diff": 1.1645635353829675e-06
+          },
+          {
+            "d": "2023-03-18",
+            "mine": 8.168995384990867,
+            "db": 8.16899656,
+            "abs_diff": 1.175009133547178e-06
+          },
+          {
+            "d": "2023-03-19",
+            "mine": 8.411966631626187,
+            "db": 8.41196782,
+            "abs_diff": 1.1883738118001475e-06
+          },
+          {
+            "d": "2023-03-20",
+            "mine": 8.316811726884227,
+            "db": 8.31681294,
+            "abs_diff": 1.213115773168738e-06
+          },
+          {
+            "d": "2023-03-21",
+            "mine": 8.477439301852579,
+            "db": 8.47744055,
+            "abs_diff": 1.248147421861745e-06
+          },
+          {
+            "d": "2023-03-22",
+            "mine": 8.203585882907786,
+            "db": 8.2035871,
+            "abs_diff": 1.2170922136789386e-06
+          }
+        ],
+        "median_abs_diff": 6.669454908347916e-07
+      }
+    },
+    "db_rows_head": [
+      {
+        "d": "2019-01-02",
+        "ret": 0.03164792,
+        "nav": 1.03164792
+      },
+      {
+        "d": "2019-01-03",
+        "ret": -0.03273014,
+        "nav": 0.99788194
+      },
+      {
+        "d": "2019-01-04",
+        "ret": 0.02156666,
+        "nav": 1.01940292
+      },
+      {
+        "d": "2019-01-05",
+        "ret": -0.00391047,
+        "nav": 1.01541658
+      },
+      {
+        "d": "2019-01-06",
+        "ret": 0.04907069,
+        "nav": 1.06524377
+      },
+      {
+        "d": "2019-01-07",
+        "ret": -0.00934861,
+        "nav": 1.05528523
+      }
+    ],
+    "btc_gaps": {
+      "rows": 2929,
+      "first": "2018-12-01",
+      "last": "2026-12-07",
+      "missing_days": 0,
+      "missing": []
+    },
+    "eth_gaps": {
+      "rows": 2929,
+      "first": "2018-12-01",
+      "last": "2026-12-07",
+      "missing_days": 0,
+      "missing": []
+    }
+  },
+  "membership": {
+    "months": 96,
+    "strict_vs_db_months_differing": 59,
+    "strict_vs_db_examples": [
+      {
+        "m": "2019-01-01",
+        "rebuilt_only": [
+          "ZIL"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-02-01",
+        "rebuilt_only": [
+          "OKB"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-03-01",
+        "rebuilt_only": [
+          "BAT"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-04-01",
+        "rebuilt_only": [
+          "WAVES"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-05-01",
+        "rebuilt_only": [
+          "DOGE"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-06-01",
+        "rebuilt_only": [
+          "VET"
+        ],
+        "db_only": [
+          "XTZ"
+        ]
+      },
+      {
+        "m": "2019-07-01",
+        "rebuilt_only": [
+          "OKB"
+        ],
+        "db_only": [
+          "LEO"
+        ]
+      },
+      {
+        "m": "2019-08-01",
+        "rebuilt_only": [
+          "ZEC"
+        ],
+        "db_only": [
+          "CRO"
+        ]
+      },
+      {
+        "m": "2019-09-01",
+        "rebuilt_only": [
+          "MKR"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-10-01",
+        "rebuilt_only": [
+          "XEM"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      }
+    ],
+    "sql_replica_vs_db_months_differing": 0,
+    "sql_replica_vs_db_examples": [],
+    "last_row_floor_fail_but_earlier_pass_examples": [
+      {
+        "m": "2019-01-01",
+        "symbol": "DGB",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.007871761997888742,
+        "sql_used_row_d": "2018-12-29"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "FUN",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.006929513756671778,
+        "sql_used_row_d": "2018-12-29"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "IOTA",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.009690034105660446,
+        "sql_used_row_d": "2018-12-28"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "LRC",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.008929272578159512,
+        "sql_used_row_d": "2018-12-30"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "SYS",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.008234841423576798,
+        "sql_used_row_d": "2018-12-30"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "XYO",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.006177551750866576,
+        "sql_used_row_d": "2018-12-28"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "DGB",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.006934248821572901,
+        "sql_used_row_d": "2019-01-30"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.003984752247918628,
+        "sql_used_row_d": "2019-01-27"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "SNX",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.008636350487002835,
+        "sql_used_row_d": "2019-01-26"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "SYS",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.004662653850243578,
+        "sql_used_row_d": "2019-01-28"
+      },
+      {
+        "m": "2019-03-01",
+        "symbol": "ATOM",
+        "last_row_d": "2019-02-28",
+        "last_row_vol_over_mcap": null,
+        "sql_used_row_d": "2019-02-20"
+      },
+      {
+        "m": "2019-03-01",
+        "symbol": "IOTA",
+        "last_row_d": "2019-02-28",
+        "last_row_vol_over_mcap": 0.006499954057282817,
+        "sql_used_row_d": "2019-02-24"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.004461568139129906,
+        "sql_used_row_d": "2019-03-28"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "SNX",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.003875750132266724,
+        "sql_used_row_d": "2019-03-22"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "ZEN",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.007715366755433645,
+        "sql_used_row_d": "2019-03-28"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "DGB",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.009398072062217405,
+        "sql_used_row_d": "2019-04-29"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "IDEX",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.0027545487043217254,
+        "sql_used_row_d": "2019-04-22"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.004316019227612396,
+        "sql_used_row_d": "2019-04-29"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "REN",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.007751443236107357,
+        "sql_used_row_d": "2019-04-25"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "SYS",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.005703253287585124,
+        "sql_used_row_d": "2019-04-24"
+      }
+    ],
+    "last_row_floor_fail_but_earlier_pass_count": 1096,
+    "asof_outside_window_examples": [],
+    "asof_outside_window_count": 0,
+    "member_mcap_not_equal_raw_row_mcap_examples": [],
+    "member_mcap_not_equal_raw_row_mcap_count": 0,
+    "excluded_symbol_in_members": []
+  },
+  "lookahead_src_dates": {
+    "rows": 2898,
+    "rows_px_src_after_day": 0,
+    "rows_base_src_on_or_after_month": 0,
+    "rows_with_carried_px": 0,
+    "examples_carried": [],
+    "examples_px_src_after_day": [],
+    "examples_base_src_on_or_after_month": []
+  },
+  "lookahead": {
+    "cut_2021-06-30": {
+      "ew_days_compared": 912,
+      "ew_ret_max_abs_diff_vs_db": 4.9975643623412225e-09,
+      "ew_ret_days_over_1e-8": 0,
+      "ew_ret_days_over_1e-7": 0,
+      "cap_days_compared": 911,
+      "cap_ret_max_abs_diff_vs_db": 4.991832405765173e-09,
+      "cap_ret_days_over_1e-8": 0,
+      "cap_ret_days_over_1e-7": 0
+    },
+    "cut_2024-06-30": {
+      "ew_days_compared": 2008,
+      "ew_ret_max_abs_diff_vs_db": 4.9975643623412225e-09,
+      "ew_ret_days_over_1e-8": 0,
+      "ew_ret_days_over_1e-7": 0,
+      "cap_days_compared": 2007,
+      "cap_ret_max_abs_diff_vs_db": 4.997783778840081e-09,
+      "cap_ret_days_over_1e-8": 0,
+      "cap_ret_days_over_1e-7": 0
+    },
+    "cut_2026-06-30": {
+      "ew_days_compared": 2738,
+      "ew_ret_max_abs_diff_vs_db": 4.9975643623412225e-09,
+      "ew_ret_days_over_1e-8": 0,
+      "ew_ret_days_over_1e-7": 0,
+      "cap_days_compared": 2737,
+      "cap_ret_max_abs_diff_vs_db": 4.997783778840081e-09,
+      "cap_ret_days_over_1e-8": 0,
+      "cap_ret_days_over_1e-7": 0
+    }
+  },
+  "rules_check": [
+    {
+      "rule": "成员 = 每月第一天按上月末市值取前 24",
+      "verdict": "照做",
+      "location": "migrations/2026-10-30_core_pit.sql:29(窗口 m-10…m-1)、:33(按 mcap 排序)、:35(取 rnk ≤ p_n)",
+      "evidence": "独立复刻 SQL 的名单与库函数逐月相同:差异月 0 / 96;成员数 ≠ 24 的月: 无"
+    },
+    {
+      "rule": "排稳定币 / 包裹凭证 / 代币化债权",
+      "verdict": "照做",
+      "location": "migrations/2026-10-30_core_pit.sql:5-14(名单写死)、:31(where 过滤)",
+      "evidence": "排除名单(62 个符号)里出现在成员中的: 无"
+    },
+    {
+      "rule": "选成员那天成交额 ÷ 市值 ≥ 1%",
+      "verdict": "措辞不一致(以指名函数 core_pit_members 为准)",
+      "location": "migrations/2026-10-30_core_pit.sql:16-18(core_pit_min_turnover)、:30(过滤条件) / migrations/2026-10-30_core_pit.sql:26-27(row_number over … order by a.d desc)、:34(where rn = 1)",
+      "evidence": "登记括注说「选成员那天」,函数实现是「窗口内最后一个**通过地板**的行」(WHERE 在 row_number 之前),两种读法 59 / 96 月名单不同;实例 2019-01-01 DGB:那天(2018-12-31)成交额/市值 = 0.007871761997888742,不过地板;函数用的是更早的 2018-12-29(过了地板)"
+    },
+    {
+      "rule": "含后来死掉的币",
+      "verdict": "照做",
+      "location": "migrations/2026-10-30_core_pit.sql:29(窗口 m-10…m-1)、:33(按 mcap 排序)、:35(取 rnk ≤ p_n)",
+      "evidence": "当过成员、但 2026 年以来没有价的币 0 个,例: 无"
+    },
+    {
+      "rule": "月初等权、月内漂移、每月重选成员并回到等权",
+      "verdict": "照做",
+      "location": "migrations/2026-12-04_core_pit_ew.sql:10(成员)、:26-27(F = avg(price / base_px))、:29(每月第一天 F(d-1) = 1)",
+      "evidence": "独立重建的日收益与库逐日相同:最大绝对差 4.998e-09,>1e-8 的天数 0;当月成员数不变的月内,权重随价漂(公式 F(d) = avg(price/base),见落点)"
+    },
+    {
+      "rule": "没价 = 沿用最后一个价",
+      "verdict": "照做",
+      "location": "migrations/2026-12-04_core_pit_ew.sql:22-24(lateral: a.d <= dd.d and a.d >= dd.m - 11)",
+      "evidence": "重建时记录了每一天用到的价的**来源日期**:越过当天的行数 0 / 2898;当月成员数 < 24 的天数 0(那天有的币在沿用上一个价)"
+    },
+    {
+      "rule": "月初基准价 = 上月最后一天(或之前最近)的价;没有基准价的成员这个月不进",
+      "verdict": "照做",
+      "location": "migrations/2026-12-04_core_pit_ew.sql:14-16(base: a.d <= mem.m - 1 and a.d >= mem.m - 11)",
+      "evidence": "基准价来源日期 ≥ 月初的行数 0;缺基准价而被剔出当月成员集合的月: 无"
+    },
+    {
+      "rule": "不扣成本",
+      "verdict": "照做",
+      "location": "migrations/2026-12-04_core_pit_ew.sql:28-31(只出 ret,没有成本项)",
+      "evidence": "落点里只有 ret,没有成本项;重建的收益与库相同 ⇒ 两边都没扣"
+    },
+    {
+      "rule": "cap_btceth = BTC + ETH 按前一日市值加权、每日再平衡",
+      "verdict": "照做",
+      "location": "src/data/signals/core_pit.py:59-66(cap_weighted_returns:mcap.shift(1) + 每日归一)、:124-133(读数与落表)",
+      "evidence": "两种读法(并集 shift / 日历前一日)给出同一条曲线(最大差 0.000e+00);与库逐日收益最大差 4.998e-09,>1e-8 天数 0;BTC/ETH 日线缺口 0 / 0 天"
+    },
+    {
+      "rule": "不偷看未来",
+      "verdict": "没有偷看未来",
+      "location": "migrations/2026-10-30_core_pit.sql:29(窗口 m-10…m-1)、:33(按 mcap 排序)、:35(取 rnk ≤ p_n)",
+      "evidence": "选成员:asof 落在 [m-10, m-1] 之外的行 0 / 2304;沿用价:来源日期越界 0 行;截断重算(原始数据在 2021-06-30 / 2024-06-30 / 2026-06-30 之后全删)逐日比收益:cut_2021-06-30: max|Δ|=4.998e-09,>1e-8 天数 0; cut_2024-06-30: max|Δ|=4.998e-09,>1e-8 天数 0; cut_2026-06-30: max|Δ|=4.998e-09,>1e-8 天数 0"
+    }
+  ]
+}
