@@ -40,7 +40,7 @@ PRICE_START = "2018-12-01"  # 取价的起点:第一个月的基准价窗口是 
 END = "2026-12-04"
 N_MEMBERS = 24
 TURNOVER_FLOOR = 0.01
-WORKERS = 12
+WORKERS = 6
 LOOKBACK = 11          # SQL 用的回看窗口(月初基准价 / 沿用价)
 SEL_WINDOW = 10        # SQL 用的选成员窗口(m-10 … m-1)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -109,8 +109,12 @@ def creds() -> tuple[str, str]:
 
 
 def sb_get(path: str, params: dict | None = None, *, method: str = "GET",
-           prefer_count: bool = False, timeout: int = 180):
-    """一次 PostgREST 读。返回 (rows, total_count_or_None)。"""
+           prefer_count: bool = False, timeout: int = 180, tries: int = 8):
+    """一次 PostgREST 读。返回 (rows, total_count_or_None)。
+
+    传输层抖动(连接重置 / 超时 / 429 / 5xx)按退避重试 —— 只读重试是安全的:
+    同一查询重发不会改变结果,也不会写库。
+    """
     base, key = creds()
     q = urllib.parse.urlencode({k: v for k, v in (params or {}).items() if v is not None}, doseq=True)
     url = f"{base}/rest/v1/{path}" + (f"?{q}" if q else "")
@@ -118,11 +122,28 @@ def sb_get(path: str, params: dict | None = None, *, method: str = "GET",
     if prefer_count:
         headers["Prefer"] = "count=exact"
     req = urllib.request.Request(url, headers=headers, method=method)
-    try:
-        resp_ctx = urllib.request.urlopen(req, timeout=timeout)
-    except urllib.error.HTTPError as e:                                    # 说清楚是哪一条查询坏了
-        body = e.read()[:400].decode("utf-8", "replace")
-        sys.exit(f"HTTP {e.code} · {path} · {params}\n{body}")
+    resp_ctx = None
+    for attempt in range(tries):
+        try:
+            resp_ctx = urllib.request.urlopen(req, timeout=timeout)
+            break
+        except urllib.error.HTTPError as e:                                # 说清楚是哪一条查询坏了
+            body = e.read()[:400].decode("utf-8", "replace")
+            if e.code in (429, 500, 502, 503, 504) and attempt + 1 < tries:
+                print(f"  ↻ HTTP {e.code} · 重试 {attempt + 1}/{tries - 1} · {path}",
+                      flush=True)
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            sys.exit(f"HTTP {e.code} · {path} · {params}\n{body}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+            if attempt + 1 < tries:
+                print(f"  ↻ 传输失败({type(e).__name__}) · 重试 {attempt + 1}/{tries - 1} · {path}",
+                      flush=True)
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            sys.exit(f"传输失败(已重试 {tries} 次) · {path} · {params}\n{type(e).__name__}: {e}")
+    if resp_ctx is None:
+        sys.exit(f"传输失败 · {path} · {params}")
     with resp_ctx as resp:
         total = None
         cr = resp.headers.get("Content-Range")
@@ -255,16 +276,20 @@ def build_ew(months: list[str], members_by_month: dict[str, list[str]],
             day = d.isoformat()
             vals: list[float] = []
             px_src: list[str] = []
+            px_sym: list[str] = []
             for s, b in base.items():
                 p, pd = last_price(hist[s], day, lower)
                 if p is not None:
                     vals.append(p / b)
                     px_src.append(pd)
+                    px_sym.append(s)
             if vals:
                 f = sum(vals) / len(vals)
                 ret = (f - 1.0) if day == m else (f / prev_f - 1.0 if prev_f else None)
+                carried = [(s, pd) for s, pd in zip(px_sym, px_src) if pd < day]
                 out.append({"d": day, "m": m, "f": f, "ret": ret, "n": len(vals), "n_base": len(base),
-                            "px_src_max": max(px_src), "base_src_max": max(base_src.values()) if base_src else None})
+                            "px_src_max": max(px_src), "base_src_max": max(base_src.values()) if base_src else None,
+                            "n_carried": len(carried), "carried_first": carried[0] if carried else None})
                 prev_f = f
             d += timedelta(days=1)
     return out
@@ -325,6 +350,50 @@ def rebase(nav: dict[str, float], d0: str | None) -> dict[str, float]:
         return {}
     b = nav[d0]
     return {d: v / b for d, v in nav.items()} if b else {}
+
+
+def chain_from_db_ret(rows: list[dict]) -> dict[str, float]:
+    """用库里自己的 ret 列复利(起点 = 库里首行 nav),看 nav 列是不是自己 ret 的链。"""
+    nav, v = {}, None
+    for r in sorted(rows, key=lambda x: x["d"]):
+        if v is None:
+            v = float(r["nav"])
+        else:
+            v = v * (1.0 + float(r["ret"]))
+        nav[r["d"]] = v
+    return nav
+
+
+def db_nav_selfcheck(rows: list[dict]) -> dict:
+    """库里的 nav 列自不自洽:nav[t]/nav[t-1]-1 该等于库里 ret 列的哪一天。
+
+    对齐三种:同一天 / 前一天 / 后一天 —— 哪一种自洽,差多少。
+    """
+    ds = [r["d"] for r in rows]
+    navs = [float(r["nav"]) for r in rows]
+    rets = [float(r["ret"]) for r in rows]
+    out = {"n_rows": len(rows), "first_day": ds[0] if ds else None,
+           "last_day": ds[-1] if ds else None,
+           "nav_at_first_row": navs[0] if navs else None,
+           "nav_at_last_row": navs[-1] if navs else None}
+    for name, shift in (("same_day", 0), ("prev_day", -1), ("next_day", 1)):
+        dif = []
+        for i in range(1, len(rows)):
+            if not navs[i - 1]:
+                continue
+            imp = navs[i] / navs[i - 1] - 1.0
+            j = i + shift
+            if 0 <= j < len(rows):
+                dif.append((ds[i], imp, rets[j]))
+        if dif:
+            ad = sorted(abs(a - b) for _, a, b in dif)
+            out[name] = {"n": len(dif), "max_abs": ad[-1], "median_abs": ad[len(ad) // 2],
+                         "days_over_1e6": sum(1 for x in ad if x > 1e-6),
+                         "examples": [{"d": d, "implied_from_nav": a, "ret_in_db": b,
+                                       "abs_diff": abs(a - b)} for d, a, b in dif[:5]]}
+    out["nav_vs_own_ret_chain"] = compare(chain_from_db_ret(rows),
+                                          {r["d"]: float(r["nav"]) for r in rows})
+    return out
 
 
 def compare(mine: dict[str, float], db: dict[str, float], *, tol: float = 1e-6) -> dict:
@@ -405,8 +474,15 @@ def report() -> None:
     print("月初缺基准价的月:", ew.get("months_without_full_base"))
     print("== cap_btceth ==")
     cb = res.get("cap_btceth", {})
-    print("union:", json.dumps(cb.get("union_shift_nav_compare", {}), ensure_ascii=False)[:600])
-    print("calendar:", json.dumps(cb.get("calendar_nav_compare", {}), ensure_ascii=False)[:600])
+    print("union NAV:", json.dumps(cb.get("union_shift_nav_compare", {}), ensure_ascii=False)[:600])
+    print("union NAV(共同首日重定基):", json.dumps(cb.get("union_shift_nav_compare_rebased", {}), ensure_ascii=False)[:600])
+    print("union rets:", json.dumps(cb.get("union_shift_ret_compare", {}), ensure_ascii=False)[:600])
+    print("库内自洽(own ret 复利 vs own nav):",
+          json.dumps(cb.get("db_selfcheck", {}).get("nav_vs_own_ret_chain", {}), ensure_ascii=False)[:700])
+    print("库内 nav 隐含收益 vs ret 列:",
+          json.dumps({k: v for k, v in (cb.get("db_selfcheck", {}) or {}).items()
+                      if k in ("same_day", "prev_day", "next_day")}, ensure_ascii=False)[:900])
+    print("库首行样本:", json.dumps(cb.get("db_rows_head", []), ensure_ascii=False)[:400])
     print("BTC 缺口:", cb.get("btc_gaps", {}).get("missing_days"), cb.get("btc_gaps", {}).get("first_missing"))
     print("ETH 缺口:", cb.get("eth_gaps", {}).get("missing_days"), cb.get("eth_gaps", {}).get("first_missing"))
     print("== 成员名单 ==")
@@ -519,6 +595,7 @@ def main() -> None:
         "nav_compare_rebased": compare(rebase(ew_nav, first_common), rebase(db_ew_nav, first_common)) if first_common else None,
         "ret_compare": compare(ew_ret, db_ew_ret, tol=1e-8),
         "ret_compare_tol_1e7": compare(ew_ret, db_ew_ret, tol=1e-7),
+        "db_selfcheck": db_nav_selfcheck(db_ew),
     }
     print(f"[4] ew NAV 对账: max|Δ| = {res['ew']['nav_compare']['max_abs_diff']:.3e} "
           f"({res['ew']['nav_compare']['max_abs_diff_day']}), >1e-6 天数 {res['ew']['nav_compare']['days_over_tol']}; "
@@ -531,20 +608,33 @@ def main() -> None:
     db_cb_ret = {r["d"]: float(r["ret"]) for r in db_cb}
     union_mode = build_cap_core(hist, ("BTC", "ETH"), mode="union")
     cal_mode = build_cap_core(hist, ("BTC", "ETH"), mode="calendar")
+    cap_nav_mine = chain_nav(union_mode)
+    cap_common = sorted(set(cap_nav_mine) & set(db_cb_nav))
+    cap_first_common = cap_common[0] if cap_common else None
     res["cap_btceth"] = {
         "db_days": len(db_cb_nav),
         "db_first_day": min(db_cb_nav) if db_cb_nav else None,
         "db_last_day": max(db_cb_nav) if db_cb_nav else None,
-        "union_shift_nav_compare": compare(chain_nav(union_mode), db_cb_nav),
+        "first_common_day": cap_first_common,
+        "union_shift_nav_compare": compare(cap_nav_mine, db_cb_nav),
         "calendar_nav_compare": compare(chain_nav(cal_mode), db_cb_nav),
+        "union_shift_nav_compare_rebased": compare(rebase(cap_nav_mine, cap_first_common),
+                                                   rebase(db_cb_nav, cap_first_common)) if cap_first_common else None,
         "union_shift_ret_compare": compare({r["d"]: r["ret"] for r in union_mode}, db_cb_ret, tol=1e-8),
         "calendar_ret_compare": compare({r["d"]: r["ret"] for r in cal_mode}, db_cb_ret, tol=1e-8),
         "union_vs_calendar_max_abs_diff": compare(chain_nav(union_mode), chain_nav(cal_mode))["max_abs_diff"],
+        "db_selfcheck": db_nav_selfcheck(db_cb),
+        "db_rows_head": db_cb[:6],
         "btc_gaps": gaps(hist["BTC"]), "eth_gaps": gaps(hist["ETH"]),
     }
-    print(f"[5] cap_btceth: 复刻(并集 shift) max|Δ| = "
+    print(f"[5] cap_btceth: 复刻(并集 shift) NAV max|Δ| = "
           f"{res['cap_btceth']['union_shift_nav_compare']['max_abs_diff']:.3e}; "
-          f"严格日历 max|Δ| = {res['cap_btceth']['calendar_nav_compare']['max_abs_diff']:.3e}", flush=True)
+          f"重定基后 max|Δ| = "
+          f"{(res['cap_btceth']['union_shift_nav_compare_rebased'] or {}).get('max_abs_diff', float('nan')):.3e}; "
+          f"rets max|Δ| = {res['cap_btceth']['union_shift_ret_compare']['max_abs_diff']:.3e} "
+          f"(>1e-8 天数 {res['cap_btceth']['union_shift_ret_compare']['days_over_tol']}); "
+          f"库内自洽(自己 ret 复利) max|Δ| = "
+          f"{res['cap_btceth']['db_selfcheck']['nav_vs_own_ret_chain']['max_abs_diff']:.3e}", flush=True)
 
     # 6) 成员名单:独立重建 vs 库函数
     res["membership"] = membership_check(months, mem_rows, windows)
@@ -558,6 +648,9 @@ def main() -> None:
         "rows": len(ew_rows),
         "rows_px_src_after_day": sum(1 for r in ew_rows if r["px_src_max"] and r["px_src_max"] > r["d"]),
         "rows_base_src_on_or_after_month": sum(1 for r in ew_rows if r["base_src_max"] and r["base_src_max"] >= r["m"]),
+        "rows_with_carried_px": sum(1 for r in ew_rows if r.get("n_carried")),
+        "examples_carried": [{"d": r["d"], "n_carried": r["n_carried"], "first": r.get("carried_first")}
+                             for r in ew_rows if r.get("n_carried")][:5],
         "examples_px_src_after_day": [r for r in ew_rows if r["px_src_max"] and r["px_src_max"] > r["d"]][:5],
         "examples_base_src_on_or_after_month": [r for r in ew_rows if r["base_src_max"] and r["base_src_max"] >= r["m"]][:5],
     }
