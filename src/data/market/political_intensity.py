@@ -100,7 +100,8 @@ GDELT_PER_ROUND = 6            # 一轮最多取几条 —— 只有源在回话
 
 
 def due_topics(last: dict[str, str], today: dt.date, topics: Optional[Any] = None, rot: int = 0) -> list[str]:
-    """纯函数。没有行的主题排最前,其次最久没更新的;最新可得日(= 今天 + 1)已在库的跳过;最多 GDELT_PER_ROUND 个。
+    """纯函数。没有行的主题排最前,其次最久没更新的;最新可得日(= 今天:昨天那一整天,12-08 起不再收今天的边界点)已在库的跳过;
+    最多 GDELT_PER_ROUND 个。
     `topics` 不给 = 政治五条(旧行为);`run_once` 传全部序列。
     `rot`:把排好的队列循环右移这么多位再取 —— 一条一直不通的序列(查询写坏了 / 被限速)永远排在最前,
     序列多了以后三条坏的就能把其余的全部饿死;`run_once` 每轮把 rot 推进 GDELT_PER_ROUND,坏的照样重试,但别的也轮得到。"""
@@ -118,8 +119,13 @@ def throttled(body: Any) -> bool:
     return head.startswith("Please limit") or "limit requests" in head
 
 
-def gdelt_rows(payload: Any, topic: str, mode: str = "timelinevol") -> list[dict]:
-    """纯函数。DOC timelinevol / timelinetone → 行(可得日 = 日期 + 1)。两种模式返回同一个形状。"""
+def gdelt_rows(payload: Any, topic: str, mode: str = "timelinevol", today: Optional[dt.date] = None) -> list[dict]:
+    """纯函数。DOC timelinevol / timelinetone → 行(可得日 = 日期 + 1)。两种模式返回同一个形状。
+
+    `today`(UTC)给了 ⇒ **只收已收完的日子**(日期 < today)。12-08 量到:请求的 enddatetime = 今天 00:00,GDELT 仍回一个
+    日期 = 今天的边界点(几乎没有文章),于是 d = 明天的行在今天就写进去了,值是噪声(conflict 14.3 对周边 7–9,
+    fed_hike 1.80 对 0.3–0.5);而 due_topics 把「最新一行 = 明天」当成已是最新,一整天不再请求 —— 这行噪声当了一整天的
+    「当日值」,第二天才被覆盖。pol:conflict / sanctions / trade_war 是 S-974 的因子维,前向行就吃到它。"""
     out = []
     try:
         data = payload["timeline"][0]["data"]
@@ -130,6 +136,8 @@ def gdelt_rows(payload: Any, topic: str, mode: str = "timelinevol") -> list[dict
             day = dt.datetime.strptime(str(x["date"])[:8], "%Y%m%d").date()
             v = float(x["value"])
         except (KeyError, TypeError, ValueError):
+            continue
+        if today is not None and day >= today:
             continue
         out.append({"d": (day + dt.timedelta(days=1)).isoformat(), "topic": topic, "value": round(v, 5), "source": f"gdelt_doc_{mode}"})
     return out
@@ -217,7 +225,7 @@ async def run_once(now: Optional[dt.datetime] = None, get: Optional[Callable[[st
                 # 剩下的下一轮再来。11-13 → 11-14 部署了二十多次,每次重启后都跑一轮、每条重试三次,13 小时里一轮都没成。
                 out["throttled"] = [t for t in todo[k:]]
                 break
-            rows = gdelt_rows(json.loads(body), topic, mode)
+            rows = gdelt_rows(json.loads(body), topic, mode, today=now.date())
             if not rows:                                                  # 形状不符 / 查询没有匹配:记成不通,不记成「0 行、正常」(5b:判活要能失败)
                 raise RuntimeError("GDELT 返回里没有序列(形状不符或查询无匹配)")
             for i in range(0, len(rows), 1000):

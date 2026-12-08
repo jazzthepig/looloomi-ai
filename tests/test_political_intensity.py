@@ -28,6 +28,19 @@ def test_gdelt_rows():
     assert pi.gdelt_rows({}, "conflict") == []
 
 
+def test_gdelt_today_boundary_point_is_not_a_day():
+    """12-08:enddatetime = 今天 00:00 时 GDELT 仍回一个日期 = 今天的点(几乎没有文章)。它不是一天 —— 不收;
+    否则 d = 明天的行今天就写进库,值是噪声(conflict 14.3 对周边 7–9),而且一整天不会被重取。"""
+    payload = {"timeline": [{"data": [{"date": "20261206T000000Z", "value": 8.9}, {"date": "20261207T000000Z", "value": 14.3}]}]}
+    rows = pi.gdelt_rows(payload, "conflict", today=dt.date(2026, 12, 7))
+    assert [r["d"] for r in rows] == ["2026-12-07"], "只收已收完的日子;最新可得日 = 今天"
+    assert rows[0]["value"] == 8.9
+    assert len(pi.gdelt_rows(payload, "conflict")) == 2, "不给 today = 旧行为(纯函数测试用)"
+    today = dt.date(2026, 12, 7)
+    assert pi.due_topics({t: rows[0]["d"] for t in pi.TOPICS}, today) == [], "收到昨天那一整天 = 已是最新,不再请求"
+    assert pi.due_topics({t: "2026-12-06" for t in pi.TOPICS}, today), "缺昨天那一天 = 该取"
+
+
 @pytest.fixture(autouse=True)
 def _gpr_clock_is_not_shared_between_tests():
     pi._GPR.update(at=0.0, max_d=None)
