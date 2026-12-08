@@ -1,0 +1,85 @@
+{
+  "author": "lane-b",
+  "entries": [
+    {
+      "id": "T-474-1",
+      "scenario": "T-474 S-967 复核",
+      "statement": "BTC 在 2026-12-18 的收盘价高于 100,000 USD(本轮无 BTC 价位信息,按无观点的校准基线登记)",
+      "variable": "close:BTC",
+      "op": "gt",
+      "lo": 100000,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-2",
+      "scenario": "T-474 S-967 复核",
+      "statement": "下一轮(2026-12-18 前)能定位 ew_pit24 与独立重建差 2.4254937927460105(2021-05-11)的根因,且根因是库里的历史行比数据旧(asset_mcap_daily 在 2026-12-04T07:18 之后被回填或修订),而不是当前 migration 的边界处理",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-3",
+      "scenario": "T-474 S-967 复核",
+      "statement": "2026-12-18 之前,core_pit_ew_daily 的实现或 S-967 的登记被改动至少一次(migration 变更、core_pit.py 变更、或另起新指数臂)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.45,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-4",
+      "scenario": "T-474 S-967 复核",
+      "statement": "2026-12-18 之前,core_pit_members 的 1% 成交额地板口径被改成登记字面(只看『选成员那天』那一行),或登记被改成实现口径(最后一个通过地板的行)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-5",
+      "scenario": "T-474 S-967 复核 v2",
+      "statement": "ETH 在 2026-12-18 的收盘价高于 4,000 USD(本轮无 ETH 价位信息,按无观点的校准基线登记)",
+      "variable": "close:ETH",
+      "op": "gt",
+      "lo": 4000,
+      "prob": 0.5,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-6",
+      "scenario": "T-474 S-967 复核 v2",
+      "statement": "v2 脚本(t474_s967_rebuild.py,取价起点提前到 2018-12-01)重跑后,ew_pit24 的 NAV 在共同首日重定基后与库的最大绝对差 ≤ 1e-6 ⇒ 本轮『照规则』的结论在重跑后仍成立",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.85,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-7",
+      "scenario": "T-474 S-967 复核 v2",
+      "statement": "2026-12-18 之前,core_variants_daily 的 ew_pit24 臂被重算并延长到 2026-12-04 之后(至少多出 5 天行)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.9,
+      "horizon_d": "2026-12-18"
+    },
+    {
+      "id": "T-474-8",
+      "scenario": "T-474 S-967 复核 v2",
+      "statement": "2026-12-18 之前,台账 §S-967 补一条勘误(登记括注『选成员那天』与指名函数 core_pit_members 的实现不一致,59/96 月),或登记文字改成实现口径",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.6,
+      "horizon_d": "2026-12-18"
+    }
+  ]
+}

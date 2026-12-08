@@ -1,0 +1,520 @@
+{
+  "generated_at": "2026-12-04T12:52:31.372829+00:00",
+  "card": "T-474",
+  "ledger": "S-967",
+  "duplicate_symbol_day_rows": {},
+  "ew": {
+    "rebuilt_days": 2891,
+    "n_not_24_days": 0,
+    "n_not_24_examples": [],
+    "months_without_full_base": [],
+    "nav_compare": {
+      "days_mine": 2891,
+      "days_db": 2894,
+      "days_common": 2863,
+      "days_only_mine": [
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08"
+      ],
+      "days_only_db": [
+        "2019-01-01",
+        "2019-01-02",
+        "2019-01-03",
+        "2019-01-04",
+        "2019-01-05"
+      ],
+      "max_abs_diff": 2.4254937927460105,
+      "max_abs_diff_day": "2021-05-11",
+      "days_over_tol": 2863,
+      "first10_over_tol": [
+        {
+          "d": "2019-02-01",
+          "mine": 1.0121692153223842,
+          "db": 0.89464319,
+          "abs_diff": 0.11752602532238421
+        },
+        {
+          "d": "2019-02-02",
+          "mine": 1.0260188664108985,
+          "db": 0.90688471,
+          "abs_diff": 0.11913415641089842
+        },
+        {
+          "d": "2019-02-03",
+          "mine": 1.0075994239044965,
+          "db": 0.89060401,
+          "abs_diff": 0.11699541390449653
+        },
+        {
+          "d": "2019-02-04",
+          "mine": 1.0129127878199229,
+          "db": 0.89530042,
+          "abs_diff": 0.1176123678199229
+        },
+        {
+          "d": "2019-02-05",
+          "mine": 1.0128739977126109,
+          "db": 0.89526613,
+          "abs_diff": 0.11760786771261089
+        },
+        {
+          "d": "2019-02-06",
+          "mine": 0.9846518555171158,
+          "db": 0.87032095,
+          "abs_diff": 0.11433090551711578
+        },
+        {
+          "d": "2019-02-07",
+          "mine": 0.9898743805756341,
+          "db": 0.87493707,
+          "abs_diff": 0.11493731057563417
+        },
+        {
+          "d": "2019-02-08",
+          "mine": 1.087796145684927,
+          "db": 0.96148885,
+          "abs_diff": 0.12630729568492705
+        },
+        {
+          "d": "2019-02-09",
+          "mine": 1.0956099401674229,
+          "db": 0.96839536,
+          "abs_diff": 0.12721458016742282
+        },
+        {
+          "d": "2019-02-10",
+          "mine": 1.1092020048097802,
+          "db": 0.98040921,
+          "abs_diff": 0.12879279480978012
+        }
+      ],
+      "median_abs_diff": 0.5550370130480484
+    },
+    "nav_compare_rounded_rets": {
+      "days_mine": 2891,
+      "days_db": 2894,
+      "days_common": 2863,
+      "days_only_mine": [
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08"
+      ],
+      "days_only_db": [
+        "2019-01-01",
+        "2019-01-02",
+        "2019-01-03",
+        "2019-01-04",
+        "2019-01-05"
+      ],
+      "max_abs_diff": 2.4254968738831444,
+      "max_abs_diff_day": "2021-05-11",
+      "days_over_tol": 2863,
+      "first10_over_tol": [
+        {
+          "d": "2019-02-01",
+          "mine": 1.01216922,
+          "db": 0.89464319,
+          "abs_diff": 0.11752603000000006
+        },
+        {
+          "d": "2019-02-02",
+          "mine": 1.0260188731409507,
+          "db": 0.90688471,
+          "abs_diff": 0.11913416314095071
+        },
+        {
+          "d": "2019-02-03",
+          "mine": 1.0075994334839076,
+          "db": 0.89060401,
+          "abs_diff": 0.11699542348390757
+        },
+        {
+          "d": "2019-02-04",
+          "mine": 1.0129127975005041,
+          "db": 0.89530042,
+          "abs_diff": 0.11761237750050413
+        },
+        {
+          "d": "2019-02-05",
+          "mine": 1.0128740029403598,
+          "db": 0.89526613,
+          "abs_diff": 0.11760787294035979
+        },
+        {
+          "d": "2019-02-06",
+          "mine": 0.9846518590606113,
+          "db": 0.87032095,
+          "abs_diff": 0.11433090906061127
+        },
+        {
+          "d": "2019-02-07",
+          "mine": 0.9898743835954386,
+          "db": 0.87493707,
+          "abs_diff": 0.11493731359543857
+        },
+        {
+          "d": "2019-02-08",
+          "mine": 1.087796152889835,
+          "db": 0.96148885,
+          "abs_diff": 0.12630730288983505
+        },
+        {
+          "d": "2019-02-09",
+          "mine": 1.095609944947504,
+          "db": 0.96839536,
+          "abs_diff": 0.12721458494750404
+        },
+        {
+          "d": "2019-02-10",
+          "mine": 1.1092020052318265,
+          "db": 0.98040921,
+          "abs_diff": 0.12879279523182652
+        }
+      ],
+      "median_abs_diff": 0.5550380936227928
+    },
+    "ret_compare": {
+      "days_mine": 2891,
+      "days_db": 2894,
+      "days_common": 2863,
+      "days_only_mine": [
+        "2026-12-04",
+        "2026-12-05",
+        "2026-12-06",
+        "2026-12-07",
+        "2026-12-08"
+      ],
+      "days_only_db": [
+        "2019-01-01",
+        "2019-01-02",
+        "2019-01-03",
+        "2019-01-04",
+        "2019-01-05"
+      ],
+      "max_abs_diff": 4.9975643623412225e-09,
+      "max_abs_diff_day": "2019-05-13",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.4796138840127435e-09
+    }
+  },
+  "cap_btceth": {
+    "db_days": 2893,
+    "union_shift_nav_compare": {
+      "days_mine": 2893,
+      "days_db": 2893,
+      "days_common": 2893,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 4.99779417850732e-09,
+      "max_abs_diff_day": "2021-10-25",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.473360183330442e-09
+    },
+    "calendar_nav_compare": {
+      "days_mine": 2893,
+      "days_db": 2893,
+      "days_common": 2893,
+      "days_only_mine": [],
+      "days_only_db": [],
+      "max_abs_diff": 4.99779417850732e-09,
+      "max_abs_diff_day": "2021-10-25",
+      "days_over_tol": 0,
+      "first10_over_tol": [],
+      "median_abs_diff": 2.473360183330442e-09
+    },
+    "union_vs_calendar_max_abs_diff": 0.0,
+    "btc_gaps": {
+      "rows": 2894,
+      "first": "2019-01-01",
+      "last": "2026-12-03",
+      "missing_days": 0,
+      "missing": []
+    },
+    "eth_gaps": {
+      "rows": 2894,
+      "first": "2019-01-01",
+      "last": "2026-12-03",
+      "missing_days": 0,
+      "missing": []
+    }
+  },
+  "membership": {
+    "months": 96,
+    "strict_vs_db_months_differing": 59,
+    "strict_vs_db_examples": [
+      {
+        "m": "2019-01-01",
+        "rebuilt_only": [
+          "ZIL"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-02-01",
+        "rebuilt_only": [
+          "OKB"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-03-01",
+        "rebuilt_only": [
+          "BAT"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-04-01",
+        "rebuilt_only": [
+          "WAVES"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-05-01",
+        "rebuilt_only": [
+          "DOGE"
+        ],
+        "db_only": [
+          "MKR"
+        ]
+      },
+      {
+        "m": "2019-06-01",
+        "rebuilt_only": [
+          "VET"
+        ],
+        "db_only": [
+          "XTZ"
+        ]
+      },
+      {
+        "m": "2019-07-01",
+        "rebuilt_only": [
+          "OKB"
+        ],
+        "db_only": [
+          "LEO"
+        ]
+      },
+      {
+        "m": "2019-08-01",
+        "rebuilt_only": [
+          "ZEC"
+        ],
+        "db_only": [
+          "CRO"
+        ]
+      },
+      {
+        "m": "2019-09-01",
+        "rebuilt_only": [
+          "MKR"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      },
+      {
+        "m": "2019-10-01",
+        "rebuilt_only": [
+          "XEM"
+        ],
+        "db_only": [
+          "IOTA"
+        ]
+      }
+    ],
+    "sql_replica_vs_db_months_differing": 0,
+    "sql_replica_vs_db_examples": [],
+    "last_row_floor_fail_but_earlier_pass_examples": [
+      {
+        "m": "2019-01-01",
+        "symbol": "DGB",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.007871761997888742,
+        "sql_used_row_d": "2018-12-29"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "FUN",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.006929513756671778,
+        "sql_used_row_d": "2018-12-29"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "IOTA",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.009690034105660446,
+        "sql_used_row_d": "2018-12-28"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "LRC",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.008929272578159512,
+        "sql_used_row_d": "2018-12-30"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "SYS",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.008234841423576798,
+        "sql_used_row_d": "2018-12-30"
+      },
+      {
+        "m": "2019-01-01",
+        "symbol": "XYO",
+        "last_row_d": "2018-12-31",
+        "last_row_vol_over_mcap": 0.006177551750866576,
+        "sql_used_row_d": "2018-12-28"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "DGB",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.006934248821572901,
+        "sql_used_row_d": "2019-01-30"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.003984752247918628,
+        "sql_used_row_d": "2019-01-27"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "SNX",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.008636350487002835,
+        "sql_used_row_d": "2019-01-26"
+      },
+      {
+        "m": "2019-02-01",
+        "symbol": "SYS",
+        "last_row_d": "2019-01-31",
+        "last_row_vol_over_mcap": 0.004662653850243578,
+        "sql_used_row_d": "2019-01-28"
+      },
+      {
+        "m": "2019-03-01",
+        "symbol": "ATOM",
+        "last_row_d": "2019-02-28",
+        "last_row_vol_over_mcap": null,
+        "sql_used_row_d": "2019-02-20"
+      },
+      {
+        "m": "2019-03-01",
+        "symbol": "IOTA",
+        "last_row_d": "2019-02-28",
+        "last_row_vol_over_mcap": 0.006499954057282817,
+        "sql_used_row_d": "2019-02-24"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.004461568139129906,
+        "sql_used_row_d": "2019-03-28"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "SNX",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.003875750132266724,
+        "sql_used_row_d": "2019-03-22"
+      },
+      {
+        "m": "2019-04-01",
+        "symbol": "ZEN",
+        "last_row_d": "2019-03-31",
+        "last_row_vol_over_mcap": 0.007715366755433645,
+        "sql_used_row_d": "2019-03-28"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "DGB",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.009398072062217405,
+        "sql_used_row_d": "2019-04-29"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "IDEX",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.0027545487043217254,
+        "sql_used_row_d": "2019-04-22"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "MKR",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.004316019227612396,
+        "sql_used_row_d": "2019-04-29"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "REN",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.007751443236107357,
+        "sql_used_row_d": "2019-04-25"
+      },
+      {
+        "m": "2019-05-01",
+        "symbol": "SYS",
+        "last_row_d": "2019-04-30",
+        "last_row_vol_over_mcap": 0.005703253287585124,
+        "sql_used_row_d": "2019-04-24"
+      }
+    ],
+    "last_row_floor_fail_but_earlier_pass_count": 1094,
+    "asof_outside_window_examples": [],
+    "asof_outside_window_count": 0,
+    "member_mcap_not_equal_raw_row_mcap_examples": [],
+    "member_mcap_not_equal_raw_row_mcap_count": 0,
+    "excluded_symbol_in_members": []
+  },
+  "lookahead": {
+    "cut_2021-06-30": {
+      "ew_days_compared": 881,
+      "ew_max_abs_diff_vs_db": 2.4254937927460105,
+      "ew_days_over_1e-6": 881,
+      "cap_days_compared": 911,
+      "cap_max_abs_diff_vs_db": 4.996979274807245e-09,
+      "cap_days_over_1e-6": 0
+    },
+    "cut_2024-06-30": {
+      "ew_days_compared": 1977,
+      "ew_max_abs_diff_vs_db": 2.4254937927460105,
+      "ew_days_over_1e-6": 1977,
+      "cap_days_compared": 2007,
+      "cap_max_abs_diff_vs_db": 4.99779417850732e-09,
+      "cap_days_over_1e-6": 0
+    },
+    "cut_2026-06-30": {
+      "ew_days_compared": 2707,
+      "ew_max_abs_diff_vs_db": 2.4254937927460105,
+      "ew_days_over_1e-6": 2707,
+      "cap_days_compared": 2737,
+      "cap_max_abs_diff_vs_db": 4.99779417850732e-09,
+      "cap_days_over_1e-6": 0
+    }
+  }
+}
