@@ -26,10 +26,11 @@ import json
 import math
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import numpy as np
 
@@ -61,8 +62,15 @@ HOUSE_RULES = {
         "已发布段 vs 重建段": "已发布段(cis_official_daily)是发布出去的那一份;重建段(cis_rebuild_daily)"
                               "是按当前标准回算的,**含设计时看过的数据** ⇒ 重建段的证据力弱于已发布段,两段分开写",
         "重建段终点 2026-10-09": "官方段从 2026-10-10 开始,重建段截在它前一天 ⇒ 两段不重叠",
+        "composite 的列口径": "已发布段取 cis_official_daily.cis_score;重建段取 cis_rebuild_daily.raw_score"
+                              "(两者同为「未经 regime 调整的综合分」;rebuild.score ≡ 官方 regime_adjusted_score,不用)",
         "regime 来源": "regime_daily 当日标签(不是打分表自带的 regime 字段);regime_daily 有标签的日期上才做分段",
+        "regime_daily 覆盖": "2025-05-03 → 2026-12-07 ⇒ 重建段的 regime 拆分只覆盖 2025-05-03 之后;"
+                             "之前的日子在 regime 维度上没有标签,不参与分 regime 的统计",
         "组合臂只有一条": "F + O 等权(截面内秩归一后平均),不调权重、不搜参数 —— 防「在分项之间挑一个好看的组合」",
+        "负向挑选也报": "预注册判据(分位 ≥ 0.95)只认「顶组更好」这一向;卡上的 prior_value(S-977:综合 −2.36、"
+                       "M −4.57、S −6.65、A −8.41)预告了负向读数,故另报**镜像判据**(分位 ≤ 0.05 且同号) —— "
+                       "预注册判据本身不变,镜像那一栏单列、标明是它的镜像",
     },
     "rulings": {
         "① 只做多现货": "没碰:只量历史截面里哪个分项挑得动,不下单、不定仓位",
@@ -70,7 +78,8 @@ HOUSE_RULES = {
         "空单是票、要 ⓪ 签名": "没碰:全篇只做多空两组的**比较**(顶 − 底),不做空头敞口",
         "不提前止盈": "没碰",
         "不写生产表、不改 src/": "没碰:只读 anon、只写 docs/research/ 下的产物与 Mac 数据根的中间产物",
-        "不自写零分布": "没碰:零分布走 apparatus.null_distribution + shuffle_within,分位走 apparatus.percentile_of",
+        "不自写零分布": "没碰:零分布走 apparatus.null_distribution + shuffle_within,分位走 apparatus.percentile_of;"
+                        "逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布)",
     },
     "lookbacks": {
         "published": "2026-10-10 → 2026-11-07(29 天;outcome 需 d+30 ≤ 最新收盘)",
@@ -85,6 +94,7 @@ HOUSE_RULES = {
 # ─────────────────────────────────────────────────────────────────────────────
 PUBLISHED_FROM = "2026-10-10"   # 官方段起点(= rebuild 段的终点 + 1)
 REBUILT_TO = "2026-10-09"
+REBUILT_FROM = "2023-01-01"
 PILLARS = ("f", "m", "o", "s", "a")
 ARMS = [
     ("f", ["f"]), ("m", ["m"]), ("o", ["o"]), ("s", ["s"]), ("a", ["a"]),
@@ -117,7 +127,7 @@ def _creds():
     return url.rstrip("/"), key
 
 
-def _req(path, params, prefer_count=False):
+def _req(path, params, prefer_count=False, timeout=300, attempts=4):
     url, key = _creds()
     parts = []
     for p in params:
@@ -131,43 +141,50 @@ def _req(path, params, prefer_count=False):
     headers = {"apikey": key, "Authorization": "Bearer " + key}
     if prefer_count:
         headers["Prefer"] = "count=exact"
-    req = urllib.request.Request(f"{url}/rest/v1/{path}?{qs}", headers=headers)
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        body = resp.read().decode("utf-8")
-        cr = resp.headers.get("Content-Range")
-    rows = json.loads(body) if body else []
-    total = None
-    if cr and "/" in cr:
+    last = None
+    for a in range(attempts):
         try:
-            total = int(cr.rsplit("/", 1)[1])
-        except ValueError:
+            req = urllib.request.Request(f"{url}/rest/v1/{path}?{qs}", headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = resp.read().decode("utf-8")
+                cr = resp.headers.get("Content-Range")
+            rows = json.loads(body) if body else []
             total = None
-    return rows, total
+            if cr and "/" in cr:
+                try:
+                    total = int(cr.rsplit("/", 1)[1])
+                except ValueError:
+                    total = None
+            return rows, total
+        except Exception as e:  # noqa: BLE001
+            last = e
+            print(f"   [fetch] {path} 重试 {a + 1}/{attempts}: {str(e)[:100]}", flush=True)
+            time.sleep(1.5 * (a + 1))
+    raise last
 
 
-def fetch_paged(table, select, order, extra=None, page=1000, workers=6):
+def fetch_paged(table, select, order, extra=None, page=1000, workers=4):
     """带 order= 的分页读(规则:翻页必须带 order=)。返回 (rows, total_from_server)。"""
     extra = list(extra or [])
     base = ["select=" + select, "order=" + order]
-    last = None
-    for attempt in range(3):
-        try:
-            rows, total = _req(table, base + extra + ["limit=" + str(page), "offset=0"], prefer_count=True)
-            break
-        except Exception as e:  # noqa: BLE001
-            last = e
-            print(f"   [fetch] {table} 第一页重试 {attempt + 1}: {str(e)[:120]}", flush=True)
-    else:
-        raise last
+    rows, total = _req(table, base + extra + ["limit=" + str(page), "offset=0"], prefer_count=True)
     if total is None:
         total = len(rows)
     offsets = list(range(page, total, page))
     if offsets:
+        got = []
         with ThreadPoolExecutor(max_workers=workers) as ex:
-            futs = [ex.submit(_req, table, base + extra + ["limit=" + str(page), "offset=" + str(o)])
-                    for o in offsets]
+            futs = {ex.submit(_req, table, base + extra + ["limit=" + str(page), "offset=" + str(o)]): o
+                    for o in offsets}
             for f in futs:
-                rows.extend(f.result()[0])
+                try:
+                    got.extend(f.result()[0])
+                except Exception as e:  # noqa: BLE001
+                    raise SystemExit(f"[fetch] {table} 分页失败 offset={futs[f]}: {e}")
+        rows.extend(got)
+    if len(rows) != total:
+        raise SystemExit(f"[fetch] {table} 行数不符:取到 {len(rows)} / 服务端 {total}")
+    print(f"   [fetch] {table} rows={len(rows)} (server total={total})", flush=True)
     return rows, total
 
 
@@ -210,46 +227,69 @@ def daily_stat(scores, excess):
     return float(e[idx[:k]].mean() - e[idx[-k:]].mean())
 
 
-def arm_day_scores(rows, idx_by_day, cols, shuffled=None):
-    """某臂在每个截面日的分数向量。多列臂(fo)= 各列**组内秩归一**后等权平均。"""
-    per_day = {}
-    for d, idxs in idx_by_day.items():
-        mats = []
-        for j, _c in enumerate(cols):
-            if shuffled is None:
-                v = np.array([rows[i][cols[j]] for i in idxs], dtype=float)
+class Segment:
+    """一段截面数据。行按 (d, symbol) 排序 ⇒ 同日的行连续 ⇒ 逐日块就是切片。"""
+
+    def __init__(self, name, rows):
+        self.name = name
+        self.rows = rows
+        self.n = len(rows)
+        self.blocks = []          # (start, end, d)
+        self.days = []
+        i = 0
+        while i < self.n:
+            d = rows[i]["d"]
+            j = i
+            while j < self.n and rows[j]["d"] == d:
+                j += 1
+            self.blocks.append((i, j, d))
+            self.days.append(d)
+            i = j
+        self.cols = {c: np.array([r[c] for r in rows], dtype=float)
+                     for c in ("f", "m", "o", "s", "a", "comp")}
+        self.excess = np.array([r["excess"] for r in rows], dtype=float)
+        self.start = self.days[0] if self.days else None
+
+    def day_scores(self, cols, shuffled=None):
+        """{d: 该臂当日的分数向量}。多列臂(fo)= 各列**组内秩归一**后等权平均。"""
+        out = {}
+        for (s, e, d) in self.blocks:
+            if len(cols) == 1:
+                src = self.cols[cols[0]] if shuffled is None else shuffled[0]
+                out[d] = src[s:e]
             else:
-                v = shuffled[j][idxs]
-            mats.append(v)
-        if len(cols) == 1:
-            per_day[d] = mats[0]
-        else:
-            acc = np.zeros(len(idxs), dtype=float)
-            for v in mats:
-                acc += rank_norm(v)
-            per_day[d] = acc / len(cols)
-    return per_day
+                acc = np.zeros(e - s, dtype=float)
+                for j, c in enumerate(cols):
+                    src = self.cols[c] if shuffled is None else shuffled[j]
+                    acc += rank_norm(src[s:e])
+                out[d] = acc / len(cols)
+        return out
+
+    def daily(self, cols, shuffled=None):
+        """{d: 顶 1/3 − 底 1/3 的 30 天超额}。"""
+        scores = self.day_scores(cols, shuffled)
+        out = {}
+        for (s, e, d) in self.blocks:
+            v = daily_stat(scores[d], self.excess[s:e])
+            if v is not None:
+                out[d] = v
+        return out
 
 
-def compute_daily(rows, idx_by_day, excess_by_day, cols, shuffled=None):
-    day_scores = arm_day_scores(rows, idx_by_day, cols, shuffled)
-    out = {}
-    for d, sc in day_scores.items():
-        v = daily_stat(sc, excess_by_day.get(d, np.array([])))
-        if v is not None:
-            out[d] = v
-    return out
+def shuffle_cols(seg, cols, rng):
+    """每天在名字之间打乱该列分数(保留每日分布)。零假设:分数与名字无关。
 
-
-def shuffle_cols(rows, cols, rng):
-    """每天在名字之间打乱该列分数(保留每日分布)。零假设:分数与名字无关。"""
-    n = len(rows)
-    grp = [r["d"] for r in rows]
+    逐日块调用 apparatus.shuffle_within(块内均匀置换)——整列一次调用在重建段规模上要 194ms/次
+    (object dtype 的组内比较),逐日块只要 4ms/次,统计量完全一样。
+    """
     out = []
     for c in cols:
-        vals = [rows[i][c] for i in range(n)]
-        sh = shuffle_within(vals, grp, rng)
-        out.append(np.array([np.nan if v is None else float(v) for v in sh], dtype=float))
+        base = seg.cols[c]
+        v = base.copy()
+        for (s, e, _d) in seg.blocks:
+            blk = base[s:e]
+            v[s:e] = np.asarray(shuffle_within(blk, [0] * (e - s), rng), dtype=float)
+        out.append(v)
     return out
 
 
@@ -296,11 +336,16 @@ def window_values(daily, day_regime, start_date, regime=None, min_days=MIN_DAYS_
 def summarize_windows(vals):
     if len(vals) < 2:
         return {"n_windows": len(vals), "mean": (float(np.mean(vals)) if vals else None),
-                "t": None, "p": None, "positive_frac": None, "values": [round(v, 6) for v in vals]}
+                "t": None, "p": None, "se": None, "positive_frac": None,
+                "values": [round(v, 6) for v in vals]}
     arr = np.asarray(vals, dtype=float)
     t, p, se = newey_west_t(arr.tolist(), lags=2)
-    return {"n_windows": len(vals), "mean": float(arr.mean()), "t": float(t), "p": float(p),
-            "se": float(se), "positive_frac": float((arr > 0).mean()),
+    # newey_west_t 在样本太少(lags+2 以下)时返回 (None, None, None) —— 那是「算不出」,不是 0
+    return {"n_windows": len(vals), "mean": float(arr.mean()),
+            "t": (float(t) if t is not None else None),
+            "p": (float(p) if p is not None else None),
+            "se": (float(se) if se is not None else None),
+            "positive_frac": float((arr > 0).mean()),
             "values": [round(float(v), 6) for v in arr]}
 
 
@@ -329,7 +374,7 @@ def load_raw(force=False):
     if blob is None:
         print("   [fetch] cis_standard_outcomes ...", flush=True)
         rows, total = fetch_paged("cis_standard_outcomes",
-                                  "symbol,d,asset_class,grp,signal,grade,provenance,bench,a_ret,b_ret,alpha,panel_fwd_30d",
+                                  "symbol,d,asset_class,grp,signal,grade,provenance,a_ret,panel_fwd_30d",
                                   "symbol.asc,d.asc", extra=["grp=eq.crypto"])
         blob = {"rows": rows, "server_total": total}
         save(name, blob)
@@ -349,17 +394,19 @@ def load_raw(force=False):
         save(name, blob)
     official = blob["rows"]
 
-    # 3) 重建段分数(只拉加密 symbol)
+    # 3) 重建段分数(只拉加密 symbol、只拉到 REBUILT_TO)
     name = "rebuild.json"
     blob = cached(name)
     if blob is None:
-        print(f"   [fetch] cis_rebuild_daily ({len(symbols)} symbols) ...", flush=True)
+        print(f"   [fetch] cis_rebuild_daily ({len(symbols)} symbols, d≤{REBUILT_TO}) ...", flush=True)
         rows = []
         totals = 0
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        with ThreadPoolExecutor(max_workers=4) as ex:
             futs = {ex.submit(fetch_paged, "cis_rebuild_daily",
-                              "symbol,d,asset_class,score,grade,signal,regime,pillar_f,pillar_m,pillar_o,pillar_s,pillar_a",
-                              "d.asc", ["symbol=eq." + s]) for s in symbols}
+                              "symbol,d,asset_class,score,raw_score,grade,signal,regime,pillar_f,pillar_m,pillar_o,pillar_s,pillar_a",
+                              "d.asc", ["symbol=eq." + s,
+                                        f"d=gte.{REBUILT_FROM}", f"d=lte.{REBUILT_TO}"]): s
+                    for s in symbols}
             for f in futs:
                 r, t = f.result()
                 rows.extend(r)
@@ -403,10 +450,12 @@ def build_segment(seg, outcomes, official, rebuild, day_regime):
             if prov != "published" or d < PUBLISHED_FROM:
                 continue
             sc = off_idx.get((sym, d))
+            comp_col = "cis_score"
         else:
-            if d > REBUILT_TO or d < PUBLISHED_FROM:
+            if d > REBUILT_TO or d < REBUILT_FROM:
                 continue
             sc = reb_idx.get((sym, d))
+            comp_col = "raw_score"
         if sc is None:
             continue
         a_ret = o.get("a_ret")
@@ -416,11 +465,14 @@ def build_segment(seg, outcomes, official, rebuild, day_regime):
         pf = {p: sc.get("pillar_" + p) for p in PILLARS}
         if any(v is None for v in pf.values()):
             continue
+        comp = sc.get(comp_col)
+        if comp is None:
+            continue
         rows.append({
             "d": d, "symbol": sym,
             "f": float(pf["f"]), "m": float(pf["m"]), "o": float(pf["o"]),
             "s": float(pf["s"]), "a": float(pf["a"]),
-            "comp": float(sc.get("cis_score") if seg == "published" else sc.get("score")),
+            "comp": float(comp),
             "excess": float(a_ret) - float(panel),
             "regime": day_regime.get(d),
         })
@@ -429,26 +481,21 @@ def build_segment(seg, outcomes, official, rebuild, day_regime):
 
 
 def run_segment(seg, rows, day_regime, seed_base):
-    days = sorted({r["d"] for r in rows})
-    idx_by_day = {}
-    for i, r in enumerate(rows):
-        idx_by_day.setdefault(r["d"], []).append(i)
-    excess_by_day = {d: np.array([rows[i]["excess"] for i in idxs], dtype=float)
-                     for d, idxs in idx_by_day.items()}
-    seg_start = days[0] if days else seg
+    s = Segment(seg, rows)
+    days = s.days
     regimes = sorted({day_regime[d] for d in days if day_regime.get(d)})
 
     arms_out = {}
     for ai, (name, cols) in enumerate(ARMS):
-        daily = compute_daily(rows, idx_by_day, excess_by_day, cols)
+        daily = s.daily(cols)
         full, per_reg = aggregate(daily, day_regime)
 
         # 零分布:每天在名字之间打乱该臂的分数
         side = []
 
-        def fn(rng, _rows=rows, _idx=idx_by_day, _ex=excess_by_day, _cols=cols, _side=side, _dr=day_regime):
-            sh = shuffle_cols(_rows, _cols, rng)
-            ds = compute_daily(_rows, _idx, _ex, _cols, shuffled=sh)
+        def fn(rng, _s=s, _cols=cols, _side=side, _dr=day_regime):
+            sh = shuffle_cols(_s, _cols, rng)
+            ds = _s.daily(_cols, shuffled=sh)
             f, pr = aggregate(ds, _dr)
             _side.append((f, pr))
             return f
@@ -459,16 +506,19 @@ def run_segment(seg, rows, day_regime, seed_base):
             null = null_distribution(fn, N_NULL, seed=seed_base + ai)
         except NoOpNull as e:
             null_err = str(e)
-        side = side[:N_NULL] if null is not None else side
+        if null is not None:
+            side = side[:N_NULL]
+        else:
+            side = []
 
         full_pct = percentile_of(full, null) if null is not None else None
 
         reg_out = {}
         for r in regimes:
-            ds = [s for s in side if r in (s[1] or {})]
+            ds = [x for x in side if r in (x[1] or {})]
             actual_r = per_reg.get(r)
-            null_r = [s[1][r] for s in ds]
-            reg_windows = window_values(daily, day_regime, seg_start, regime=r,
+            null_r = [x[1][r] for x in ds]
+            reg_windows = window_values(daily, day_regime, s.start, regime=r,
                                         min_days=MIN_DAYS_PER_REGIME_WINDOW)
             reg_out[r] = {
                 "actual_pct": (actual_r * 100.0) if actual_r is not None else None,
@@ -481,19 +531,25 @@ def run_segment(seg, rows, day_regime, seed_base):
                 "reported": len(reg_windows) >= MIN_REGIME_WINDOWS,
             }
 
-        win_all = window_values(daily, day_regime, seg_start, regime=None,
+        win_all = window_values(daily, day_regime, s.start, regime=None,
                                 min_days=MIN_DAYS_PER_WINDOW)
         win_sig = summarize_windows(win_all)
 
         n_same = sum(1 for v in reg_out.values()
                      if v["same_sign_as_full"] and v["null_percentile"] is not None
                      and v["null_percentile"] >= REGIME_MIN_PERCENTILE)
+        n_same_inv = sum(1 for v in reg_out.values()
+                         if v["same_sign_as_full"] and v["null_percentile"] is not None
+                         and v["null_percentile"] <= (1.0 - REGIME_MIN_PERCENTILE))
         n_same_sign_only = sum(1 for v in reg_out.values() if v["same_sign_as_full"])
         verdict = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE and n_same >= 2)
+        verdict_inv = bool(full_pct is not None and full_pct <= (1.0 - REGIME_MIN_PERCENTILE)
+                           and n_same_inv >= 2)
 
         arms_out[name] = {
             "cols": cols,
             "n_days": len(daily),
+            "daily_pp": {d: round(v * 100.0, 4) for d, v in sorted(daily.items())},
             "full_mean_pct": (full * 100.0) if full is not None else None,
             "null_percentile": full_pct,
             "null_mean_pct": (float(np.mean(null)) * 100.0) if null is not None else None,
@@ -501,8 +557,10 @@ def run_segment(seg, rows, day_regime, seed_base):
             "windows": win_sig,
             "per_regime": reg_out,
             "n_regimes_same_sign_and_passing": n_same,
+            "n_regimes_same_sign_and_passing_inverse": n_same_inv,
             "n_regimes_same_sign": n_same_sign_only,
             "verdict_has_selection": verdict,
+            "verdict_has_selection_inverse": verdict_inv,
         }
     return {"segment": seg, "n_rows": len(rows), "n_days": len(days),
             "first_day": days[0] if days else None, "last_day": days[-1] if days else None,
@@ -524,27 +582,29 @@ def selftest():
             rows.append({"d": f"2026-01-{d+1:02d}", "symbol": f"S{i:02d}", "f": sc[i], "m": sc[i],
                          "o": sc[i], "s": sc[i], "a": sc[i], "comp": sc[i], "excess": ex[i],
                          "regime": "TEST"})
-    idx_by_day = {}
-    for i, r in enumerate(rows):
-        idx_by_day.setdefault(r["d"], []).append(i)
-    ex_day = {d: np.array([rows[i]["excess"] for i in idxs]) for d, idxs in idx_by_day.items()}
-    daily = compute_daily(rows, idx_by_day, ex_day, ["f"])
+    seg = Segment("test", rows)
+    daily = seg.daily(["f"])
     assert len(daily) == days_n, f"合成面板应出 {days_n} 个截面日,出了 {len(daily)}"
     assert all(v > 0 for v in daily.values()), "分数=超额时,顶−底应全为正"
 
     # 2) 打乱后统计量应掉到 0 附近
-    sh = shuffle_cols(rows, ["f"], rng)
-    d2 = compute_daily(rows, idx_by_day, ex_day, ["f"], shuffled=sh)
+    sh = shuffle_cols(seg, ["f"], rng)
+    d2 = seg.daily(["f"], shuffled=sh)
     assert abs(float(np.mean(list(d2.values())))) < 0.02, "打乱后不应还留着挑选力"
 
-    # 3) shuffle_within 保留每日分布
+    # 3) shuffle_within 保留每日分布(逐日块打乱也必须保留)
     flat = [r["f"] for r in rows]
     grp = [r["d"] for r in rows]
     shv = shuffle_within(flat, grp, rng)
-    for d in idx_by_day:
-        a = sorted(float(rows[i]["f"]) for i in idx_by_day[d])
+    for (s, e, d) in seg.blocks:
+        a = sorted(float(rows[i]["f"]) for i in range(s, e))
         b = sorted(float(v) for v, g in zip(shv, grp) if g == d)
         assert a == b, "打乱必须保留每日分布"
+    shb = shuffle_cols(seg, ["f"], rng)[0]
+    for (s, e, d) in seg.blocks:
+        a = sorted(float(rows[i]["f"]) for i in range(s, e))
+        b = sorted(float(v) for v in shb[s:e])
+        assert a == b, "逐日块打乱必须保留当日分布"
 
     # 4) percentile_of 单调
     null = list(np.linspace(-1, 1, 101))
@@ -613,14 +673,21 @@ def cmd_run(force=False):
         out["segments"][seg] = run_segment(seg, rows, day_regime, SEED + 1000 * i)
         for arm, v in out["segments"][seg]["arms"].items():
             print(f"   {seg:9s} {arm:9s} full={v['full_mean_pct']} pct={v['null_percentile']} "
-                  f"verdict={v['verdict_has_selection']}", flush=True)
+                  f"verdict={v['verdict_has_selection']} inv={v['verdict_has_selection_inverse']}",
+                  flush=True)
+
+    # 每日统计量:段长的挪到 Mac 数据根,短的留在结果 JSON 里(便于逐日核对 Seth 的数)
+    daily_dump = {}
+    for seg, sv in out["segments"].items():
+        for arm, v in sv["arms"].items():
+            if len(v["daily_pp"]) > 60:
+                daily_dump[f"{seg}/{arm}"] = v.pop("daily_pp")
+    with open(DAILY_JSON, "w", encoding="utf-8") as f:
+        json.dump(daily_dump, f, ensure_ascii=False, indent=1)
 
     with open(SUMMARY_JSON, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
-    # 每日统计量(核对用)
-    with open(DAILY_JSON, "w", encoding="utf-8") as f:
-        json.dump({"ok": True}, f)
-    print("[run] wrote", SUMMARY_JSON)
+    print("[run] wrote", SUMMARY_JSON, "and", DAILY_JSON)
 
 
 def cmd_merge():
@@ -634,7 +701,9 @@ def cmd_merge():
         print(f"--- {seg}: {sv['n_rows']} rows / {sv['n_days']} days "
               f"({sv['first_day']} → {sv['last_day']})")
         for arm, v in sv["arms"].items():
-            print(f"  {arm:9s} full={v['full_mean_pct']:+.3f}pp  null_pct={v['null_percentile']}  "
+            fm = v["full_mean_pct"]
+            print(f"  {arm:9s} full={fm if fm is None else round(fm, 3)}pp  "
+                  f"null_pct={v['null_percentile']}  "
                   f"n_regime_same_and_pass={v['n_regimes_same_sign_and_passing']}  "
                   f"VERDICT={'有挑的信息' if v['verdict_has_selection'] else '没有'}")
 
