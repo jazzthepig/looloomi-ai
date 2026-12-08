@@ -46,7 +46,10 @@ FROZEN: dict[str, Frozen] = {f.book_id: f for f in (
     Frozen("dingge_paper", "dingge_paper_nav", "_dingge_paper_loop", "2026-10-20",
            f"{_RULING};07-15 起 −3.3%"),
     Frozen("fusion_paper", "fusion_paper_nav", "_fusion_paper_loop", "2026-10-20",
-           f"{_RULING};v2 09-19 → 10-13 −1.2%,全部是成本;v3 10-20 刚重开即冻结"),
+           f"{_RULING};v2 09-19 → 10-13 −1.2%,全部是成本;v3 10-20 刚重开即冻结",
+           # 12-08 量到:这两条只盯这本账 —— 跟踪循环冻结后 49 天每天照写「WARMING_UP / 探测器持续高位」
+           # (fusion_paper_lifecycle 2,138 行),ⓠ 覆盖循环天天以「没有 R64 NAV」拒绝,读起来像数据缺口。
+           also=("_fusion_paper_tracking_loop", "_fusion_paper_regime_track_loop")),
     Frozen("two_layer_paper", "two_layer_paper_nav", "_two_layer_paper_loop", "2026-10-20",
            f"{_RULING};07-22 起 ≈ 0(核心多数日子不触发,本就按设计退役)"),
 )}

@@ -540,7 +540,7 @@ async def _start_forward_record_loop():
 async def _hl_book_loop():
     """HL 4 币组合每日「只算不发」(S-413)。每小时看一眼,新日线收盘就补一行。
 
-    幂等:昨天那根已记录 ⇒ refused(没活干,不是故障)。决策日 Jev 失败 ⇒ ok=False 带原因,
+    幂等:昨天那根已记录 ⇒ ok + skipped(没活干;12-08 前记成 refused,与「数据没就绪」混在一起)。决策日 Jev 失败 ⇒ ok=False 带原因,
     下一轮重试。写入走 `supabase_upsert_table`(service role),表 `hl_book_daily`。
 
     A-408-2b (2026-10-02): wired `_record_loop_attempt` — refused sequence
@@ -5000,6 +5000,10 @@ async def _fusion_paper_tracking_loop():
 
 @app.on_event("startup")
 async def _start_fusion_paper_tracking_loop():
+    # 12-08:只盯 fusion paper 这本账(已冻结)⇒ 跟着冻结(frozen.py 的 also),解冻自动恢复
+    if await _frozen_skip("fusion_paper", "_fusion_paper_tracking_loop", "FUSION-TRACK",
+                          because="这条循环跟踪的是 fusion paper 的前向 NAV,而那本账已冻结 —— "):
+        return
     if os.environ.get("DISABLE_FUSION_TRACK", "").lower() not in ("1", "true", "yes"):
         _asyncio.create_task(_fusion_paper_tracking_loop())
         print("[FUSION-TRACK] ✅ daily R66 fusion-paper tracking loop scheduled")
@@ -5079,6 +5083,10 @@ async def _fusion_paper_regime_track_loop():
 
 @app.on_event("startup")
 async def _start_fusion_paper_regime_track_loop():
+    # 12-08:ⓠ 覆盖叠在 fusion paper 的 R64 NAV 上;那本账冻结 ⇒ 这条天天以「没有 R64 NAV」拒绝,读起来像数据缺口 —— 跟着冻结
+    if await _frozen_skip("fusion_paper", "_fusion_paper_regime_track_loop", "FUSION-REGIME",
+                          because="这条循环把 ⓠ 覆盖叠在 fusion paper 的 R64 NAV 上,而那本账已冻结 —— "):
+        return
     if os.environ.get("DISABLE_FUSION_REGIME", "").lower() not in ("1", "true", "yes"):
         _asyncio.create_task(_fusion_paper_regime_track_loop())
         print("[FUSION-REGIME] ✅ daily ⓠ regime override paper-track loop scheduled")

@@ -217,7 +217,9 @@ async def _read_recent(n: int = 3) -> list[dict]:
 
 
 async def run_once() -> dict[str, Any]:
-    """补齐到昨天那根已收盘日线。幂等:已记录且无需重试 ⇒ refused(没活干)。"""
+    """补齐到昨天那根已收盘日线。幂等:已记录且无需重试 ⇒ ok + skipped(没活干)。
+    12-08:原来回 refused —— 每天写完之后的 23 轮都记成「拒绝」,判活器里它和真拒绝(数据没就绪)长得一样;
+    「没事可做」按 `_iteration_result` 的约定是正常,不是拒绝。"""
     from paper_trading import hl_book as hb
     from src.api.store import supabase_upsert_table
 
@@ -227,7 +229,7 @@ async def run_once() -> dict[str, Any]:
     last_d = max(by_d) if by_d else None
     retry = last_d == target and by_d[target].get("is_decision") and by_d[target].get("jev_error")
     if last_d is not None and last_d >= target and not retry:
-        return {"ok": True, "refused": True, "reason": f"{target.date()} 已记录", "written": 0}
+        return {"ok": True, "refused": False, "skipped": True, "reason": f"{target.date()} 已记录(没活干)", "written": 0}
 
     px, fd, not_ready = await live_inputs(target)
     if not_ready:
