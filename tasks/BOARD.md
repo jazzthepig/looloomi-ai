@@ -19,6 +19,7 @@
 | open | T-436 | lane-a | S-916:Jazz 自己的 4 小时线两种进场单(低吸边界单 / 突破回踩确认单)× 状态四格 + 今天的匹配板 —— 只跑 Seth 写好的脚本 | docs/research/s916_results.json + s916_run.txt;卡 in_review,推 lane-a/T-436。先于手上别的卡。 | Jazz 的框架写着「回测只想测自己的规则」;他最常用的两种单在 4 小时线上从没量过 —— 台账里站住的形态都是日线、都是我们定义的。 |  |
 | open | T-472 | lane-a | 预注册检验:S-962 相似态概率在加密 20 天格是不是「反号」(反号信息 ≠ 零信息)—— 带自相关的零信号对照 + 前后两半同号,只用冻结的 S-962 内核,不搜参 | docs/research/T-472_reversal.md + T-472_reversal.json + 脚本(docs/research/t472_reversal.py);推 lane-a/T-472。Seth 合并时从 JSON 读 majors_20 的 ρ、零分布分位、两半 ρ 写进 verified。不改 src/,不改 CALIBRATION。 | S-962 只按 aggregate BSS + 强收缩判「没过」;分箱表显示加密 20 天尾箱斜率反向(majors_20 低箱 n32 命中 0.750 / 高箱 n73 命中 0.342),但重叠 20 天窗口使朴素 z 值严重高估。不检验 ⇒ 第 4 步风险台设计时不知道状态层是「没信息」还是「信息方向反了」。 |  |
 | open | T-474 | lane-b | 复核 S-967 等权基准:core_pit_ew_daily / ew_pit24 与 cap_btceth 是否照登记的规则算 —— 不改判、不改码,只报偏差 | docs/research/T-474_s967_review.md + 重建脚本(docs/research/t474_s967_rebuild.py)+ 结果 JSON;不改 src/、不改库。 | S-967 是对外的尺:每天写进决策记录(decision_day.real_money.benchmark),前向起点 12-04、之后 forward_lock 冻结 ⇒ 冻结前发现口径错还能改,冻结后只能另起新指数。 |  |
+| open | T-477 | lane-b | S-975 的随机倾斜本底扩到名册里另外三本 ② 书(tokenization_tilt / treatment_tilt / beta_plus_60w·60m)—— 是「会挑」还是「只是少配了 BTC」 | docs/research/T-477_selection_null.md + 脚本 docs/research/t477_selection_null.py(--selftest 用合成数据证明「真信号 ≥ 0.95、噪声不会」)+ results JSON;最后一段写清每本书的本底怎么搬进生产(给 Seth 的接线说明)。 | S-975 是 ② 层「会挑」的尺:12-01 → 05 ② 几本对 ① +6pp,全来自少配 BTC ⇒ 超额本身分不清「选得好」和「结构上偏离 BTC」。S-975 已给 cis_a1_u / fund_a1_u 两本装上这把尺;本卡把同样的尺装到名册里另外三本 ② 书上。 |  |
 | open | T-028 | seth | SKY 日线回填(替换已下架的 MKR 进代币化篮子) | 覆盖到昨天、≥365 天;之后篮子加 SKY 为新起点(旧记录留档) | SKY 只有 15 天(08-09→08-23),之后停更 |  |
 | open | T-032 | seth | M-189 的 4 级基准接进 hl_book_daily(先 fixed / vol-formula 两级;bandit、Jev Outter 另起) | 两臂前向在写;回放报告写进台账 | M-189 只有预注册,没有任何实现 |  |
 | open | T-054 | seth | GP 观察池动态化:阶段(观察 → 候选 → 配置)、入池日期、准入标准逐条、业绩从链上 / 对方数据实时取、评分按数据算、每个数标证据等级 | 不再有没有日期的手填业绩对外;GP 的阶段变化有历史可查 | 静态:vault.py 的 _VAULT_FUNDS(2 家),前端 08-19 起下架,但 MCP get_fund_portfolio 仍对 agent 返回这份数 |  |
@@ -477,4 +478,4 @@
 | dropped | T-026 | seth | fusion 账本:22 天只扣成本不记价格(ret ≡ −0.05%),state 表为空 | > 1(按价格记账,不再是常数) | 22 天 daily_return 全为 −0.00050,NAV 0.9990→0.9960 线性 |  |
 | dropped | T-074 | seth | 探索仓(5–30%,视市场风格):Jazz / agent 提交机会 → 当天按小仓位进 → 生命周期规则退出与做空 → 事后归因 | 第一笔纸面机会走完全流程;额度档位的规则写死在预注册里 | 没有探索仓;没有给 Jazz 的机会提交通道 |  |
 
-open 27 · claimed 8 · blocked 5 · in_review 4 · done 425 · dropped 5
+open 28 · claimed 8 · blocked 5 · in_review 4 · done 425 · dropped 5

@@ -1,0 +1,28 @@
+{
+  "id": "T-477",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-12-08",
+  "title": "S-975 的随机倾斜本底扩到名册里另外三本 ② 书(tokenization_tilt / treatment_tilt / beta_plus_60w·60m)—— 是「会挑」还是「只是少配了 BTC」",
+  "source": "Seth 12-08 派活。台账 S-975 登记(Seth · 高维线 2026-12-07 16:42 UTC)只覆盖 cis_a1_u 与 fund_a1_u;生产实现 = src/data/signals/cis_tilt.py 的 random_z_pct(S-975 接线:同一力度、同一底、同一节奏与成本,只把当天的信号在币之间打乱)。本卡照同一思路给另外三本 ② 书各写一个本底,定义写在报告开头、算之前,不扫参数。代码:src/data/signals/tokenization_tilt.py、treatment_tilt.py、beta_plus_momentum.py(60 日版)。",
+  "allowed_paths": [
+    "docs/research/",
+    "tasks/T-477.json"
+  ],
+  "forbidden_paths": [
+    "Shadow/",
+    "src/",
+    "migrations/",
+    "paper_trading/",
+    "PROJECT_STATE.md",
+    "PROJECT_STATE_LOG.md",
+    "githooks/",
+    "scripts/"
+  ],
+  "acceptance": {
+    "check": "① tokenization_tilt:随机 = 每个再平衡日从同一个可持有集合(面板 ∪ 篮子里当天有价的币)随机抽 7 个当篮子;② treatment_tilt:随机 = 同样个数的 1.5×/0.5× 标签在同一批币之间随机重排;③ beta_plus_60w/60m:随机 = 当天的动量分在币之间打乱、其余不动。每本:回放窗口(各自回放臂起点→最新)200 次、前向窗口(开账起)500 次,种子写死;报 pct_vs_random、随机 p05/p50/p95、实测超额(对 ①,与 /api/v1/proof/books 同口径)。判据沿用 S-975:回放 ≥ 0.95 才算「截面信息过了随机本底」,前向只描述。零分布/分位只用 src/data/evaluation/apparatus.py。数据只用 publishable key 能读的表(读不到就在报告里写读不到,不绕);不写任何生产表。",
+    "expect": "docs/research/T-477_selection_null.md + 脚本 docs/research/t477_selection_null.py(--selftest 用合成数据证明「真信号 ≥ 0.95、噪声不会」)+ results JSON;最后一段写清每本书的本底怎么搬进生产(给 Seth 的接线说明)。"
+  },
+  "prior_value": "S-975 是 ② 层「会挑」的尺:12-01 → 05 ② 几本对 ① +6pp,全来自少配 BTC ⇒ 超额本身分不清「选得好」和「结构上偏离 BTC」。S-975 已给 cis_a1_u / fund_a1_u 两本装上这把尺;本卡把同样的尺装到名册里另外三本 ② 书上。",
+  "notes": "2026-12-08 lane-b 第 1 段交付(上下文用尽被 guard 拦下,先降落;**卡保持 open**,下一轮续跑)。【问题 0】0a 三本都在名册 ② 层(面板内倾斜,不做空);本卡不加新仓、不改配置,只加一把尺。0b 读**截面**信息(同一天谁在篮子里/谁分利/谁动量分高),不是时序;随机本底就是把截面打乱后重跑同一段路。0c 不是老路:规则早已冻结在生产代码(S-427/S-711/S-961),不挑规则、不扫参数。尺沿用 S-975:回放 pct_vs_random ≥ 0.95 才算过了随机本底,前向只描述。【随机本底的定义(写于跑任何一次抽样之前)】tokenization:每个再平衡日从当天有真实收盘的「面板 ∪ 篮子」无放回抽 7 个当篮子;treatment:同一批币之间重排类别标签(pays1.5/keeps0.5/none1.0,各类个数不变);beta_plus_60:当天的动量分在当天合格币之间打乱,其余不动。次数回放 200 / 前向 500;种子 4771·4772·4773(回放)与 4781·4782·4783(前向)。读数:实测超额 = 账本总收益 − 同日程基准臂(tokenization/treatment 用 panel_hold;beta 用 panel_hold_60_w/m);分位用 apparatus.percentile_of,零分布用 apparatus.null_distribution(没有方差就报错)。基准对实际与全部抽样是同一个常数 ⇒ 基准的选择不改变分位;① 的超额在前向窗口另报(证据面口径)。【本轮实测:数据可得性审计(publishable key,2026-12-08)】读得到:treatment_tilt_daily(panel_hold 33 行 / treatment_tilt 33 行,2026-11-04→12-06);core_cap_daily(cap_a1_u 57 行 10-12→12-07、cap_a1 67 行 10-02→、ew_a0 67 行、cap_a05 67 行);treatment_daily(875 行/35 天,2026-11-02→12-06;首日 pays10·keeps6·none9,末日 pays12·keeps4·none9);ohlcv_daily·coingecko_pro_ohlc(33 币,**25 币首行 2025-08-26**、HYPE 08-27、ONDO 2024-01-18、PENDLE 2021-04-28、XRP 2019-12-31、NEAR 2020-09-29、INJ 2020-10-21;末日全 12-06);ohlcv_daily·binance_hist(24 币面板全可读,BTC/ETH 2017-08-17、ETC 2018-06-12;末日全 12-07)。读不到(不绕,只记):**tokenization_tilt_daily 与 beta_plus_daily 都是 HTTP 401 permission denied(anon 角色无 SELECT)**。计算不受影响(价格与生产函数读得到,可重算),受影响的只是「重算 vs 生产记账」的逐日核对(只有 treatment_tilt 能做)。由此定下的窗口(数据事实):tokenization 回放起点 = 面板 ∪ 篮子 28 币全部有真实收盘的第一天(2025-08-27)之后第一个每月 1 日 = 2025-09-01 → 2026-12-06(≈15 个月,14 个再平衡日;篮子与面板重叠 LINK·AAVE·UNI,另 4 个 ONDO·PENDLE·POLYX·HYPE);treatment **不存在**更长回放(信号只有 35 天),回放窗口 = 前向窗口 2026-11-04→12-06(33 天,6 个周一再平衡日)⇒ 判据只描述;beta_plus_60 回放起点 2021-01-01(与 S-959 的 β+ 回放同起点)→ 2026-12-07(≈5.9 年),前向起点 2026-12-02→12-07(仅 6 天)⇒ 前向分位必然没有信息。【本轮读数】**没有任何 pct_vs_random / 随机 p05·p50·p95 / 实测超额** —— 随机本底机制与抽样尚未跑;本轮唯一的实测量是上面的数据审计。【脚本现状】docs/research/t477_selection_null.py 已落(模块顶层 HOUSE_RULES 声明齐全),目前只有 --probe(数据可得性探针,上面的数字就是它跑出来的);--selftest / --run 尚未实现。**报告正文 docs/research/T-477_selection_null.md 未能写出**(被 guard 拦),本卡的 notes 就是它的正文,下一轮原样落成 .md。【接线方案(给 Seth;本轮未动生产代码)】三本账的生产代码都是「每次从起点整条重算、整条 upsert」,没有状态可丢 ⇒ 随机本底挂在同一次重算里,不新开调度者、不新写取数入口:(1) tokenization_tilt.run_once 用同一份 px、同一个 targets、同一个 run_nav,多跑 N 次「换篮子」,把 pct_vs_random / random_p50 写进 tokenization_tilt_daily 的一列或 S-975 那样的 selection_null_weekly;(2) treatment_tilt.run_once 的 classes_history 已把每天类别读出来 ⇒ 重排是纯函数,重排后重跑 targets+run_nav,写同一张表的一列;(3) beta_plus_60 的 compute_path 已算好 sig 与 hist ⇒ 重排 sig 的行(在合格币之间)后重跑 BPM._simulate,周频 7 份 ⇒ 一次抽样跑 7 条 _simulate(建议只在回放窗口跑,前向每周一次);(4) 证据面三本各加一行 vs_random,不改 excess_vs_core 的算法。要 Seth 拍板/授权:① 给 anon 角色那两张表的 SELECT(否则永远做不了核对);② treatment_daily 的历史要不要回填(有则 treatment 才有回放);③ 本卡不写任何生产表,要落列/建表请点头。【还差什么(下一轮)】随机本底机制三份 + --selftest(合成数据:真信号 ≥ 0.95、纯噪声多个种子都到不了 0.95)+ --run(回放 200 / 前向 500,种子按上)+ 结果 JSON + 报告 .md 落盘。两个坑:① treatment 的类别重排必须逐日重排(每个再平衡日一套),不是整段一套;② beta_plus 的动量分只能在当天合格币(≥180 天历史且当天有真实收盘)之间打乱,否则动量分被摊到不合格的币上,那不是「同一个力度」。情景文件 docs/research/scenarios/lane-b-T-477.json(4 条,1 条自动结算)。"
+}
