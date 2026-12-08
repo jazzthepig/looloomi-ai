@@ -610,12 +610,16 @@ def selftest() -> dict:
 
     噪声侧的判据用**聚合**,不是「每个种子都 < 0.95」:纯噪声下分位服从均匀分布,
     单个种子天然有 5% 的概率 ≥ 0.95(那是上尾,不是信号);9 个种子全 < 0.95 的失败率 ~30%。
-    聚合判据:27 个种子(3 机制 × 9)的中位数落在 [0.30,0.70]、均值落在 [0.35,0.65],
-    且每个机制里 ≥ 0.95 的种子 ≤ 2 个(9 个种子的纯噪声期望是 0.45 个)。
+    聚合判据(§Seth-1208h 第 4 条①;阈值一个数没动):
+      - **中位 / 均值在 27 个合并(3 机制 × 9 种子)上各判一次**:中位数 ∈ [0.30,0.70]、
+        均值 ∈ [0.35,0.65];
+      - **每机制只判 n(≥0.95) ≤ 2**(9 个种子的纯噪声期望是 0.45 个)。
+    (每机制各判一次中位/均值的做法已弃用:9 个样本的中位抽样误差 ±0.096,与被检验的
+     偏离同量级 ⇒ 那条判据按原构造分辨不了它要检验的东西。)
     """
     out: dict[str, Any] = {"cases": {}, "n_draws": SELFTEST_N,
                            "n_noise_seeds": SELFTEST_NOISE_SEEDS,
-                           "noise_criterion": "pooled median∈[0.30,0.70] & mean∈[0.35,0.65] & per-mech n(≥0.95)≤2",
+                           "noise_criterion": "pooled(27) median∈[0.30,0.70] & mean∈[0.35,0.65] (judged once) & per-mech n(≥0.95)≤2",
                            "null_version": "v2(§Seth-1208e:每次抽样一个固定置换、全程不变)",
                            "turnover_tol": SELFTEST_TURN_TOL,
                            "control": {}}
@@ -673,19 +677,25 @@ def selftest() -> dict:
             "signal_ok": bool(s is not None and s >= 0.95),
             "noise_median": c["noise_median"], "noise_mean": c["noise_mean"],
             "noise_n_ge_095": c["noise_n_ge_095"],
-            "noise_ok": bool(0.30 <= c["noise_median"] <= 0.70
-                             and 0.35 <= c["noise_mean"] <= 0.65
-                             and c["noise_n_ge_095"] <= 2),
+            # §Seth-1208h 第 4 条①:每机制只判 n(≥0.95)≤2;中位/均值在 27 个合并上判一次
+            "noise_ok": bool(c["noise_n_ge_095"] <= 2),
             "turnover_real": c["signal"].get("turnover_real"),
             "turnover_null_mean": c["signal"].get("turnover_null_mean"),
             "turnover_gap": gap,
             "turnover_ok": bool(gap is not None and gap <= SELFTEST_TURN_TOL),
         })
     parr = np.array(pooled, dtype=float)
-    out["pooled_noise"] = {"n": int(parr.size), "median": round(float(np.median(parr)), 4),
-                            "mean": round(float(parr.mean()), 4)}
+    p_median = float(np.median(parr))
+    p_mean = float(parr.mean())
+    pooled_noise_ok = bool(0.30 <= p_median <= 0.70 and 0.35 <= p_mean <= 0.65)
+    out["pooled_noise"] = {"n": int(parr.size), "median": round(p_median, 4),
+                            "mean": round(p_mean, 4),
+                            "median_ok": bool(0.30 <= p_median <= 0.70),
+                            "mean_ok": bool(0.35 <= p_mean <= 0.65),
+                            "ok": pooled_noise_ok}
     out["checks"] = checks
-    out["all_ok"] = all(c["signal_ok"] and c["noise_ok"] and c["turnover_ok"] for c in checks)
+    out["all_ok"] = bool(pooled_noise_ok
+                         and all(c["signal_ok"] and c["noise_ok"] and c["turnover_ok"] for c in checks))
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return out
 
