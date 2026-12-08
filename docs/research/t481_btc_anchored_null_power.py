@@ -122,7 +122,7 @@ def _out_dir() -> Path:
     for c in _OUT_CANDIDATES:
         try:
             c.mkdir(parents=True, exist_ok=True)
-            probe = c / ".w"
+            probe = c / f".w_{os.getpid()}"     # 带 pid:两个实例并发时探针不互相 unlink
             probe.write_text("x", encoding="utf-8")
             probe.unlink()
             return c
@@ -301,12 +301,14 @@ def _job(args: tuple) -> dict:
 
 
 # ── 跑 ────────────────────────────────────────────────────────────────────────
-def run_curve(nproc: int, only_bucket: int | None = None) -> dict:
+def run_curve(nproc: int, only_bucket: int | None = None,
+              only_arm: int | None = None) -> dict:
     out_dir = _out_dir()
     tasks: list[tuple] = []
     buckets = range(len(K_BUCKETS)) if only_bucket is None else [only_bucket]
+    arms = range(len(ARMS)) if only_arm is None else [only_arm]
     for bucket_i in buckets:
-        for arm_j in range(len(ARMS)):
+        for arm_j in arms:
             for n in range(SEEDS_PER_BUCKET):
                 mid = DRAWS_PER_SEED // 2
                 tasks.append(("curve", bucket_i, arm_j, n, DRAWS_PER_SEED, 0, mid))
@@ -537,7 +539,9 @@ def verdict_of(rep: dict) -> dict:
     entry = place.get("items", {}).get(take, {})
     k_star = entry.get("k_star")
     per_arm = {}
-    for arm, it in (entry.get("per_arm") or {}).items():
+    # 两臂的内插检验力在 placement["per_arm"] 里(按臂聚合),不在单个 item 里 ——
+    # 早前写成 entry.get("per_arm") ⇒ 恒空 ⇒ 判语永远落到「边界」兜底。
+    for arm, it in (place.get("per_arm") or {}).items():
         per_arm[arm] = it.get("power_interp")
     if k_star is None or not per_arm or any(v is None for v in per_arm.values()):
         return {"verdict": "边界", "branch": "border",
@@ -724,6 +728,8 @@ def write_report(rep: dict) -> None:
              f"种子 = `{w['seed_formula']}`")
     L.append(f"- 本底:{rep['null_version']};分位只用 `src/data/evaluation/apparatus.py`")
     L.append("")
+    L.append("## 第一半 · 检验:这把尺的检验力曲线")
+    L.append("")
     L.append("## ① 零信号档(k=0):本底自检")
     L.append("")
     L.append("| 臂 | 种子数 | 分位 ≥ 0.95 的种子 | 占比 | 二项 95% 区间 | 分位中位 | 分位最小 | KS p |")
@@ -771,6 +777,8 @@ def write_report(rep: dict) -> None:
         jex.append(f"{arm} {_fmt(st['actual_log_median']) if st else '—'}")
     L.append(f"- 两臂都 ≥ 0.80 的最小 k 档 = **{_fmt(jkv)}** · 该档实际对数超额中位(每 720 天):"
              + "; ".join(jex))
+    L.append("")
+    L.append("## 第二半 · 挖掘:用这条曲线看真实账本")
     L.append("")
     L.append("## ④ 把真实账本放到这条曲线上(T-480 的实测)")
     L.append("")
@@ -929,13 +937,14 @@ def selftest() -> dict:
         out["checks"]["seed_formula"]["expect"]
     # (g) 判据分支(用假读数跑一遍三条分支)
     def _fake(pw, pm):
+        # 形状照 merge() 真正产出的结果:per_arm 在 placement 层(按臂聚合),
+        # items[arm] 里只有该臂自己的 k_star / power_interp。
         rep = {"curve": {"arms": {a: {"0.0": {"power": 0.05, "power_ci95": [0.0, 0.15]}}
                                  for a in ("momentum_60d_w", "momentum_60d_m")}},
                "real_placement": {"taken": "no_2021/momentum_60d_m",
-                                  "items": {"no_2021/momentum_60d_m": {
-                                      "k_star": 0.0006,
-                                      "per_arm": {"momentum_60d_w": {"power_interp": pw},
-                                                  "momentum_60d_m": {"power_interp": pm}}}}}}
+                                  "items": {"no_2021/momentum_60d_m": {"k_star": 0.0006}},
+                                  "per_arm": {"momentum_60d_w": {"power_interp": pw},
+                                              "momentum_60d_m": {"power_interp": pm}}}}
         return verdict_of(rep)["branch"]
     out["checks"]["verdict_branches"] = {"visible": _fake(0.9, 0.85), "blind": _fake(0.4, 0.6),
                                          "border": _fake(0.6, 0.7),
@@ -958,6 +967,8 @@ def main() -> int:
     ap.add_argument("--report", action="store_true")
     ap.add_argument("--nproc", type=int, default=min(12, os.cpu_count() or 4))
     ap.add_argument("--bucket", type=int, default=None)
+    ap.add_argument("--arm", type=int, default=None,
+                    help="只跑某一臂(0=周频 1=月频);用于把两臂拆到两个进程里并行")
     args = ap.parse_args()
 
     if args.selftest:
@@ -966,7 +977,7 @@ def main() -> int:
     if args.bench:
         return _bench(args.nproc)
     if args.run:
-        run_curve(args.nproc, args.bucket)
+        run_curve(args.nproc, args.bucket, args.arm)
         run_regress(args.nproc)
         print("[t481] --merge 出结果 JSON 与报告", flush=True)
         return 0
