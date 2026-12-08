@@ -1,0 +1,94 @@
+{
+ "ok": true,
+ "window": [
+  "2023-06-01",
+  "2026-12-06"
+ ],
+ "n_days": 1285,
+ "design_check": {
+  "episodes": [
+   {
+    "start": "2024-03-19",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2024-04-30",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2024-06-24",
+    "jolt_within_5d": true
+   },
+   {
+    "start": "2024-08-04",
+    "jolt_within_5d": true
+   },
+   {
+    "start": "2024-09-06",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2025-03-09",
+    "jolt_within_5d": true
+   },
+   {
+    "start": "2025-04-08",
+    "jolt_within_5d": true
+   },
+   {
+    "start": "2025-10-17",
+    "jolt_within_5d": true
+   },
+   {
+    "start": "2025-11-16",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2026-01-31",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2026-06-02",
+    "jolt_within_5d": false
+   },
+   {
+    "start": "2026-11-13",
+    "jolt_within_5d": false
+   }
+  ],
+  "P1_share_of_episodes_lit": 0.4167,
+  "P1_expected": ">= 0.80",
+  "P2_share_of_days_in_jolt": 0.0646,
+  "P2_expected": "<= 0.08"
+ },
+ "S974b_cause_then_reflection": {
+  "n_signals": 52,
+  "n_scored": 52,
+  "cond": 0.4423,
+  "base": 0.3208,
+  "p_shift": 0.014,
+  "halves_diff": [
+   0.1321,
+   0.1176
+  ],
+  "pass": true
+ },
+ "reverse_reflection_then_cause": {
+  "n_signals": 35,
+  "n_scored": 34,
+  "cond": 0.7059,
+  "base": 0.5192,
+  "p_shift": 0.004,
+  "halves_diff": [
+   0.2158,
+   0.152
+  ],
+  "pass": true
+ },
+ "exploratory": {
+  "core_10d_after_cause_jolt": -0.0008,
+  "core_10d_all_days": 0.007,
+  "n": 52
+ },
+ "verdict_S974b": "pass"
+}

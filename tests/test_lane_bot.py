@@ -376,9 +376,12 @@ def test_landing_guard_forces_a_landing_before_context_overflow(tmp_path, monkey
     assert est_tokens("x" * 1000) < 100 and 1000 <= est_tokens("中" * 1000) <= 1200, "中文按字算,英文按词算"
     assert est_tokens(json.dumps({"close": 81234.5, "d": "2026-11-02"})) > 15, "数字与 JSON 标点按半个 token"
     assert 0 < transcript_chars(str(t)) <= 1200 and transcript_chars(str(tmp_path / "nope")) == 0
-    # 每个 lane 的阈值由 lane_bot 按 lanes.json 的 ctx_tokens 给钩子(a / b 115k,c 150k)
+    # 每个 lane 的阈值由 lane_bot 按 lanes.json 的 ctx_tokens 给钩子(12-08 起 a / b 95k,c 125k:12-07 / 08 六轮五轮溢出,
+    # 溢出时估算 134k / 147k / 182k —— 硬阈值之后的降落阶段还要 25k+,阈值要落在实测溢出下限(a / b 115k,c 151k)之下留出余量)
     cfg_ = load_config()
-    assert cfg_["lanes"]["lane-c"]["ctx_tokens"] > cfg_["lanes"]["lane-a"]["ctx_tokens"] == 115_000
+    assert cfg_["lanes"]["lane-c"]["ctx_tokens"] > cfg_["lanes"]["lane-a"]["ctx_tokens"] == 95_000
+    assert all(0.95 * v["ctx_tokens"] < (151_000 if k == "lane-c" else 115_000) for k, v in cfg_["lanes"].items()), \
+        "硬阈值必须低于实测溢出下限"
     assert "LANE_CTX_SOFT=str(int(ctx * 0.80))" in (ROOT / "scripts/lane_bot/lane_bot.py").read_text(encoding="utf-8")
     # 长文件整读拦;带 limit 放
     big = tmp_path / "big.py"
