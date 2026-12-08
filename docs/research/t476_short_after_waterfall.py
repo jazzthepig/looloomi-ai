@@ -234,7 +234,11 @@ def simulate(arr: dict, sig_i: int, stop: float) -> dict | None:
 
     开盘 ≥ stop ⇒「开盘即失效、未成交」单列计数、不进 R(§Seth-1206b ②)。
     中途 high ≥ stop ⇒ 被打掉,R = −1(预注册口径);跳空越过的那几张单列计数。
-    否则到期(信号日 + 28 天)收盘出场。不止盈、不移保本。"""
+    否则到期(信号日 + 28 天)收盘出场。不止盈、不移保本。
+
+    **未到期票(§Seth-1208c ①)**:到期日那根日线不在数据里(信号日 + 28 天 > 最后一根日线)
+    且还没被打掉 ⇒ 记 `open`:**单列计数,`r = None`,不进 R / 胜率 / 分母**。
+    没到期的票不许当已结算 —— 已被打掉的照旧算 −1(那笔已经平了,到期与否无关)。"""
     bars, dates = arr["bars"], arr["dates"]
     i = sig_i + 1
     if i >= len(bars):
@@ -251,13 +255,21 @@ def simulate(arr: dict, sig_i: int, stop: float) -> dict | None:
         last = j
         if bars[j]["high"] >= stop:
             gap = bool(j > i and bars[j]["open"] >= stop)
-            return {"void": False, "entry": entry, "stop": stop, "exit": stop, "r": -1.0,
-                    "exit_d": bars[j]["d"], "stopped": True,
+            return {"void": False, "open": False, "entry": entry, "stop": stop, "exit": stop,
+                    "r": -1.0, "exit_d": bars[j]["d"], "stopped": True,
                     "days_to_stop": (dates[j] - dates[i]).days, "gap": gap}
+    if dates[-1] < end_d:
+        # 到期日那根日线不在数据里 ⇒ 票还没到期(§Seth-1208c ①)
+        px = bars[last]["close"]
+        return {"void": False, "open": True, "entry": entry, "stop": stop, "exit": None,
+                "r": None, "exit_d": None, "stopped": False, "days_to_stop": None, "gap": False,
+                "last_seen_d": bars[last]["d"], "last_px": px,
+                "float_r": (entry - px) / risk}
     exit_px = bars[last]["close"]
-    return {"void": False, "entry": entry, "stop": stop, "exit": exit_px,
+    return {"void": False, "open": False, "entry": entry, "stop": stop, "exit": exit_px,
             "r": (entry - exit_px) / risk, "exit_d": bars[last]["d"], "stopped": False,
-            "days_to_stop": None, "gap": False}
+            "days_to_stop": None, "gap": False, "gap_exit": dates[last] != end_d,
+            "last_seen_d": bars[last]["d"], "last_px": exit_px}
 
 
 def make_tickets(arr: dict, variant: str, panel: dict) -> list[dict]:
@@ -304,6 +316,7 @@ def attach(arr: dict, tickets: list[dict]) -> list[dict]:
         sim = simulate(arr, i, tk["stop"])
         rec["sim"] = sim
         rec["void"] = bool(sim and sim.get("void"))
+        rec["open"] = bool(sim and sim.get("open"))
         rec["drop7"] = (arr["closes"][i] / arr["closes"][i - 7] - 1.0) if i >= 7 else None
         if i + 1 < len(arr["bars"]):
             rec["entry_d"] = arr["bars"][i + 1]["d"]
