@@ -1,0 +1,45 @@
+{
+  "id": "T-481",
+  "title": "BTC 锚定随机本底的检验力曲线:世界接近真实面板(24 币 / ≥ 720 个交易日),信号强度分档,量出「多大的信号这把尺才看得见」",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-08",
+  "source": "seth 12-08 定时评审轮派活;T-480 已合并 fe9ef3ab(判语「BTC 权重对齐后仍过随机本底」),但 ⑥ 埋信号条没过(12 个种子里周频 9 个、月频 8 个 ≥ 0.95;合成世界 10 币 / 120 个交易日 / 每种子 60 次抽样)。lane-c 的解释是「检验力不足」—— 这是假设,没量过。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-08T18:40:44Z",
+  "acceptance": {
+    "check": "python3 docs/research/t481_btc_anchored_null_power.py --selftest 然后 --run(长跑放后台 nohup,产物落 /Volumes/CometCloudAI/cometcloud-local/research/t481/,再 --merge 出结果 JSON)。可以 import 自己的 t480 / t479 脚本;不 import lane-b 的脚本。账本走生产函数(src/data/signals/beta_plus_momentum.py 的 combo_signal_60 / tilt_targets / _simulate),本底 = T-480 的 BTC 锚定固定置换,零分布 / 分位只用 src/data/evaluation/apparatus.py。合成世界:24 币(其中一枚当 BTC 锚)· 历史 180 天 + 交易 ≥ 720 天 · 日噪声 0.03 · 成本 10bp · 周频与月频两臂。信号强度 = 每天按上一日分数的截面排名给的漂移(最高名 +k、最低名 −k、中间线性),k 分 5 档:0(零信号)/ 0.0005 / 0.001 / 0.002 / 0.004 每日;每档每臂 ≥ 24 个种子、每种子 ≥ 200 次抽样;种子写死(档 i 臂 j 种子 = 481000 + 1000·i + 100·j + n)。**不读库、不写任何生产表、不改 src/。**",
+    "expect": "报告 docs/research/T-481_btc_anchored_null_power.md(检验 / 挖掘两半)+ 结果 JSON,逐条给数:① 零信号档(k=0)每臂:分位 ≥ 0.95 的种子占比(期望 0.05)与二项 95% 区间、分位对均匀分布 KS p;② 每个 k 档每臂:检验力 = 分位 ≥ 0.95 的种子占比(带二项区间)、分位中位与最小值、实际臂对数超额(合成账本对合成基准)的中位;③ 最小可见强度:检验力第一次 ≥ 0.80 的 k 档,以及那一档的对数超额中位折成「每 720 个交易日」;④ 把真实账本放到这条曲线上:T-480 的实际对数超额折成每 720 天(整窗 周 0.663840 / 月 0.740754 ÷ 2167 × 720;2022 起 0.439951 / 0.317887 ÷ 1802 × 720)各落在哪两档之间、对应检验力多少(线性内插,写明是内插);⑤ 换手 gap 每档最大 / 中位(> 20% 的种子单列);⑥ 用同一脚本、同一 k=0.004,把世界缩回 T-480 阶段 S 的大小(10 币 / 120 天 / 60 次抽样,12 个种子)复现一次 —— 检验力应落在 T-480 实测的 9 / 12、8 / 12 附近(各自二项区间内),落不进就先报、停,说明两个合成世界哪里不同。判语在跑之前写死(取 ④ 里最小的那个真实量级,即月频 2022 起):该量级处内插检验力两臂都 ≥ 0.80 ⇒「这把尺在本账量级的信号上看得见 —— T-480 ⑥ 的缺口来自合成世界太短」;任一臂 < 0.50 ⇒「这把尺在本账量级上检验力不足 —— 自检不能给 T-480 的分位背书」;其间 ⇒「边界」;另:① 任一臂零信号占比的二项区间下沿 > 0.10 ⇒「本底偏松」,优先于以上三档、先报。哪一档都不改规则、不改生产、不回头改 T-480 的判语。脚本顶层声明 HOUSE_RULES;情景文件 docs/research/scenarios/lane-c-T-481.json(≥ 3 条,写在看到读数之前,其中至少一条是「最小可见强度落在哪一档」)。"
+  },
+  "prior_value": "T-480 阶段 S(10 币 / 历史 180 + 交易 120 天 / 每种子 60 次抽样):零信号 40 个种子 KS p 0.606 / 0.242、≥ 0.95 的种子 1 / 3;埋信号(漂移 0.004 / 日 对噪声 0.03 / 日)12 个种子里周频 9、月频 8 个 ≥ 0.95(最小 0.867 / 0.75)。这把尺的检验力从没按信号强度量过。",
+  "depends_on": [
+    "T-480"
+  ],
+  "allowed_paths": [
+    "docs/research/t481_btc_anchored_null_power.py",
+    "docs/research/T-481_btc_anchored_null_power.md",
+    "docs/research/T-481_btc_anchored_null_power_results.json",
+    "docs/research/scenarios/lane-c-T-481.json",
+    "tasks/T-481.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t481_btc_anchored_null_power.py",
+    "docs/research/T-481_btc_anchored_null_power.md",
+    "docs/research/T-481_btc_anchored_null_power_results.json",
+    "docs/research/scenarios/lane-c-T-481.json"
+  ],
+  "notes": "Seth 派活备注:先切新分支 `git fetch origin && git switch -c lane-c/T-481 origin/main`。算力预估:周频 720 天一次抽样约 0.2 s ⇒ 5 档 × 24 种子 × 200 次 ≈ 24,000 次 ≈ 80 分钟(8 进程更短),必须后台跑、分档落盘、可续跑。T-480 报告里「T-479 偏保守」的方向是反的(新本底更严),本卡报告里不要再沿用。",
+  "verified": null
+}
