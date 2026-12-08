@@ -184,3 +184,56 @@ class TestCanonicalRoute:
                 f"{module_path} does not route through canonical view or "
                 f"_ohlcv_close_at — re-introducing OPEN RISK #6"
             )
+
+
+# ── 12-08:两条腿同源(S-241 的规矩对,执行错了)──────────────────────────────
+def _run_tracker(monkeypatch, pending, closes):
+    """closes: {(symbol, 'YYYY-MM-DD'): close} —— 假的 canonical 读;记下每一次 patch。"""
+    from src.data.signals import outcome_tracker as ot
+    patches: list[tuple[int, dict]] = []
+
+    async def fake_pending(client, limit):
+        return pending
+
+    async def fake_close(client, symbol, target, window_days=4):
+        return closes.get((symbol.upper(), target.date().isoformat()))
+
+    async def fake_patch(client, row_id, data):
+        patches.append((row_id, data))
+        return True
+
+    monkeypatch.setattr(ot, "_SB_URL", "https://example.supabase.co")
+    monkeypatch.setattr(ot, "_SB_KEY", "k")
+    monkeypatch.setattr(ot, "_sb_get_pending", fake_pending)
+    monkeypatch.setattr(ot, "_ohlcv_close_at", fake_close)
+    monkeypatch.setattr(ot, "_sb_patch", fake_patch)
+    asyncio.run(ot.run_outcome_tracker(dry_run=False, limit=10))
+    return dict(patches)
+
+
+def test_logged_entry_is_repriced_from_the_exit_source_not_marked_cross_source(monkeypatch):
+    pending = [{"id": 1, "symbol": "SOL", "asset_class": "crypto", "entry_price": 150.0,
+                "signal_date": "2026-09-01T00:00:00+00:00", "signal": "OUTPERFORM"},
+               {"id": 2, "symbol": "AVAX", "asset_class": "crypto", "entry_price": 30.0,
+                "signal_date": "2026-09-01T00:00:00+00:00", "signal": "OUTPERFORM"}]
+    closes = {("SOL", "2026-09-01"): 100.0, ("SOL", "2026-10-01"): 120.0,
+              ("BTC", "2026-09-01"): 50_000.0, ("BTC", "2026-10-01"): 55_000.0,
+              ("AVAX", "2026-10-01"): 25.0}                        # AVAX:有出口、没有入口那天的收盘
+    p = _run_tracker(monkeypatch, pending, closes)
+    sol = p[1]
+    assert sol["outcome_source"] == "ohlcv_daily:vs_BTC;entry=close@signal_date", sol["outcome_source"]
+    assert abs(sol["return_pct_30d"] - 20.0) < 1e-9 and abs(sol["alpha_30d"] - 10.0) < 1e-9, "收益用同源的入口(100),不是落库价(150)"
+    assert "entry_price" not in sol, "落库的 entry_price 原样保留"
+    from src.data.signals.track_record import classify_source
+    assert classify_source(sol["outcome_source"])[0] == "trusted"
+    avax = p[2]
+    assert avax["outcome_30d"] == "UNMEASURABLE" and avax["outcome_source"].startswith("unpaired:")
+    assert not avax["outcome_source"].startswith("cross_source"), "同源取不到 ≠ 跨源;也不会被反复重取"
+
+
+def test_rows_wrongly_marked_cross_source_are_queued_again():
+    import inspect
+    from src.data.signals import outcome_tracker as ot
+    src = inspect.getsource(ot._sb_get_pending)
+    assert "RETRY_SOURCE_PREFIX" in src and "outcome_30d.is.null" in src
+    assert ot.RETRY_SOURCE_PREFIX == "cross_source:signal_entry_price"

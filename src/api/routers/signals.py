@@ -927,7 +927,9 @@ async def assemble_briefing(symbol: str = None) -> dict:
 
     # ── Tracked Calls (our own directional calls + honest outcomes) ──
     _sym = {"symbol": f"eq.{symbol.upper()}"} if symbol else {}
-    closed_rows = await _sb_query(_SB_TABLE, {"exit_date": "not.is.null", "order": "signal_date.desc", "limit": "300", **_sym,
+    # 12-08:准确率数的是「30 天结算了的」,不是「退出了的」—— 原来只数 exit_date 非空的行,而退出多半是降级,
+    # 等于只数后来变坏的那些(还在场的 97 条超期信号一条都不进分母)。
+    closed_rows = await _sb_query(_SB_TABLE, {"alpha_30d": "not.is.null", "order": "signal_date.desc", "limit": "300", **_sym,
         "select": "id,symbol,grade,signal,macro_regime,signal_date,alpha_30d"})
     open_rows = await _sb_query(_SB_TABLE, {"exit_date": "is.null", "order": "signal_date.desc", "limit": "12", **_sym,
         "select": "id,symbol,grade,signal,macro_regime,signal_date"})

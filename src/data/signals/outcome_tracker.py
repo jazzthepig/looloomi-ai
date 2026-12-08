@@ -91,8 +91,23 @@ def _sb_headers(write: bool = False) -> dict:
     return h
 
 
+#: 12-08:08-18 → 12-08 被错记成跨源的行(入口 = 落库价、出口 = ohlcv_daily)重新排进待结算 —— 同源重取后能结的就结。
+RETRY_SOURCE_PREFIX = "cross_source:signal_entry_price"
+
+
+async def _price_from(client: httpx.AsyncClient, source: str, sym: str, when: datetime, age_days: float) -> float | None:
+    """同一个源在 `when` 的收盘 —— 给入口配对用(S-241:收益的两条腿必须同源)。"""
+    if source == "ohlcv_daily":
+        return await _ohlcv_close_at(client, sym, when)
+    if source == "yfinance":
+        return await asyncio.to_thread(_tradfi_price_at_sync, sym, when)
+    if source == "coingecko":
+        return await _crypto_price_at(sym, when, age_days)
+    return None
+
+
 async def _sb_get_pending(client: httpx.AsyncClient, limit: int) -> list:
-    """Signals aged >= lookback with no outcome yet."""
+    """Signals aged >= lookback with no outcome yet —— 加上被错记成跨源、等同源重取的行(RETRY_SOURCE_PREFIX)。"""
     if not _SB_URL or not _SB_KEY:
         return []
     cutoff = (datetime.now(timezone.utc) - timedelta(days=OUTCOME_LOOKBACK_DAYS)).isoformat()
@@ -100,7 +115,7 @@ async def _sb_get_pending(client: httpx.AsyncClient, limit: int) -> list:
         resp = await client.get(
             f"{_SB_URL}/rest/v1/{_SB_TABLE}",
             params={
-                "outcome_30d": "is.null",
+                "or": f"(outcome_30d.is.null,outcome_source.like.{RETRY_SOURCE_PREFIX}*)",
                 "signal_date": f"lt.{cutoff}",
                 # entry_price no longer required — we backfill it from ohlcv_daily below
                 "order": "signal_date.asc",
@@ -431,20 +446,31 @@ async def run_outcome_tracker(dry_run: bool = False, limit: int = 500) -> dict:
             #
             # 这条收益进 `signal_outcomes` → IC 链 → CIS 权重。**一个拼接出来的
             # 数字在这里不会报错,只会变成一个略微不同的权重,然后被用在每一个资产上。**
+            #
+            # 12-08:上面这条规矩对,执行错了 —— 只要信号落库时带了 entry_price(几乎全部都带),入口就是
+            # `signal_entry_price`、出口是 `ohlcv_daily`,永远不同源 ⇒ 08-18 起每一条都记成 UNMEASURABLE
+            # (到 12-08 共 ~260 条),公开信号流的「已验证准确率」停在 5–8 月的 79 条上。
+            # 正确的做法是**两条腿取同一个源**:入口按出口的源、在 signal_date 重新取价(落库的 entry_price 原样保留);
+            # 同源取不到才不结算,记 `unpaired:`(不再是 cross_source,也不会被反复重取)。
+            repriced = False
             if entry_source and source and entry_source != source:
-                if not dry_run:
-                    await _sb_patch(client, sid, {
-                        "outcome_30d": "UNMEASURABLE",
-                        "return_pct_30d": None,
-                        "price_at_30d": None,
-                        "outcome_source": f"cross_source:{entry_source}->{source}",
-                        "outcome_at": started.isoformat(),
-                    })
-                    counts["updated"] += 1
-                counts["no_data"] = counts.get("no_data", 0) + 1
-                results.append({"id": sid, "symbol": sym, "outcome": "UNMEASURABLE",
-                                "reason": f"cross-source return {entry_source}->{source}"})
-                continue
+                e2 = await _price_from(client, source, sym, sig_dt, age_days)
+                if e2 and e2 > 0:
+                    entry, entry_source, repriced = e2, source, True
+                else:
+                    if not dry_run:
+                        await _sb_patch(client, sid, {
+                            "outcome_30d": "UNMEASURABLE",
+                            "return_pct_30d": None,
+                            "price_at_30d": None,
+                            "outcome_source": f"unpaired:{source}@signal_date_missing",
+                            "outcome_at": started.isoformat(),
+                        })
+                        counts["updated"] += 1
+                    counts["no_data"] = counts.get("no_data", 0) + 1
+                    results.append({"id": sid, "symbol": sym, "outcome": "UNMEASURABLE",
+                                    "reason": f"no {source} close at signal_date to pair with the {source} exit"})
+                    continue
 
             ret = (price - entry) / entry   # absolute 30d return (kept for reference)
 
@@ -453,15 +479,24 @@ async def run_outcome_tracker(dry_run: bool = False, limit: int = 500) -> dict:
             alpha = None
             bench_ret = None
             if bench_sym != sym:   # don't benchmark BTC against itself
-                b_entry = await _bench_price(client, bench_sym, sig_dt, age_days, bench_cache)
-                b_exit  = await _bench_price(client, bench_sym, target, age_days, bench_cache)
+                if source == "ohlcv_daily":               # 12-08:基准的两条腿也同源(不在中途换到外部源)
+                    b_entry = await _ohlcv_close_at(client, bench_sym, sig_dt)
+                    b_exit = await _ohlcv_close_at(client, bench_sym, target)
+                else:
+                    b_entry = await _bench_price(client, bench_sym, sig_dt, age_days, bench_cache)
+                    b_exit  = await _bench_price(client, bench_sym, target, age_days, bench_cache)
                 if b_entry and b_exit and b_entry > 0:
                     bench_ret = (b_exit - b_entry) / b_entry
                     alpha = ret - bench_ret
 
             if alpha is not None:
                 outcome = _classify_alpha(alpha)          # relative: outperformed peer?
-                outcome_basis = f"{entry_source or '?'}->{source}:vs_{bench_sym}"
+                # 同源 ⇒ 用单源写法 `<源>:vs_<基准>`(track_record 的可信前缀就是 `ohlcv_daily:`);
+                # 12-08 前写成 `ohlcv_daily->ohlcv_daily:vs_SPY`,被 track_record 判成「未声明的价源」
+                outcome_basis = (f"{source}:vs_{bench_sym}" if entry_source == source
+                                 else f"{entry_source or '?'}->{source}:vs_{bench_sym}")
+                if repriced:
+                    outcome_basis += ";entry=close@signal_date"
             else:
                 outcome = _classify(ret)                  # fallback: absolute (BTC itself / no bench data)
                 outcome_basis = f"{source}:absolute"
