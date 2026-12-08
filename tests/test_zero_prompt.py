@@ -99,3 +99,13 @@ def test_a_jolting_field_prompts_once_per_episode_and_names_what_moved():
     assert Z.fresh(nxt, dt.date(2026, 12, 5), {("-", "field_jolt", "all:2026-12-03")}) == [], "发过就不再发"
     assert Z.field_prompts(rows, dt.date(2026, 12, 6), SHORT) == [], "那一天没有读数 ⇒ 不提醒(不拿旧的顶)"
     assert Z.field_prompts([_shift("2026-12-06", "moving", p5=0.9)], dt.date(2026, 12, 6), None) == []
+
+
+def test_a_jolt_pushed_by_one_dimension_says_so():
+    """12-08(S-974 补注):12-07 的因子维「剧烈」58% 的速度平方来自一个坏的 GDELT 值。提醒照发,但写明是一维推的。"""
+    one = dict(_shift("2026-12-07", "jolt", "jolt", p5=0.99, pc5=0.98, pr5=0.97),
+               speeds={"cause_5": {"v": 1.95, "p": 0.98, "top1": 0.58, "top1_key": "pol:conflict"},
+                       "all_5": {"v": 1.8, "p": 0.99, "top1": 0.2, "top1_key": "pol:conflict"}})
+    ps = {p["key"]: p["text"] for p in Z.field_prompts([one], dt.date(2026, 12, 7), None)}
+    assert "58% 来自一个维度(冲突强度)" in ps["cause:2026-12-07"]
+    assert "来自一个维度" not in ps["all:2026-12-07"], "全场 20% ⇒ 不提示"

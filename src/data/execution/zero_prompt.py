@@ -27,6 +27,8 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any, Iterable, Optional
 
+from src.data.state.state_shift import TOP1_WARN
+
 TABLE = "zero_prompts"
 WRITES_TABLES = (TABLE,)
 WRITES_COLUMNS = {"zero_prompts": ("d", "kind", "key", "text", "sent")}
@@ -147,12 +149,19 @@ def field_prompts(rows: list[dict], d: dt.date, call: Optional[dict]) -> list[di
         last = rows[-1]
         movers = "、".join(f"{m.get('zh')} {float(m.get('z') or 0):+.1f}z" for m in (last.get("movers") or [])[:3])
         pct = last.get("p5") if space == "all" else last.get("pc5")
+        conc = ((last.get("speeds") or {}).get(f"{space}_5") or {})
+        single = ""
+        if (conc.get("top1") or 0) >= TOP1_WARN:
+            from src.data.state.state_shift import LABEL
+            k = conc.get("top1_key") or ""
+            single = (f"注意:这一段速度的 {float(conc['top1']) * 100:.0f}% 来自一个维度({LABEL.get(k, (k, k))[1]})"
+                      f"—— 先看这一维的数可不可信,再看场。")
         state = (call or {}).get("state") or "on"
         who = (f"你生效的 ⓪ 是 {state}(到期 {str(call.get('expires_at'))[:10]})" if call
                else "你没有生效的签名判断(风险台按清单)")
         text = (f"⓪ 提醒 · {word}在剧烈移动:{str(last['d'])[:10]} 5 天速度在自己历史的 {float(pct or 0) * 100:.0f} 分位"
                 f"(全场 {float(last.get('p5') or 0) * 100:.0f} / 因子维 {float(last.get('pc5') or 0) * 100:.0f} / "
-                f"反射维 {float(last.get('pr5') or 0) * 100:.0f});动得最多:{movers or '—'}。"
+                f"反射维 {float(last.get('pr5') or 0) * 100:.0f});动得最多:{movers or '—'}。{single}"
                 f"这一段从 {str(start)[:10]} 起。{who}。地震仪,不是预报(S-974);要重判:\n"
                 f"{CMD} brief   (先看)\n{CMD} off --note \"场在剧烈移动\"   (不加新风险)")
         out.append({"kind": "field_jolt", "key": f"{space}:{str(start)[:10]}", "text": text})
@@ -211,7 +220,7 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         prompts.append(p)
     try:                                           # S-974:场在剧烈移动 ⇒ 一段一条;读不到只少这一类
         from src.data.state.state_shift import TABLE as ST
-        prompts += field_prompts(await _read_all(ST, {"select": "d,state,cause_state,p5,pc5,pr5,movers",
+        prompts += field_prompts(await _read_all(ST, {"select": "d,state,cause_state,p5,pc5,pr5,movers,speeds",
                                                       "d": f"gte.{(d - dt.timedelta(days=10)).isoformat()}", "order": "d.asc"}),
                                  d, call)
     except Exception:                              # noqa: BLE001

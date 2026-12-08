@@ -55,6 +55,9 @@ ZCAP = 8.0
 MIN_SHARE = 0.7
 JOLT, MOVING = 0.95, 0.80
 TOP_N = 5
+#: 12-08(S-974 补注):12-07 的「因子维剧烈」有 58% 的速度平方来自一维(一个坏的 GDELT 值,+8.0z)。
+#: 速度的平方里最大一维的占比 ≥ 这个数 ⇒ 读数与提醒都写明「是一个维度推出来的」—— 只描述,不改档。
+TOP1_WARN = 1 / 3
 #: 最新一天的键覆盖低于这个比例 ⇒ 等到 d + 1 12:00 UTC 再写
 COVER_OK = 0.9
 WAIT_UNTIL_H = 12
@@ -192,6 +195,11 @@ def shift_series(rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
                     bisect.insort(past, v)                 # 当天的速度在算完当天的分位之后才进历史
                 rec["speeds"][f"{space}_{h}"] = {"v": None if v is None else round(v, 4),
                                                  "p": None if p is None else round(p, 4)}
+                if h == 5 and v is not None:               # 12-08:只描述,不改档 —— 速度的平方里最大的一维占多少
+                    ss_ = sum(q * q for q in zs)
+                    kk = max((k for k in keys if k in z[h]), key=lambda k: z[h][k] * z[h][k])
+                    rec["speeds"][f"{space}_{h}"].update({"top1": round(z[h][kk] ** 2 / ss_, 3) if ss_ > 0 else None,
+                                                          "top1_key": kk})
         sp = rec["speeds"]
         rec["v5"], rec["p5"] = sp["all_5"]["v"], sp["all_5"]["p"]
         rec["pc5"], rec["pr5"] = sp["cause_5"]["p"], sp["reflect_5"]["p"]
