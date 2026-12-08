@@ -1,17 +1,27 @@
 {
   "author": "lane-b",
+  "note": "2026-12-08 第 4 段改写:本底 v2(每次抽样一个固定置换、全程不变,§Seth-1208e)之后重新盲预测 —— T-477-2 的 anon 授权已由 §Seth-1208d 给(401 已解),换成 v2 下的判据预测;其余条目保留。",
   "entries": [
     {"id": "T-477-1", "scenario": "treatment_tilt 的回放窗口",
      "statement": "treatment_daily 在 2026-11-02 之前没有行 ⇒ treatment_tilt 不存在比前向(2026-11-04 起)更长的回放窗口,回放分位判不了",
      "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.9, "horizon_d": "2026-12-11"},
-    {"id": "T-477-2", "scenario": "两本账的记账表授权",
-     "statement": "tokenization_tilt_daily 与 beta_plus_daily 对 publishable key 仍返回 401(anon 角色无 SELECT)⇒ 这两本做不了「重算 vs 生产记账」的逐日核对",
-     "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.85, "horizon_d": "2026-12-11"},
+    {"id": "T-477-2", "scenario": "v2 本底下的噪声判据",
+     "statement": "本底 v2(每次抽样一个固定置换、全程不变)下,自检的噪声判据原样通过:每个机制 noise_median∈[0.30,0.70] 且 noise_mean∈[0.35,0.65] 且 n(≥0.95)≤2(读 docs/research/t477_selftest_out.txt)",
+     "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.7, "horizon_d": "2026-12-11"},
     {"id": "T-477-3", "scenario": "β+ 60 日臂的前向样本",
      "statement": "到 2026-12-31,beta_plus_60w / beta_plus_60m 的前向窗口仍不满 20 个再平衡日 ⇒ 前向分位没有信息,判不了",
      "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.9, "horizon_d": "2026-12-31"},
     {"id": "T-477-4", "scenario": "BTC 价格区间",
      "statement": "2026-12-31 BTC 收盘价落在 50000–150000 区间内",
-     "variable": "close:BTC", "op": "between", "lo": 50000, "hi": 150000, "prob": 0.75, "horizon_d": "2026-12-31"}
+     "variable": "close:BTC", "op": "between", "lo": 50000, "hi": 150000, "prob": 0.75, "horizon_d": "2026-12-31"},
+    {"id": "T-477-5", "scenario": "随机臂的力度对齐",
+     "statement": "v2 本底下,三本账的随机臂累计换手均值与真臂相差都 ≤ 20%(读 results.json 各本的 turnover_gap)",
+     "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.8, "horizon_d": "2026-12-11"},
+    {"id": "T-477-6", "scenario": "tokenization_tilt 回放",
+     "statement": "tokenization_tilt 回放窗口的 pct_vs_random ≥ 0.95(过了随机本底;读 results.json books.tokenization_tilt.replay)",
+     "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.35, "horizon_d": "2026-12-11"},
+    {"id": "T-477-7", "scenario": "β+ 60 日臂回放",
+     "statement": "beta_plus_60w 回放窗口的 pct_vs_random ≥ 0.95(读 results.json books.beta_plus_60.momentum_60d_w.replay)",
+     "variable": "manual", "op": "between", "lo": 0, "hi": 1, "prob": 0.45, "horizon_d": "2026-12-11"}
   ]
 }

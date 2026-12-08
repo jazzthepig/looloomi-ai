@@ -5,11 +5,18 @@ Seth 12-08 派活。S-975 台账只覆盖 `cis_a1_u` 与 `fund_a1_u` 两本;本�
 给名册里另外三本 ② 书各写一个随机本底:
 
     ① tokenization_tilt(75% 面板等权 + 25% 7 币篮子等权,每月 1 日再平衡)
-       随机 = 每个再平衡日从同一个可持有集合(面板 ∪ 篮子,当天有真实收盘的币)随机抽 7 个当篮子
+       随机(v2)=每次抽样抽**一次**优先序、全程沿用:每月按当天可得的币取前 7
     ② treatment_tilt(分利者 1.5× / 留利者 0.5× / 无协议收入 1.0×)
-       随机 = 同一批币之间随机重排类别标签(各类个数不变)
+       随机(v2)=一次抽样一个类别标签置换、全程沿用(各类个数不变)
     ③ beta_plus_60w / beta_plus_60m(14/28/56 日动量 + 60 日高点,周频 7 份 / 月频)
-       随机 = 当天的动量分在当天的合格币之间打乱,其余不动
+       随机(v2)=一次抽样一个列序置换、全程不变:信号日当天合格且有分的币按列顺序排,
+                第 k 个拿「置换后第 k 个合格币」的分(合格集与 NaN 位置不变)
+
+⚠️ 偏离预注册:本底 v2,原因 §Seth-1208e(2026-12-08)。v1(每个再平衡日 / 每个信号日独立重排)
+让随机臂整本换一遍:多付成本、没有持仓持续性,而真臂的信号周与周之间几乎不动 ⇒ 分位偏高
+且两头堆。v2 保留持续性 / 换手 / 成本,只切断「分数 ↔ 自己的收益」。本卡尚未取过任何真读数
+⇒ 这是修尺、不是改判据(判据未动:pct_vs_random ≥ 0.95)。v1 作为对照保留(mode="v1"),
+自检里另报一行「v1 本底、0 成本」。
 
 口径全部照 S-975:同一个力度、同一个底、同一个节奏与成本;只把当天的信号在币之间打乱。
 读数 = 实测(账本 − 同日程基准臂)总收益差在随机分布里的分位 `pct_vs_random`,另报随机 p05/p50/p95。
@@ -58,9 +65,12 @@ HOUSE_RULES = {
     },
     "varies": {
         "tokenization 篮子的随机本底": "S-975:同一个力度、同一个底、同一个节奏与成本,只把当天的信号在币之间打乱;"
-                                       "篮子换成同集合随机抽的 7 个",
-        "treatment 类别标签的随机本底": "S-975:同上;1.5× / 0.5× / 1.0× 标签在同一批币之间随机重排,各类个数不变",
-        "β+ 动量分的随机本底": "S-975:同上;当天的动量分在当天的合格币之间打乱,回看 / 分批 / k / 成本不动",
+                                       "v2:一次抽样抽一次优先序、全程沿用(每月按当天可得的币取前 7)",
+        "treatment 类别标签的随机本底": "S-975:同上;v2:一次抽样一个置换、全程沿用;"
+                                       "1.5× / 0.5× / 1.0× 标签在同一批币之间重排,各类个数不变",
+        "β+ 动量分的随机本底": "S-975:同上;v2:一次抽样一个列序置换、全程不变;"
+                               "信号日当天合格且有分的币按列顺序排,第 k 个拿置换后第 k 个合格币的分;"
+                               "回看 / 分批 / k / 成本不动",
     },
     "lookbacks": {
         "mom14": (14, "tilt"), "mom28": (28, "tilt"), "mom56": (56, "tilt"), "hh60": (60, "tilt"),
@@ -101,13 +111,29 @@ async def _read_all(table: str, params: dict) -> list[dict]:
 
 
 # ── 记账(生产内核)───────────────────────────────────────────────────────────
+def _nav_book(px: pd.DataFrame, orders: dict, days: list, cost_bps: float,
+              min_quoted: float, label: str = "t477") -> list[dict]:
+    """逐日记账(生产内核 `run_nav`):每天一条,含 nav / 成本 / 换手。"""
+    from src.data.accounting.nav_kernel import run_nav
+    return run_nav(px, orders, cost_bps=cost_bps, min_quoted_weight=min_quoted, label=label,
+                   renormalize_to_quoted=False, days=days)
+
+
 def _nav_total(px: pd.DataFrame, orders: dict, days: list, cost_bps: float,
                min_quoted: float, label: str = "t477") -> float:
     """总收益 = 期末 NAV − 1。记账走生产内核 `run_nav`。"""
-    from src.data.accounting.nav_kernel import run_nav
-    book = run_nav(px, orders, cost_bps=cost_bps, min_quoted_weight=min_quoted, label=label,
-                   renormalize_to_quoted=False, days=days)
+    book = _nav_book(px, orders, days, cost_bps, min_quoted, label)
     return float(book[-1]["nav"] - 1.0) if book else 0.0
+
+
+def _nav_turnover(book: list[dict]) -> float:
+    """整段窗口的累计换手(生产成本 ∝ 换手)—— 用来核对随机臂与真臂「同力度」。"""
+    return float(sum(float(b.get("turnover") or 0.0) for b in book))
+
+
+def _nav_cost(book: list[dict]) -> float:
+    """整段窗口的累计成本(NAV 口径的绝对扣减)。"""
+    return float(sum(float(b.get("cost") or 0.0) for b in book))
 
 
 def _pct_and_null(actual: Optional[float], draws: np.ndarray) -> dict:
@@ -167,19 +193,30 @@ def _tok_benchmark(px: pd.DataFrame, panel: tuple, days: list) -> dict:
 
 
 def _tok_null_orders(rng: np.random.Generator, px: pd.DataFrame, panel: tuple, days: list,
-                     n_basket: int = BETA_N_BASKET, extra_pool: Optional[set] = None) -> dict:
-    """随机本底:每个再平衡日从当天有真实收盘的「面板 ∪ 篮子」里无放回抽 n_basket 个当篮子。
+                     n_basket: int = BETA_N_BASKET, extra_pool: Optional[set] = None,
+                     mode: str = "v2") -> dict:
+    """随机本底。
+
+    v2(§Seth-1208e,本卡用这个):每次抽样抽**一次**优先序、全程沿用 —— 每月按当天可得的币
+    取前 n_basket 个当篮子。持仓持续性 / 换手 / 成本都与真臂同量级。
+    v1(对照):每个再平衡日重新抽一遍(整本换一遍 ⇒ 多付成本、没有持续性)。
     `extra_pool` 给了就用它代替生产的篮子集合(自检的合成篮子)。"""
     from src.data.signals import tokenization_tilt as TT
-    pool_all = (set(extra_pool) if extra_pool is not None else set(TT.BASKET)) | set(panel)
+    pool_all = sorted((set(extra_pool) if extra_pool is not None else set(TT.BASKET)) | set(panel))
     basket_by_day: dict = {}
+    priority = None
+    if mode == "v2":
+        priority = [str(x) for x in rng.permutation(np.array(pool_all, dtype=object))]
     for i, d in enumerate(days):
         if not (i == 0 or d.day == 1):
             continue
         avail = _tok_avail(px, d)
-        pool = sorted(s for s in pool_all if s in avail)
-        k = min(n_basket, len(pool))
-        basket_by_day[d] = [str(x) for x in rng.choice(np.array(pool, dtype=object), size=k, replace=False)]
+        if mode == "v2":
+            basket_by_day[d] = [s for s in priority if s in avail][:n_basket]
+        else:
+            pool = [s for s in pool_all if s in avail]
+            k = min(n_basket, len(pool))
+            basket_by_day[d] = [str(x) for x in rng.choice(np.array(pool, dtype=object), size=k, replace=False)]
     return _tok_orders(px, panel, days, basket_by_day)
 
 
@@ -204,19 +241,33 @@ def _permute_classes(cls: dict, names: list, rng: np.random.Generator) -> dict:
 
 
 def _trt_orders(px: pd.DataFrame, panel: tuple, days: list, classes_by_day: dict,
-                rng: Optional[np.random.Generator] = None) -> dict:
+                rng: Optional[np.random.Generator] = None,
+                perm: Optional[np.ndarray] = None) -> dict:
     """再平衡日(起点当天 + 每周一)的类别标签(取再平衡**前一天**的分类)与目标权重。
-    权重走生产的 `TRT.targets`;rng 给了 ⇒ 类别标签在账面那批币之间重排。"""
+    权重走生产的 `TRT.targets`。
+
+    `perm` 给了 ⇒ v2 本底:一次抽样一个置换、全程沿用。置换作用在**规范序**的币上:
+    当天有真实收盘的币按规范序排,第 k 个拿「置换后第 k 个当天可得币」的类别标签
+    (标签取自当天自己的分类快照 ⇒ 各类个数不变 ⇒ 力度不变)。
+    `rng` 给了 ⇒ v1 本底(对照):每个再平衡日独立重排。"""
     from src.data.signals import treatment_tilt as TRT
     orders: dict = {}
+    canonical = list(panel)
     for i, d in enumerate(days):
         if not TRT.is_rebalance_day(d, i):
             continue
         avail = _trt_avail(px, d)
         prev = (d - pd.Timedelta(days=1)).date().isoformat()
         cls = dict(classes_by_day.get(prev) or {})
-        if rng is not None:
-            names = [s for s in panel if s in avail]
+        if perm is not None:
+            labels = {s: cls.get(s, "none") for s in canonical}
+            permuted = [canonical[k] for k in perm]
+            a1 = [s for s in canonical if s in avail]
+            a2 = [s for s in permuted if s in avail]
+            for k, s in enumerate(a1):
+                cls[s] = labels.get(a2[k], "none")
+        elif rng is not None:
+            names = [s for s in canonical if s in avail]
             cls = _permute_classes(cls, names, rng)
         orders[d] = TRT.targets("treatment_tilt", avail, panel, cls)
     return orders
@@ -252,20 +303,39 @@ def _beta_days(px: pd.DataFrame, start: pd.Timestamp, end: Optional[pd.Timestamp
     return [d for d in px.index if start <= d and (end is None or d <= end)]
 
 
+def _beta_arm_books(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame, days: list,
+                    sched: str, arm: str, tilted: bool) -> list[list[dict]]:
+    """一条臂的 7 份分批各自的记账(生产 `BPM._simulate`)。"""
+    from src.data.signals import beta_plus_momentum as BPM
+    return [BPM._simulate(px, days, hist, sig, tilted, is_sig, arm) for is_sig in BPM._signal_days(sched)]
+
+
 def _beta_arm_total(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame, days: list,
                      sched: str, arm: str, tilted: bool) -> float:
     """一条臂的总收益。7 份分批各算一条 NAV,组合 NAV = 各份 NAV 的均值(生产 `compute_path` 的算法)。"""
-    from src.data.signals import beta_plus_momentum as BPM
-    books = [BPM._simulate(px, days, hist, sig, tilted, is_sig, arm) for is_sig in BPM._signal_days(sched)]
+    books = _beta_arm_books(px, hist, sig, days, sched, arm, tilted)
     final = float(np.mean([bk[-1]["nav"] for bk in books]))
     return final - 1.0
 
 
+def _beta_turnover(books: list[list[dict]]) -> float:
+    """一条臂的累计换手 = 各份分批换手之和的均值(与 NAV 的平均口径一致)。"""
+    return float(np.mean([sum(float(b.get("turnover") or 0.0) for b in bk) for bk in books]))
+
+
 def _beta_shuffled_sig(rng: np.random.Generator, px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
-                        days: list, is_sig: Callable) -> pd.DataFrame:
-    """把某一份分批的信号日当天的动量分,在当天合格币之间打乱(NaN 位置保持 NaN,合格集不变)。"""
+                        days: list, is_sig: Callable, mode: str = "v2",
+                        perm_order: Optional[list] = None) -> pd.DataFrame:
+    """动量分的随机本底。
+
+    v2(§Seth-1208e,本卡用这个):一次抽样一个**列序置换**、全程不变 —— 信号日当天,
+    合格且有分的币按列顺序排,第 k 个拿「置换后第 k 个合格币」的分(合格集与 NaN 位置不变)。
+    持仓持续性 / 换手 / 成本都与真臂同量级;只切断「分数 ↔ 自己的收益」。
+    v1(对照):每个信号日独立重排(整本换一遍 ⇒ 多付成本、没有持续性)。"""
     from src.data.signals import beta_plus_momentum as BPM
     out = sig.copy()
+    if mode == "v2" and perm_order is None:
+        perm_order = [str(s) for s in rng.permutation(np.array(list(px.columns), dtype=object))]
     for i, d in enumerate(days):
         if not (i == 0 or is_sig(d)):
             continue
@@ -273,7 +343,12 @@ def _beta_shuffled_sig(rng: np.random.Generator, px: pd.DataFrame, hist: pd.Data
         elig = [s for s in px.columns if hist.at[d, s] >= BPM.MIN_HIST and pd.notna(row[s])]
         vals = [sig.at[d, s] for s in elig]
         pos = [k for k, v in enumerate(vals) if v == v]
-        shuffled = list(rng.permutation([vals[k] for k in pos]))
+        if mode == "v2":
+            has = [elig[k] for k in pos]
+            hasset = set(has)
+            shuffled = [sig.at[d, s] for s in perm_order if s in hasset]
+        else:
+            shuffled = list(rng.permutation([vals[k] for k in pos]))
         new = list(vals)
         for k, v in zip(pos, shuffled):
             new[k] = v
@@ -282,16 +357,25 @@ def _beta_shuffled_sig(rng: np.random.Generator, px: pd.DataFrame, hist: pd.Data
     return out
 
 
-def _beta_null_total(rng: np.random.Generator, px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
-                      days: list, sched: str, arm: str, tilted: bool) -> float:
-    """随机本底:每份分批各自把信号日的动量分在合格币之间打乱,其余(合格集 / k / 成本 / 节奏)不动。"""
+def _beta_null_books(rng: np.random.Generator, px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
+                     days: list, sched: str, arm: str, tilted: bool, mode: str = "v2") -> list[list[dict]]:
+    """随机本底的 7 份分批各自的记账。"""
     from src.data.signals import beta_plus_momentum as BPM
-    finals = []
+    perm_order = None
+    if mode == "v2":
+        perm_order = [str(s) for s in rng.permutation(np.array(list(px.columns), dtype=object))]
+    books = []
     for is_sig in BPM._signal_days(sched):
-        sig_j = _beta_shuffled_sig(rng, px, hist, sig, days, is_sig)
-        book = BPM._simulate(px, days, hist, sig_j, tilted, is_sig, arm)
-        finals.append(float(book[-1]["nav"]))
-    return float(np.mean(finals)) - 1.0
+        sig_j = _beta_shuffled_sig(rng, px, hist, sig, days, is_sig, mode=mode, perm_order=perm_order)
+        books.append(BPM._simulate(px, days, hist, sig_j, tilted, is_sig, arm))
+    return books
+
+
+def _beta_null_total(rng: np.random.Generator, px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
+                      days: list, sched: str, arm: str, tilted: bool, mode: str = "v2") -> float:
+    """随机本底:一次抽样一个置换(v2)/ 每份分批各自重排(v1);其余(合格集 / k / 成本 / 节奏)不动。"""
+    books = _beta_null_books(rng, px, hist, sig, days, sched, arm, tilted, mode=mode)
+    return float(np.mean([bk[-1]["nav"] for bk in books])) - 1.0
 
 
 # ── 探针(上一轮已跑过;保留可复跑)────────────────────────────────────────────
@@ -399,6 +483,9 @@ SELFTEST_N = 120
 SELFTEST_NOISE_SEEDS = 9
 SELFTEST_N_COINS = 40
 SELFTEST_DRIFT = 0.01
+SELFTEST_COST_BPS = 10.0
+#: §Seth-1208e:随机臂的累计换手(生产成本 ∝ 换手)均值与真臂相差 ≤ 20%
+SELFTEST_TURN_TOL = 0.20
 
 
 def _synth(n_days: int = 300, n_coins: int = SELFTEST_N_COINS, drift: float = 0.0,
@@ -417,54 +504,109 @@ def _synth(n_days: int = 300, n_coins: int = SELFTEST_N_COINS, drift: float = 0.
     return px
 
 
-def _mech_tokenization(px: pd.DataFrame, panel: tuple, basket: tuple, n: int, seed: int) -> dict:
-    """① tokenization:篮子 = 那几个漂移的币;随机篮子从同一个池子抽。"""
+def _mech_tokenization(px: pd.DataFrame, panel: tuple, basket: tuple, n: int, seed: int,
+                       mode: str = "v2", cost_bps: float = SELFTEST_COST_BPS) -> dict:
+    """① tokenization:篮子 = 那几个漂移的币;随机篮子按同一个池子抽(本底 v2:一次抽样一个优先序)。"""
     from src.data.evaluation.apparatus import null_distribution
     days = list(px.index)
-    bench_t = _nav_total(px, _tok_benchmark(px, panel, days), days, 10.0, 0.90, "panel_hold")
+    bench_bk = _nav_book(px, _tok_benchmark(px, panel, days), days, cost_bps, 0.90, "panel_hold")
+    bench_t = float(bench_bk[-1]["nav"] - 1.0)
     bbd = {d: list(basket) for i, d in enumerate(days) if i == 0 or d.day == 1}
-    act_t = _nav_total(px, _tok_orders(px, panel, days, bbd), days, 10.0, 0.90, "tokenization_tilt")
+    act_bk = _nav_book(px, _tok_orders(px, panel, days, bbd), days, cost_bps, 0.90, "tokenization_tilt")
+    act_t = float(act_bk[-1]["nav"] - 1.0)
+    turns: list[float] = []
+    costs: list[float] = []
 
     def _draw(rng):
-        o = _tok_null_orders(rng, px, panel, days, extra_pool=set(basket))
-        return _nav_total(px, o, days, 10.0, 0.90, "null") - bench_t
+        o = _tok_null_orders(rng, px, panel, days, extra_pool=set(basket), mode=mode)
+        bk = _nav_book(px, o, days, cost_bps, 0.90, "null")
+        turns.append(_nav_turnover(bk))
+        costs.append(_nav_cost(bk))
+        return float(bk[-1]["nav"] - 1.0) - bench_t
     draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
-    return _pct_and_null(act_t - bench_t, draws)
+    out = _pct_and_null(act_t - bench_t, draws)
+    out.update({"turnover_real": round(_nav_turnover(act_bk), 6),
+                "turnover_null_mean": round(float(np.mean(turns)), 6) if turns else None,
+                "cost_real": round(_nav_cost(act_bk), 8),
+                "cost_null_mean": round(float(np.mean(costs)), 8) if costs else None})
+    return out
 
 
-def _mech_treatment(px: pd.DataFrame, panel: tuple, pays_coin: str, keeps: tuple, n: int, seed: int) -> dict:
-    """② treatment:类别标签(1.5× / 0.5× / 1.0×)在同一批币之间重排(各类个数不变)。"""
+def _mech_treatment(px: pd.DataFrame, panel: tuple, pays_coin: str, keeps: tuple, n: int, seed: int,
+                     mode: str = "v2", cost_bps: float = SELFTEST_COST_BPS) -> dict:
+    """② treatment:类别标签(1.5× / 0.5× / 1.0×)重排(各类个数不变);v2 = 一次抽样一个置换、全程沿用。"""
     from src.data.evaluation.apparatus import null_distribution
     days = list(px.index)
     cls = {d.date().isoformat(): {s: ("pays" if s == pays_coin else ("keeps" if s in keeps else "none"))
                                  for s in panel} for d in days}
-    bench_t = _nav_total(px, _trt_benchmark(px, panel, days, cls), days, 10.0, 0.90, "panel_hold")
-    act_t = _nav_total(px, _trt_orders(px, panel, days, cls), days, 10.0, 0.90, "treatment_tilt")
+    bench_bk = _nav_book(px, _trt_benchmark(px, panel, days, cls), days, cost_bps, 0.90, "panel_hold")
+    bench_t = float(bench_bk[-1]["nav"] - 1.0)
+    act_bk = _nav_book(px, _trt_orders(px, panel, days, cls), days, cost_bps, 0.90, "treatment_tilt")
+    act_t = float(act_bk[-1]["nav"] - 1.0)
+    turns: list[float] = []
+    costs: list[float] = []
 
     def _draw(rng):
-        o = _trt_orders(px, panel, days, cls, rng=rng)
-        return _nav_total(px, o, days, 10.0, 0.90, "null") - bench_t
+        if mode == "v2":
+            perm = rng.permutation(len(panel))
+            o = _trt_orders(px, panel, days, cls, perm=perm)
+        else:
+            o = _trt_orders(px, panel, days, cls, rng=rng)
+        bk = _nav_book(px, o, days, cost_bps, 0.90, "null")
+        turns.append(_nav_turnover(bk))
+        costs.append(_nav_cost(bk))
+        return float(bk[-1]["nav"] - 1.0) - bench_t
     draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
-    return _pct_and_null(act_t - bench_t, draws)
+    out = _pct_and_null(act_t - bench_t, draws)
+    out.update({"turnover_real": round(_nav_turnover(act_bk), 6),
+                "turnover_null_mean": round(float(np.mean(turns)), 6) if turns else None,
+                "cost_real": round(_nav_cost(act_bk), 8),
+                "cost_null_mean": round(float(np.mean(costs)), 8) if costs else None})
+    return out
 
 
-def _mech_beta(px: pd.DataFrame, panel: tuple, n: int, seed: int) -> dict:
-    """③ beta:动量分在合格币之间打乱,其余(合格集 / k / 成本 / 节奏)不动。"""
+def _mech_beta(px: pd.DataFrame, panel: tuple, n: int, seed: int, mode: str = "v2",
+               cost_bps: Optional[float] = None) -> dict:
+    """③ beta:动量分重排(合格集 / k / 成本 / 节奏不动);v2 = 一次抽样一个列序置换、全程不变。"""
     from src.data.evaluation.apparatus import null_distribution
     from src.data.signals import beta_plus_momentum as BPM
     px2, hist2, sig2 = _beta_prepare(px, panel)
     d2 = list(px2.index[BPM.MIN_HIST:])              # 合格币要 ≥180 天历史
-    bench3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "panel_hold_60_w", False)
-    act3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "momentum_60d_w", True)
+    old_cost = BPM.COST_BPS
+    if cost_bps is not None:
+        BPM.COST_BPS = cost_bps                      # 只在自检里改一次,跑完还原
+    try:
+        bench_books = _beta_arm_books(px2, hist2, sig2, d2, "W7", "panel_hold_60_w", False)
+        bench3 = float(np.mean([bk[-1]["nav"] for bk in bench_books])) - 1.0
+        act_books = _beta_arm_books(px2, hist2, sig2, d2, "W7", "momentum_60d_w", True)
+        act3 = float(np.mean([bk[-1]["nav"] for bk in act_books])) - 1.0
+        turns: list[float] = []
 
-    def _draw(rng):
-        return _beta_null_total(rng, px2, hist2, sig2, d2, "W7", "momentum_60d_w", True) - bench3
-    draws = null_distribution(_draw, n, seed, actual=act3 - bench3)
-    return _pct_and_null(act3 - bench3, draws)
+        def _draw(rng):
+            books = _beta_null_books(rng, px2, hist2, sig2, d2, "W7", "momentum_60d_w", True, mode=mode)
+            turns.append(_beta_turnover(books))
+            return float(np.mean([bk[-1]["nav"] for bk in books])) - 1.0 - bench3
+        draws = null_distribution(_draw, n, seed, actual=act3 - bench3)
+    finally:
+        BPM.COST_BPS = old_cost
+    out = _pct_and_null(act3 - bench3, draws)
+    out.update({"turnover_real": round(_beta_turnover(act_books), 6),
+                "turnover_null_mean": round(float(np.mean(turns)), 6) if turns else None})
+    return out
+
+
+def _turn_gap(sig: dict) -> Optional[float]:
+    """随机臂与真臂的累计换手相差(相对真臂);拿不到就 None。"""
+    tr, tn = sig.get("turnover_real"), sig.get("turnover_null_mean")
+    if tr is None or tn is None or tr <= 0:
+        return None
+    return round(float(abs(tn - tr) / tr), 6)
 
 
 def selftest() -> dict:
-    """合成数据上证明两件事:① 有真信号 ⇒ pct_vs_random ≥ 0.95;② 纯噪声 ⇒ 到不了 0.95。
+    """合成数据上证明三件事:
+    ① 有真信号 ⇒ pct_vs_random ≥ 0.95;② 纯噪声 ⇒ 到不了 0.95(判据原样,阈值未动);
+    ③ (§Seth-1208e)随机臂的累计换手均值与真臂相差 ≤ 20% —— 两条都要能失败。
 
     噪声侧的判据用**聚合**,不是「每个种子都 < 0.95」:纯噪声下分位服从均匀分布,
     单个种子天然有 5% 的概率 ≥ 0.95(那是上尾,不是信号);9 个种子全 < 0.95 的失败率 ~30%。
@@ -473,7 +615,10 @@ def selftest() -> dict:
     """
     out: dict[str, Any] = {"cases": {}, "n_draws": SELFTEST_N,
                            "n_noise_seeds": SELFTEST_NOISE_SEEDS,
-                           "noise_criterion": "pooled median∈[0.30,0.70] & mean∈[0.35,0.65] & per-mech n(≥0.95)≤2"}
+                           "noise_criterion": "pooled median∈[0.30,0.70] & mean∈[0.35,0.65] & per-mech n(≥0.95)≤2",
+                           "null_version": "v2(§Seth-1208e:每次抽样一个固定置换、全程不变)",
+                           "turnover_tol": SELFTEST_TURN_TOL,
+                           "control": {}}
     names = [f"C{j:02d}" for j in range(SELFTEST_N_COINS)]
 
     def _panels(mech: str, drift: float, seed: int):
@@ -486,12 +631,12 @@ def selftest() -> dict:
         keeps = tuple(names[1:9]) if mech == "treatment" else ()
         return px, tuple(names), (), pays, keeps
 
-    def _run(mech: str, px, panel, basket, pays, keeps, n, seed):
+    def _run(mech: str, px, panel, basket, pays, keeps, n, seed, mode="v2", cost_bps=SELFTEST_COST_BPS):
         if mech == "tokenization":
-            return _mech_tokenization(px, panel, basket, n, seed)
+            return _mech_tokenization(px, panel, basket, n, seed, mode=mode, cost_bps=cost_bps)
         if mech == "treatment":
-            return _mech_treatment(px, panel, pays, keeps, n, seed)
-        return _mech_beta(px, panel, n, seed)
+            return _mech_treatment(px, panel, pays, keeps, n, seed, mode=mode, cost_bps=cost_bps)
+        return _mech_beta(px, panel, n, seed, mode=mode, cost_bps=cost_bps)
 
     pooled: list[float] = []
     for mi, mech in enumerate(("tokenization", "treatment", "beta_60w")):
@@ -504,17 +649,25 @@ def selftest() -> dict:
             pcts.append(r2["pct_vs_random"])
         arr = np.array([p for p in pcts if p is not None], dtype=float)
         pooled.extend(arr.tolist())
+        # 对照行(§Seth-1208e):v1 本底、0 成本 —— 同一块噪声面板(第一个种子),看成本拖累
+        px3, panel3, basket3, pays3, keeps3 = _panels(mech, 0.0, 99100)
+        ctl = _run(mech, px3, panel3, basket3, pays3, keeps3, SELFTEST_N, 9781, mode="v1", cost_bps=0.0)
+        out["control"][mech] = {"v1_nocost_pct": ctl["pct_vs_random"],
+                                "v1_nocost_actual_excess": ctl["actual_excess"],
+                                "v2_cost_pct_same_panel": pcts[0]}
         out["cases"][mech] = {
             "signal": sig_res,
             "noise_pcts": [round(float(p), 4) for p in pcts],
             "noise_median": round(float(np.median(arr)), 4),
             "noise_mean": round(float(arr.mean()), 4),
             "noise_n_ge_095": int((arr >= 0.95).sum()),
+            "turnover_gap": _turn_gap(sig_res),
         }
 
     checks = []
     for mech, c in out["cases"].items():
         s = c["signal"]["pct_vs_random"]
+        gap = c["turnover_gap"]
         checks.append({
             "mech": mech, "signal_pct": s,
             "signal_ok": bool(s is not None and s >= 0.95),
@@ -523,12 +676,16 @@ def selftest() -> dict:
             "noise_ok": bool(0.30 <= c["noise_median"] <= 0.70
                              and 0.35 <= c["noise_mean"] <= 0.65
                              and c["noise_n_ge_095"] <= 2),
+            "turnover_real": c["signal"].get("turnover_real"),
+            "turnover_null_mean": c["signal"].get("turnover_null_mean"),
+            "turnover_gap": gap,
+            "turnover_ok": bool(gap is not None and gap <= SELFTEST_TURN_TOL),
         })
     parr = np.array(pooled, dtype=float)
     out["pooled_noise"] = {"n": int(parr.size), "median": round(float(np.median(parr)), 4),
                             "mean": round(float(parr.mean()), 4)}
     out["checks"] = checks
-    out["all_ok"] = all(c["signal_ok"] and c["noise_ok"] for c in checks)
+    out["all_ok"] = all(c["signal_ok"] and c["noise_ok"] and c["turnover_ok"] for c in checks)
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return out
 
@@ -543,6 +700,7 @@ async def run(out_path: str) -> dict:
 
     rep: dict[str, Any] = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "null_version": "v2(§Seth-1208e:每次抽样一个固定置换、全程不变;偏离预注册=修尺,判据未动)",
         "n": {"replay": N_REPLAY, "forward": N_FORWARD},
         "seeds": {"replay": {"tokenization": SEED_TOKENIZATION, "treatment": SEED_TREATMENT, "beta": SEED_BETA},
                   "forward": {"tokenization": SEED_TOKENIZATION_FWD, "treatment": SEED_TREATMENT_FWD, "beta": SEED_BETA_FWD}},
@@ -570,21 +728,17 @@ async def run(out_path: str) -> dict:
         bk = _tok_benchmark(px_tok, tuple(tok_panel), days)
         bench_t = _nav_total(px_tok, bk, days, TT.COST_BPS, TT.MIN_QUOTED_WEIGHT, "panel_hold")
         basket_by_day = {d: list(TT.BASKET) for i, d in enumerate(days) if i == 0 or d.day == 1}
-        act = _tok_orders(px_tok, tuple(tok_panel), days, basket_by_day)
-        act_t = _nav_total(px_tok, act, days, TT.COST_BPS, TT.MIN_QUOTED_WEIGHT, "tokenization_tilt")
-        pool_all = set(TT.BASKET) | set(tok_panel)
+        act_bk = _nav_book(px_tok, _tok_orders(px_tok, tuple(tok_panel), days, basket_by_day), days,
+                           TT.COST_BPS, TT.MIN_QUOTED_WEIGHT, "tokenization_tilt")
+        act_t = float(act_bk[-1]["nav"] - 1.0)
+        turns: list[float] = []
 
         def _draw(rng):
-            bbd = {}
-            for i, d in enumerate(days):
-                if not (i == 0 or d.day == 1):
-                    continue
-                avail = _tok_avail(px_tok, d)
-                pool = sorted(s for s in pool_all if s in avail)
-                k = min(BETA_N_BASKET, len(pool))
-                bbd[d] = [str(x) for x in rng.choice(np.array(pool, dtype=object), size=k, replace=False)]
-            o = _tok_orders(px_tok, tuple(tok_panel), days, bbd)
-            return _nav_total(px_tok, o, days, TT.COST_BPS, TT.MIN_QUOTED_WEIGHT, "null") - bench_t
+            # 本底 v2(§Seth-1208e):一次抽样一个优先序、全程沿用 —— 持仓持续性与真臂同量级
+            o = _tok_null_orders(rng, px_tok, tuple(tok_panel), days, mode="v2")
+            nbk = _nav_book(px_tok, o, days, TT.COST_BPS, TT.MIN_QUOTED_WEIGHT, "null")
+            turns.append(_nav_turnover(nbk))
+            return float(nbk[-1]["nav"] - 1.0) - bench_t
         try:
             draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
             st = _pct_and_null(act_t - bench_t, draws)
@@ -592,6 +746,10 @@ async def run(out_path: str) -> dict:
             st = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
         st.update({"window": [str(days[0].date()), str(days[-1].date())], "n_rebal": len(basket_by_day),
                    "benchmark_total": round(bench_t, 6), "book_total": round(act_t, 6),
+                   "turnover_real": round(_nav_turnover(act_bk), 6),
+                   "turnover_null_mean": (round(float(np.mean(turns)), 6) if turns else None),
+                   "turnover_gap": _turn_gap({"turnover_real": _nav_turnover(act_bk),
+                                              "turnover_null_mean": float(np.mean(turns)) if turns else None}),
                    "seed": seed, "n": n})
         rep["books"]["tokenization_tilt"][wname] = st
 
@@ -616,12 +774,18 @@ async def run(out_path: str) -> dict:
             continue
         bk = _trt_benchmark(px_trt, tuple(trt_panel), days)
         bench_t = _nav_total(px_trt, bk, days, TRT.COST_BPS, TRT.MIN_QUOTED_WEIGHT, "panel_hold")
-        act = _trt_orders(px_trt, tuple(trt_panel), days, classes)
-        act_t = _nav_total(px_trt, act, days, TRT.COST_BPS, TRT.MIN_QUOTED_WEIGHT, "treatment_tilt")
+        act_bk = _nav_book(px_trt, _trt_orders(px_trt, tuple(trt_panel), days, classes), days,
+                           TRT.COST_BPS, TRT.MIN_QUOTED_WEIGHT, "treatment_tilt")
+        act_t = float(act_bk[-1]["nav"] - 1.0)
+        turns: list[float] = []
 
         def _draw(rng):
-            o = _trt_orders(px_trt, tuple(trt_panel), days, classes, rng=rng)
-            return _nav_total(px_trt, o, days, TRT.COST_BPS, TRT.MIN_QUOTED_WEIGHT, "null") - bench_t
+            # 本底 v2(§Seth-1208e):一次抽样一个类别标签置换、全程沿用
+            perm = rng.permutation(len(trt_panel))
+            o = _trt_orders(px_trt, tuple(trt_panel), days, classes, perm=perm)
+            nbk = _nav_book(px_trt, o, days, TRT.COST_BPS, TRT.MIN_QUOTED_WEIGHT, "null")
+            turns.append(_nav_turnover(nbk))
+            return float(nbk[-1]["nav"] - 1.0) - bench_t
         try:
             draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
             st = _pct_and_null(act_t - bench_t, draws)
@@ -630,6 +794,10 @@ async def run(out_path: str) -> dict:
         st.update({"window": [str(days[0].date()), str(days[-1].date())],
                    "n_rebal": len([1 for i, d in enumerate(days) if TRT.is_rebalance_day(d, i)]),
                    "benchmark_total": round(bench_t, 6), "book_total": round(act_t, 6),
+                   "turnover_real": round(_nav_turnover(act_bk), 6),
+                   "turnover_null_mean": (round(float(np.mean(turns)), 6) if turns else None),
+                   "turnover_gap": _turn_gap({"turnover_real": _nav_turnover(act_bk),
+                                              "turnover_null_mean": float(np.mean(turns)) if turns else None}),
                    "seed": seed, "n": n})
         rep["books"]["treatment_tilt"][wname] = st
 
@@ -652,10 +820,15 @@ async def run(out_path: str) -> dict:
                 rep["books"]["beta_plus_60"].setdefault(arm, {})[wname] = {"error": "天数不足"}
                 continue
             bench_t = _beta_arm_total(px_b, hist_b, sig_b, days, sched, bench_arm, False)
-            act_t = _beta_arm_total(px_b, hist_b, sig_b, days, sched, arm, tilted)
+            act_books = _beta_arm_books(px_b, hist_b, sig_b, days, sched, arm, tilted)
+            act_t = float(np.mean([bk[-1]["nav"] for bk in act_books])) - 1.0
+            turns: list[float] = []
 
             def _draw(rng):
-                return _beta_null_total(rng, px_b, hist_b, sig_b, days, sched, arm, tilted) - bench_t
+                # 本底 v2(§Seth-1208e):一次抽样一个列序置换、7 份分批共用、全程不变
+                books = _beta_null_books(rng, px_b, hist_b, sig_b, days, sched, arm, tilted, mode="v2")
+                turns.append(_beta_turnover(books))
+                return float(np.mean([bk[-1]["nav"] for bk in books])) - 1.0 - bench_t
             t0 = datetime.now(timezone.utc)
             try:
                 draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
@@ -664,6 +837,10 @@ async def run(out_path: str) -> dict:
                 st = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
             st.update({"window": [str(days[0].date()), str(days[-1].date())],
                        "benchmark_total": round(bench_t, 6), "book_total": round(act_t, 6),
+                       "turnover_real": round(_beta_turnover(act_books), 6),
+                       "turnover_null_mean": (round(float(np.mean(turns)), 6) if turns else None),
+                       "turnover_gap": _turn_gap({"turnover_real": _beta_turnover(act_books),
+                                                  "turnover_null_mean": float(np.mean(turns)) if turns else None}),
                        "seed": seed, "n": n,
                        "elapsed_s": round((datetime.now(timezone.utc) - t0).total_seconds(), 1)})
             rep["books"]["beta_plus_60"].setdefault(arm, {})[wname] = st
