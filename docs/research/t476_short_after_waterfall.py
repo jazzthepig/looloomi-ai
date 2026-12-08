@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import argparse
+import bisect
 import json
 import math
 import os
@@ -51,6 +52,18 @@ VARIANT_LABEL = {
     "main": "主检验:`house_rules.t370_trigger` 原样调用(状态读 `state_daily` 面板,3 天内最新)",
     "close_low": "对照:派活口径(收盘破此前 20 根日线的**收盘**低),状态与资金费条件同主检验",
     "ma200_self": "敏感性:主检验的触发,但 `t` 换成自算 MA200 距离(面板读数不作数)",
+}
+
+# §Seth-1208l ③:三个变体里都有一行叫「全部组」—— 表格与判语里必须带口径,否则同名不同义
+VARIANT_SHORT = {
+    "main": "全部组(主检验口径)",
+    "close_low": "全部组(派活口径:收盘破 20 日**收盘**低)",
+    "ma200_self": "全部组(敏感性口径:自算 MA200)",
+}
+VARIANT_CALIB = {
+    "main": "主检验口径(`house_rules.t370_trigger` 原样调用)",
+    "close_low": "派活口径(收盘破此前 20 根**收盘**低)",
+    "ma200_self": "敏感性口径(自算 MA200 距离代替面板 `dist_200`)",
 }
 
 
@@ -335,8 +348,13 @@ def attach(arr: dict, tickets: list[dict]) -> list[dict]:
 
 
 def stats(tickets: list[dict], key: str = "sim") -> dict:
-    """一组票的读数:票数 / 开盘即失效 / R 中位与均值 / 胜率 / 28 天内被打掉 / 进场 3 天内被打掉。"""
-    usable = [t for t in tickets if t.get(key) and not t[key].get("void")]
+    """一组票的读数:票数 / 开盘即失效 / 未到期 / R 中位与均值 / 胜率 / 28 天内被打掉 / 进场 3 天内被打掉。
+
+    §Seth-1208c ①:**没到期的票不进 R / 胜率 / 任何分母** —— 那笔还没平,`r` 是 None,
+    单列 `n_open`;「可结算」= `n_usable`(已平且已到期)。已被认错线打掉的票照旧 R = −1
+    —— 那笔已经平了,到期与否无关。"""
+    usable = [t for t in tickets
+              if t.get(key) and not t[key].get("void") and not t[key].get("open")]
     rs = [t[key]["r"] for t in usable]
     stopped = [t for t in usable if t[key]["stopped"]]
     stopped3 = [t for t in usable if t[key]["stopped"] and (t[key]["days_to_stop"] or 0) <= 3]
@@ -345,6 +363,7 @@ def stats(tickets: list[dict], key: str = "sim") -> dict:
         "n_tickets": len(tickets),
         "n_usable": n,
         "n_void": sum(1 for t in tickets if t.get(key) and t[key].get("void")),
+        "n_open": sum(1 for t in tickets if t.get(key) and t[key].get("open")),
         "n_nofuture": sum(1 for t in tickets if not t.get(key)),
         "r_mean": (sum(rs) / n) if n else None,
         "r_median": median(rs) if n else None,
@@ -468,9 +487,12 @@ def null_run(clusters: dict, pool: dict, trade_fn, n_draws: int = N_NULL, seed: 
 
 
 def trade_fired(fired: dict, sym: str, d: str) -> float | None:
-    """读法 B:在**触发过的**日期上做同一规格空票(认错线 = t370_trigger 的返回值)。"""
+    """读法 B:在**触发过的**日期上做同一规格空票(认错线 = t370_trigger 的返回值)。
+
+    §Seth-1208c ①:那张票**还没到期** ⇒ 没有可结算的 R ⇒ 跳过(与条件组口径一致:
+    没到期的票不进 R / 胜率 / 分母)。"""
     t = (fired.get(sym) or {}).get(d)
-    if not t or not t.get("sim") or t["sim"].get("void"):
+    if not t or not t.get("sim") or t["sim"].get("void") or t["sim"].get("open"):
         return None
     return t["sim"]["r"]
 
@@ -555,6 +577,8 @@ def build_report(res: dict) -> str:
     A("> 规则的数字部分 import 自 `src/data/evaluation/house_rules.py`(T-370 v1 的唯一实现);")
     A("> 零分布 / 分位用 `src/data/evaluation/apparatus.py`;本脚本不另写一份。")
     A("> **本版口径改在 2026-12-08,看数之前**,按 §Seth-1206b ①–④ 与 §Seth-1207a ④ 的裁定(见 §0.1)。")
+    A("> **2026-12-08 第二版(本版)**:按 §Seth-1208c ① 把**没到期的票**剔出 R(单列 `n_open`),"
+      "按 §Seth-1208l ①②③ 加 J3 敏感性行 + 三个「全部组」各标口径;**上一版的数作废**。")
     A("")
     A("---")
     A("")
@@ -586,6 +610,15 @@ def build_report(res: dict) -> str:
     A("5. **12-05 生产口径无票**(§Seth-1206b ⑤):属实;「当下这一单」写生产实际开的那张(12-04 票),")
     A("   派活口径那张只作对照。情景文件不回填。")
     A("6. **`ma200_dist` docstring**(§Seth-1207a ④):删掉「与 state_daily 同口径」—— 不是同一口径。")
+    A("7. **未到期的票不进 R**(§Seth-1208c ①;**这一条是在看到旧数之后裁定的**,与 ①–④ 不同,故标明):")
+    A("   到期日那根日线还不在数据里(signal + 28 天 > 最后一根日线)且还没被打掉 ⇒ 那笔**还没平**,")
+    A("   单列 `n_open`,`r = None`,**不进 R / 胜率 / 任何分母**;全部组与条件组同样处理(§Seth-1208l ①)。")
+    A("   已被认错线打掉的票照旧 R = −1(那笔已经平了,到期与否无关)。")
+    A("   **判据 J1 / J2 / J3 的阈值与方向一个字没动** —— 这一条改的是计数口径,不是判据。")
+    A("8. **J3 的敏感性**(§Seth-1208l ②):判据按预注册不改(条件组 vs 全部组),**另报**一行")
+    A("   「条件组 vs 非条件组(全部组 − 条件组)」,并写明**条件组 ⊂ 全部组**。")
+    A("9. **三个同名「全部组」各标口径**(§Seth-1208l ③):主检验 / 派活口径 / 自算 MA200 敏感性,")
+    A("   三行的「全部组」不是同一个东西,§1.10 有对照表。")
     A("")
     A("预注册的其余口径(除上面几条裁定外,不在事后改):")
     A("")
@@ -623,13 +656,18 @@ def build_report(res: dict) -> str:
         A(f"### 1.{vi} {VARIANT_LABEL[var]}")
         A("")
         A(f"**票数**:全部 v1 空票 {v['all']['n_tickets']} 张(可结算 {v['all']['n_usable']} 张,"
-          f"开盘即失效 {v['all']['n_void']} 张),其中条件组(进场前 7 日跌幅 ≥ 20%){v['cond']['n_tickets']} 张"
-          f"(可结算 {v['cond']['n_usable']} 张,开盘即失效 {v['cond']['n_void']} 张)。")
+          f"**未到期 {v['all']['n_open']} 张**,开盘即失效 {v['all']['n_void']} 张,"
+          f"无次日 {v['all']['n_nofuture']} 张),其中条件组(进场前 7 日跌幅 ≥ 20%){v['cond']['n_tickets']} 张"
+          f"(可结算 {v['cond']['n_usable']} 张,**未到期 {v['cond']['n_open']} 张**,"
+          f"开盘即失效 {v['cond']['n_void']} 张)。")
         A("")
-        A("| 组 | 票数(可结算) | R 中位 | R 均值 | 胜率 | 28 天内被打掉 | 进场 3 天内被打掉 | 跳空打掉 |")
-        A("|---|---|---|---|---|---|---|---|")
-        for gname, g in (("条件组(瀑布后)", v["cond"]), ("全部组", v["all"])):
-            A(f"| {gname} | {g['n_usable']} | {fmt(g['r_median'])} | {fmt(g['r_mean'])} | "
+        A("**没到期的票不进 R / 胜率 / 任何分母**(§Seth-1208c ①)—— 那笔还没平;单列在「未到期」栏。")
+        A("")
+        A("| 组 | 票数(可结算) | 未到期 | R 中位 | R 均值 | 胜率 | 28 天内被打掉 | 进场 3 天内被打掉 | 跳空打掉 |")
+        A("|---|---|---|---|---|---|---|---|---|")
+        for gname, g in (("条件组(瀑布后)", v["cond"]), (VARIANT_SHORT[var], v["all"]),
+                         ("非条件组(全部组 − 条件组)**仅敏感性**", v["noncond"])):
+            A(f"| {gname} | {g['n_usable']} | {g['n_open']} | {fmt(g['r_median'])} | {fmt(g['r_mean'])} | "
               f"{fmt(g['win_rate'])} | {fmt(g['stopped_28d_rate'])} | {fmt(g['stopped_3d_rate'])} | {g['n_gap_stop']} |")
         A("")
         A("**逐张(条件组)** —— 样本小,逐张列:")
@@ -645,6 +683,17 @@ def build_report(res: dict) -> str:
         else:
             A("(条件组没有可结算的票)")
         A("")
+        if v["cond_open"]:
+            A("**未到期的票(单列,不算 R)** —— 到期日那根日线还不在数据里,那笔还没平:")
+            A("")
+            A("| 币 | 信号日 | 进场日 | 进场价 | 认错线 | 7 日跌幅 | 到期日 | 最后可见日 | 最后价 | 浮动 R(不入统计) |")
+            A("|---|---|---|---|---|---|---|---|---|---|")
+            for t in v["cond_open"]:
+                s = t["sim"]
+                A(f"| {t['sym']} | {t['d']} | {t['entry_d']} | {fmt(t['entry_px'], 2)} | {fmt(s['stop'], 2)} | "
+                  f"{fmt((t['drop7'] or 0) * 100, 1)}% | {t['d']} +28 天 | {s.get('last_seen_d')} | "
+                  f"{fmt(s.get('last_px'), 2)} | {fmt(s.get('float_r'))} |")
+            A("")
         A("**分年**(票数 / R 均值 / 被打掉率):")
         A("")
         A("| 年 | 全部组票数 | 全部组 R 均值 | 全部组被打掉 | 条件组票数 | 条件组 R 均值 | 条件组被打掉 |")
@@ -689,7 +738,7 @@ def build_report(res: dict) -> str:
         A("")
         A("| 组 | 币 | 票数(可结算) | R 均值 | R 中位 | 胜率 | 28 天内被打掉 |")
         A("|---|---|---|---|---|---|---|")
-        for gname, gkey in (("条件组(瀑布后)", "by_sym_cond"), ("全部组", "by_sym_all")):
+        for gname, gkey in (("条件组(瀑布后)", "by_sym_cond"), (VARIANT_SHORT[var], "by_sym_all")):
             for s in SYMS:
                 b = v.get(gkey, {}).get(s, {})
                 A(f"| {gname} | {s} | {b.get('n_usable', 0)} | {fmt(b.get('r_mean'))} | "
@@ -705,13 +754,16 @@ def build_report(res: dict) -> str:
     A("")
     A("| 组 | 票数(可结算) | R 中位 | R 均值 | 胜率 | 28 天内被打掉 |")
     A("|---|---|---|---|---|---|")
-    for gname, g in (("条件组(瀑布后)", pc["cond"]), ("全部组", pc["all"])):
+    for gname, g in (("条件组(瀑布后)", pc["cond"]),
+                     ("全部组(主检验口径 + 8% 帽锚在进场开盘)", pc["all"])):
         A(f"| {gname} | {g['n_usable']} | {fmt(g['r_median'])} | {fmt(g['r_mean'])} | "
           f"{fmt(g['win_rate'])} | {fmt(g['stopped_28d_rate'])} |")
     A("")
     A("### 1.7 不做空:同一条件下的持有收益(描述性)")
     A("")
     A("同一批条件信号日,进场(次日开盘)之后 h 个日历日的收益分布(重叠样本 ⇒ 有效样本数远小于票数)。")
+    A("**这一段用全部条件信号日(含未到期的)** —— 描述性读法;每行的 n 是该窗口里还有数据的票数,"
+      "未到期且走不满 28 天的自动不出现。")
     A("")
     A("| 币 | 窗口 | n | 中位 | 均值 | 最小 | 最大 | 为正比例 |")
     A("|---|---|---|---|---|---|---|---|")
@@ -740,37 +792,71 @@ def build_report(res: dict) -> str:
     A("### 1.9 有效独立段数(28 天窗不重叠)")
     A("")
     seg = res["segments"]
-    A("| 组 | 票数(可结算) | 独立段数 | 每段平均票数 |")
-    A("|---|---|---|---|")
+    A("| 组 | 票数(可结算) | 未到期 | 独立段数 | 每段平均票数 |")
+    A("|---|---|---|---|---|")
     for name, s in seg.items():
-        A(f"| {name} | {s['n']} | {s['segments']} | {fmt(s['per_segment'], 2)} |")
+        A(f"| {name} | {s['n']} | {s.get('n_open', 0)} | {s['segments']} | {fmt(s['per_segment'], 2)} |")
+    A("")
+    A("段数按**可结算**的票算(未到期的票还没走完 28 天窗,不计段)。")
     A("")
     A("### 1.10 判语(总)")
     A("")
     vm = res["variants"]["main"]
-    sc, sa = vm["cond"], vm["all"]
+    sc, sa, snc = vm["cond"], vm["all"], vm["noncond"]
     n_seg = seg["条件组(瀑布后)"]["segments"]
+    p_b, p_d = vm["j1_b_percentile"], vm["j1_d_percentile"]
     A(f"**主检验(生产口径:`house_rules.t370_trigger` 原样调用)**:条件组(瀑布后)可结算 "
-      f"**{sc['n_usable']} 张票 / {n_seg} 个不重叠段**,R 均值 {fmt(sc['r_mean'])},"
+      f"**{sc['n_usable']} 张票 / {n_seg} 个不重叠段**(未到期 {sc['n_open']} 张单列、"
+      f"开盘即失效 {sc['n_void']} 张),R 均值 {fmt(sc['r_mean'])},"
       f"中位 {fmt(sc['r_median'])},胜率 {fmt(sc['win_rate'] * 100, 1)}%;")
-    A(f"全部组 {sa['n_usable']} 张,R 均值 {fmt(sa['r_mean'])},中位 {fmt(sa['r_median'])},"
+    A(f"{VARIANT_SHORT['main']} {sa['n_usable']} 张可结算(未到期 {sa['n_open']} 张、"
+      f"开盘即失效 {sa['n_void']} 张),R 均值 {fmt(sa['r_mean'])},中位 {fmt(sa['r_median'])},"
       f"胜率 {fmt(sa['win_rate'] * 100, 1)}%。")
     A("")
-    A(f"- **J1 不通过**:条件组 R 均值 > 0(是),但只到零分布的 **{fmt(vm['j1_b_percentile'])} 分位**"
-      f"(读法 B)/ **{fmt(vm['j1_d_percentile'])} 分位**(读法 D),远低于 75 分位 ⇒ "
-      "**「瀑布之后做空」不但不站得住,比同年份随机时点做空还差**;"
-      f"两个读法判定{'一致' if vm['j1_agree'] else '**不一致**'},不涉及口径分歧。")
-    A(f"- **J2 不触发**:条件组 3 天内被打掉 {fmt(sc['stopped_3d_rate'] * 100, 1)}% vs 全部组 "
-      f"{fmt(sa['stopped_3d_rate'] * 100, 1)}% ⇒ 倍数 {fmt(vm['j2_ratio'], 2)}(阈值 1.5)"
-      " ⇒ **不建议**把 v1 的认错线换成 ATR 口径(规则不动)。")
-    A(f"- **J3 不通过**:条件组 R 均值 {fmt(sc['r_mean'])} ≤ 全部组 {fmt(sa['r_mean'])} ⇒ "
-      "**瀑布这个条件本身没有加值**。")
+    r_gt0 = (sc["r_mean"] is not None and sc["r_mean"] > 0)
+    A(f"- **{'J1 通过' if vm['j1_pass'] else 'J1 不通过'}**:条件组 R 均值 {fmt(sc['r_mean'])}"
+      f"(> 0:{'是' if r_gt0 else '否'}),零分布分位 **{fmt(p_b)}**(读法 B)/ **{fmt(p_d)}**(读法 D),"
+      f"阈值 75 分位 ⇒ {'过' if vm['j1_pass'] else '没过'}。"
+      + ("两个读法判定一致。" if vm["j1_agree"]
+         else "**两个读法判定不一致 ⇒ J1 口径依赖,不能单口径下判语。**")
+      + ("" if r_gt0 else " 条件组 R 均值本身 ≤ 0 ⇒ 方向上也没有正期望。"))
+    ratio = vm["j2_ratio"]
+    A(f"- **{'J2 触发建议' if vm['j2_pass'] else 'J2 不触发建议'}**:条件组 3 天内被打掉 "
+      f"{fmt(sc['stopped_3d_rate'] * 100, 1)}% vs 全部组 {fmt(sa['stopped_3d_rate'] * 100, 1)}%"
+      f" ⇒ 倍数 {fmt(ratio, 2)}(阈值 1.5)"
+      + (" ⇒ **建议**(只建议,规则不改)把 v1 在高波动态的认错线换成 ATR 口径。"
+         if vm["j2_pass"]
+         else " ⇒ **不建议**把 v1 的认错线换成 ATR 口径(规则不动)。"))
+    A(f"- **{'J3 通过' if vm['j3_pass'] else 'J3 不通过'}**:条件组 R 均值 {fmt(sc['r_mean'])} vs "
+      f"全部组 {fmt(sa['r_mean'])} ⇒ "
+      + ("**条件有加值**。" if vm["j3_pass"] else "**瀑布这个条件本身没有加值**。"))
     A("")
-    A(f"**三条合起来的读法**:这批数据**不支持**「瀑布之后做空有正期望」。两个零分布读法都把条件组"
-      f"放在分布的中下段({fmt(vm['j1_b_percentile'])} / {fmt(vm['j1_d_percentile'])} 分位)⇒ "
-      "方向上读是「比同年份随机时点做空更差」;但条件组只有 "
-      f"{sc['n_usable']} 张票 / {n_seg} 个不重叠段、事件只落在 {len(vm['years_cond'])} 个年份 ⇒ "
-      "**只作方向读,不作幅度读**,也不足以支持「瀑布之后做空比随便做空更差」这种带比较级的结论。")
+    A(f"**J3 的敏感性(标明,不改判据 —— §Seth-1208l ②)**:上面的 J3 按预注册比的是"
+      f"「条件组 vs 全部组」,**条件组 ⊂ 全部组**(条件组是全部组的子集,不是并列的两组)。"
+      f"换成**非条件组(全部组 − 条件组){snc['n_usable']} 张、R 均值 {fmt(snc['r_mean'])}** 作对照:"
+      f"条件组 {sc['n_usable']} 张 / R 均值 {fmt(sc['r_mean'])} vs 非条件组 "
+      f"{snc['n_usable']} 张 / R 均值 {fmt(snc['r_mean'])} ⇒ "
+      + ("条件组仍然更好。" if (sc["r_mean"] is not None and snc["r_mean"] is not None
+                              and sc["r_mean"] > snc["r_mean"])
+         else "条件组仍然不更好。")
+      + "**这一行只作敏感性读,判据 J3 本身按预注册不改。**")
+    A("")
+    A("**三个同名「全部组」的口径对照**(§Seth-1208l ③ —— 三行不是同一个东西):")
+    A("")
+    A("| 口径 | 全部组可结算 | 未到期 | 全部组 R 均值 | 条件组可结算 | 条件组 R 均值 | J1 | J2 | J3 |")
+    A("|---|---|---|---|---|---|---|---|---|")
+    for var in ("main", "close_low", "ma200_self"):
+        vv = res["variants"][var]
+        A(f"| {VARIANT_CALIB[var]} | {vv['all']['n_usable']} | {vv['all']['n_open']} | "
+          f"{fmt(vv['all']['r_mean'])} | {vv['cond']['n_usable']} | {fmt(vv['cond']['r_mean'])} | "
+          f"{'通过' if vv['j1_pass'] else '不通过'} | {'触发' if vv['j2_pass'] else '不触发'} | "
+          f"{'通过' if vv['j3_pass'] else '不通过'} |")
+    A("")
+    A(f"**三条合起来的读法**:这批数据**不支持**「瀑布之后做空有正期望」。两个零分布读法把条件组"
+      f"放在分布的 {fmt(p_b)} / {fmt(p_d)} 分位(阈值 75)⇒ 方向上读是「不比同年份随机时点做空好」;"
+      f"但条件组只有 {sc['n_usable']} 张票 / {n_seg} 个不重叠段、事件只落在 "
+      f"{len(vm['years_cond'])} 个年份 ⇒ **只作方向读,不作幅度读**,"
+      "也不足以支持「瀑布之后做空比随便做空更差」这种带比较级的结论。")
     A("")
     A(f"**均值与中位背离,读的时候要当心**:条件组 R 均值 {fmt(sc['r_mean'])} 但中位 "
       f"{fmt(sc['r_median'])},胜率 {fmt(sc['win_rate'] * 100, 1)}% —— "
@@ -848,6 +934,7 @@ def selftest(data: dict) -> int:
 
     # ③ 触发链:认错线 = `t370_trigger` 的返回值(脚本不自写、不 fallback)
     n_tk = n_stop_bad = n_formula_bad = n_entry_bad = n_r_bad = n_stuck = 0
+    n_open_bad = 0
     for s in SYMS:
         for t in make_tickets(arrs[s], "main", panel):
             n_tk += 1
@@ -869,6 +956,13 @@ def selftest(data: dict) -> int:
                 if sim.get("r") is not None:
                     n_r_bad += 1
                 continue
+            if sim.get("open"):
+                # 未到期(§Seth-1208c ①):没平 ⇒ r 必须是 None、exit_d 必须是 None、浮动 R 必须有限
+                if (sim.get("r") is not None or sim.get("exit_d") is not None
+                        or not (isinstance(sim.get("float_r"), float)
+                                and math.isfinite(sim["float_r"]))):
+                    n_open_bad += 1
+                continue
             if abs(sim["entry"] - attach(arrs[s], [t])[0]["entry_px"]) > 1e-9:
                 n_entry_bad += 1
             if not math.isfinite(sim["r"]):
@@ -889,9 +983,37 @@ def selftest(data: dict) -> int:
             tk_all.append(t)
     n_void = sum(1 for t in tk_all if t.get("sim") and t["sim"].get("void"))
     n_nofut = sum(1 for t in tk_all if not t.get("sim"))
-    n_use = len(tk_all) - n_void - n_nofut
-    chk("票守恒(void + 无未来 + 可用 == 总票数)",
-        n_void + n_nofut + n_use == len(tk_all), f"{n_void}+{n_nofut}+{n_use} vs {len(tk_all)}")
+    n_open = sum(1 for t in tk_all if t.get("sim") and t["sim"].get("open"))
+    n_use = len(tk_all) - n_void - n_nofut - n_open
+    chk("票守恒(void + 无未来 + 未到期 + 可结算 == 总票数)",
+        n_void + n_nofut + n_open + n_use == len(tk_all),
+        f"{n_void}+{n_nofut}+{n_open}+{n_use} vs {len(tk_all)}")
+
+    # ④′ 未到期票(§Seth-1208c ①):没到期的不许进 R;进 R 的未打掉票,出场日 = 信号日 + 28 天
+    n_exit_bad = n_open_leak = 0
+    for t in tk_all:
+        sim = t.get("sim")
+        if not sim or sim.get("void"):
+            continue
+        if sim.get("open"):
+            if sim.get("r") is not None:
+                n_open_leak += 1
+            continue
+        if sim.get("stopped"):
+            continue
+        arr = arrs[t["sym"]]
+        end_d = arr["dates"][t["i"]] + timedelta(days=HORIZON_D)
+        j = bisect.bisect_right(arr["dates"], end_d) - 1
+        exp_exit_d = arr["dates"][j]
+        if sim.get("exit_d") is None or date.fromisoformat(sim["exit_d"]) != exp_exit_d:
+            n_exit_bad += 1
+    chk("进 R 的未打掉票:出场日 = 信号日 + 28 天(或之前最后一根有数据的日线)",
+        n_exit_bad == 0, f"{n_exit_bad} 张不符")
+    chk("未到期票不进 R(r = None)", n_open_leak == 0, f"{n_open_leak} 张漏进")
+    chk("未到期票单列(n_open 与可结算不重叠)",
+        all(not (t.get("sim") and t["sim"].get("open") and t["sim"].get("r") is not None)
+            for t in tk_all),
+        f"n_open={n_open}")
     n_drop_bad = 0
     for t in tk_all:
         i = t["i"]
@@ -1010,7 +1132,9 @@ def main() -> int:
                 fired_dates[s] = [t["d"] for t in allt
                                   if t["sym"] == s and t.get("sim") and not t["sim"].get("void")]
         cond = [t for t in allt if (t.get("drop7") or 0) <= DROP7]
-        sa, sc = stats(allt), stats(cond)
+        # 非条件组 = 全部组 − 条件组(条件组 ⊂ 全部组)⇒ 只作 J3 的标明敏感性,判据本身不改
+        noncond = [t for t in allt if not ((t.get("drop7") or 0) <= DROP7)]
+        sa, sc, sn = stats(allt), stats(cond), stats(noncond)
 
         # ── 零分布(两��读法)─────────────────────────────────────────────────
         fired_map = {s: {t["d"]: t for t in allt if t["sym"] == s} for s in SYMS}
@@ -1052,8 +1176,13 @@ def main() -> int:
         res["variants"][var] = {
             "all": {k: v for k, v in sa.items() if k != "rs"},
             "cond": {k: v for k, v in sc.items() if k != "rs"},
+            "noncond": {k: v for k, v in sn.items() if k != "rs"},
             "cond_list": [{**{k: t[k] for k in ("sym", "d", "entry_d", "entry_px", "drop7")},
-                           "sim": t["sim"]} for t in cond if t.get("sim") and not t["sim"].get("void")],
+                           "sim": t["sim"]} for t in cond
+                          if t.get("sim") and not t["sim"].get("void") and not t["sim"].get("open")],
+            "cond_open": [{**{k: t[k] for k in ("sym", "d", "entry_d", "entry_px", "drop7")},
+                           "sim": t["sim"]} for t in cond
+                          if t.get("sim") and not t["sim"].get("void") and t["sim"].get("open")],
             "years_all": by_year(allt),
             "years_cond": by_year(cond),
             "null_b": null_b,
@@ -1089,14 +1218,19 @@ def main() -> int:
                   for day in ("2026-12-03", "2026-12-04", "2026-12-05")}
 
     def seg_of(tickets):
-        ds = [t["d"] for t in tickets if t.get("sim") and not t["sim"].get("void")]
+        """独立段数按**可结算**的票算(§Seth-1208c ①:未到期的票不进段数)。"""
+        ds = [t["d"] for t in tickets
+              if t.get("sim") and not t["sim"].get("void") and not t["sim"].get("open")]
         n = len(ds)
         s = independent_segments(ds)
-        return {"n": n, "segments": s, "per_segment": (n / s if s else None)}
+        return {"n": n, "segments": s, "per_segment": (n / s if s else None),
+                "n_open": sum(1 for t in tickets
+                              if t.get("sim") and not t["sim"].get("void")
+                              and t["sim"].get("open"))}
 
     res["segments"] = {
         "条件组(瀑布后)": seg_of(cond_main),
-        "全部组": seg_of(main_t),
+        VARIANT_SHORT["main"]: seg_of(main_t),
     }
 
     mining: list[str] = []
@@ -1109,6 +1243,11 @@ def main() -> int:
     if nv:
         mining.append(f"全部组 {v['all']['n_tickets']} 张票里有 {nv} 张在次日开盘时价格已越过认错线"
                       "(「开盘即失效、未成交」)—— 这些票不进 R,是规则本身的一个角。")
+    no = v["all"]["n_open"]
+    if no:
+        mining.append(f"全部组有 {no} 张票**还没到期**(到期日那根日线还不在数据里)—— 上一版把它们"
+                      "当已结算(拿最后一根收盘当到期出场),那是错的:那笔还没平。现在单列 `n_open`、"
+                      "不进 R / 胜率 / 分母。")
     pcb = res["prod_cap"]
     if v["cond"]["r_mean"] is not None and pcb["cond"]["r_mean"] is not None:
         mining.append(f"8% 帽锚在进场开盘(生产口径)时,条件组 R 均值 "
@@ -1137,6 +1276,10 @@ def main() -> int:
 
     caveats = [
         "样本小:条件组票数见上表;逐张列出就是为了让「n 小」这件事挡在结论前面。",
+        "**未到期的票一律单列、不进 R**(§Seth-1208c ①):数据只到最后一根日线,到期的票还没走完"
+        "28 天窗 —— 那笔还没平,不能当已结算(上一版就是错在这儿)。",
+        "**条件组 ⊂ 全部组**(条件组是全部组的子集):J3 按预注册比的是「条件组 vs 全部组」,"
+        "两组的票有重叠;非条件组那一行只作敏感性读(§Seth-1208l ②)。",
         "两个零分布读法(B:触发过的票里换日期;D:状态门内的随机日期,认错线 = 进场开盘 × 8%)"
         "对「同规格空票」有两种读法,判语可能不一致 —— 不一致时 J1 不作单口径结论。",
         "R 的分母是「认错线 − 进场」:瀑布里深跳空 ⇒ 分母小 ⇒ |R| 大;所以 R 的量级本身带着条件的信息。",
