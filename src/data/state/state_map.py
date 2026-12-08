@@ -62,6 +62,39 @@ def matrix(rows: list[dict]) -> tuple[list[str], np.ndarray]:
     return ds, np.asarray(X, float).reshape(-1, len(FEATURES))
 
 
+#: 休市的特征(美股收盘的 VIX):周末 / 假日没有新值,按时点能知道的就是上一个收盘 ⇒ 给**当天打标**时沿用,最多这么多天。
+#: 12-08 量到:VIX 周末没有 ⇒ 13 个特征凑不齐 ⇒ 周六周日一行都不写(近 14 天只写了 6 天),周一还要等周期分量。
+#: 训练集不动(`matrix` 照旧丢掉不齐的日子,T-257 的拟合一字不变);沿用的值和来源日写进 features 的 `_asof`。
+ASOF_CARRY_D = {"macro:vix": 4}
+
+
+def latest_vector(rows: list[dict], carry: Optional[dict[str, int]] = None) -> Optional[tuple[str, list[float], dict[str, str]]]:
+    """纯函数。最新的一个「齐全」日子 —— 休市特征按 `carry`(特征 → 最多沿用几天)用该日之前最近的值补上。
+    返回 (d, 向量, {沿用的特征: 来源日}) 或 None。只给当天打标用,不进训练。"""
+    carry = ASOF_CARRY_D if carry is None else carry
+    rs = sorted((r for r in rows if r.get("d")), key=lambda r: str(r["d"]))
+    last_seen: dict[str, tuple[str, float]] = {}
+    best = None
+    for r in rs:
+        d, f = str(r["d"])[:10], r.get("f") or {}
+        v, used = [], {}
+        for k in FEATURES:
+            x = f.get(k)
+            if isinstance(x, (int, float)) and x == x:
+                v.append(float(x))
+                last_seen[k] = (d, float(x))
+            elif k in carry and k in last_seen and \
+                    (dt.date.fromisoformat(d) - dt.date.fromisoformat(last_seen[k][0])).days <= carry[k]:
+                v.append(last_seen[k][1])
+                used[k] = last_seen[k][0]
+            else:
+                v = None
+                break
+        if v is not None:
+            best = (d, v, used)
+    return best
+
+
 def fit(ds: list[str], X: np.ndarray) -> dict[str, Any]:
     """纯函数。冻结规格拟合 + 把拟合的类对到 T-257 的 S0 … S5(按标准化空间里最近的中心,一对一)。"""
     from sklearn.cluster import KMeans
@@ -122,10 +155,14 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     model = await asyncio.to_thread(fit, ds, X)
     if model["align_worst"] > MAX_ALIGN_DIST:
         return {"ok": False, "refused": True, "why": f"重拟合的类对不上 T-257 的中心(最差距离 {model['align_worst']:.2f} > {MAX_ALIGN_DIST})"}
-    d, x = ds[-1], X[-1]
+    lv = latest_vector(rows)                       # 12-08:周末 / 假日沿用上一个 VIX 收盘(只打标,不进训练)
+    d, x, carried = (lv[0], np.asarray(lv[1], float), lv[2]) if lv and lv[0] >= ds[-1] else (ds[-1], X[-1], {})
     state, dist = assign(model, x)
+    feats: dict[str, Any] = dict(zip(FEATURES, [round(float(v), 6) for v in x]))
+    if carried:
+        feats["_asof"] = carried
     w = await supabase_upsert_table(STATE_TABLE, [{"d": d, "state": state, "dist": round(dist, 4),
-                                                   "features": dict(zip(FEATURES, [round(v, 6) for v in x])), "code_ref": CODE_REF}],
+                                                   "features": feats, "code_ref": CODE_REF + (" · asof-carry" if carried else "")}],
                                     on_conflict="d")
     if not w:
         return {"ok": False, "why": f"写 {STATE_TABLE} 失败"}

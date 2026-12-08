@@ -43,6 +43,22 @@ def test_matrix_drops_incomplete_days():
     assert ds == ["2026-11-02"] and X.shape == (1, len(sm.FEATURES))
 
 
+def test_weekend_carries_the_last_vix_close_for_the_label_only():
+    """12-08:VIX 周末没有 ⇒ 原来周六周日一行都不写。打标时沿用上一个收盘(最多 4 天),训练集照旧丢不齐的日子。"""
+    full = {k: 0.1 for k in sm.FEATURES}
+    rows = [{"d": "2026-12-04", "f": {**full, "macro:vix": 22.0}},
+            {"d": "2026-12-05", "f": {**full, "macro:vix": None}},
+            {"d": "2026-12-06", "f": {k: v for k, v in full.items() if k != "macro:vix"}},
+            {"d": "2026-12-07", "f": {**full, "cycle:deterioration": None}}]
+    d, v, used = sm.latest_vector(rows)
+    assert d == "2026-12-06" and used == {"macro:vix": "2026-12-04"}, "周日用周五的收盘;周一缺的不是休市特征 ⇒ 不补"
+    assert v[sm.FEATURES.index("macro:vix")] == 22.0
+    assert sm.matrix(rows)[0] == ["2026-12-04"], "训练集不吃沿用值"
+    stale = [{"d": "2026-11-20", "f": full}, {"d": "2026-11-27", "f": {**full, "macro:vix": None}}]
+    assert sm.latest_vector(stale)[0] == "2026-11-20", "超过 4 天不沿用"
+    assert sm.latest_vector([], {}) is None
+
+
 def test_settle_and_bs_put():
     rs, rp = sm.settle(100.0, 70.0, 1.0)
     assert abs(rs + 0.30) < 1e-12 and abs(rp - (-0.30 + 0.20 - 0.01)) < 1e-12, "跌 30%:看跌赔 20%,扣权利金 1%"
