@@ -336,14 +336,18 @@ def window_values(daily, day_regime, start_date, regime=None, min_days=MIN_DAYS_
 def summarize_windows(vals):
     if len(vals) < 2:
         return {"n_windows": len(vals), "mean": (float(np.mean(vals)) if vals else None),
-                "t": None, "p": None, "se": None, "positive_frac": None,
+                "t": None, "t_ols": None, "nw_mean": None, "se": None, "positive_frac": None,
                 "values": [round(v, 6) for v in vals]}
     arr = np.asarray(vals, dtype=float)
-    t, p, se = newey_west_t(arr.tolist(), lags=2)
+    # apparatus.newey_west_t 返回 (t, 均值, 标准误) —— 第二位是均值不是 p 值(11-07 唯一实现)
+    t, m, se = newey_west_t(arr.tolist(), lags=2)
+    sd = float(arr.std(ddof=1))
+    t_ols = float(arr.mean() / (sd / np.sqrt(len(arr)))) if sd > 0 else None
     # newey_west_t 在样本太少(lags+2 以下)时返回 (None, None, None) —— 那是「算不出」,不是 0
     return {"n_windows": len(vals), "mean": float(arr.mean()),
             "t": (float(t) if t is not None else None),
-            "p": (float(p) if p is not None else None),
+            "t_ols": t_ols,
+            "nw_mean": (float(m) if m is not None else None),
             "se": (float(se) if se is not None else None),
             "positive_frac": float((arr > 0).mean()),
             "values": [round(float(v), 6) for v in arr]}
@@ -481,23 +485,35 @@ def build_segment(seg, outcomes, official, rebuild, day_regime):
 
 
 def run_segment(seg, rows, day_regime, seed_base):
+    _T0 = time.time()
     s = Segment(seg, rows)
     days = s.days
     regimes = sorted({day_regime[d] for d in days if day_regime.get(d)})
+    # regime_daily 只覆盖近端 ⇒ 分 regime 的证据只覆盖有标签的那段;
+    # 全段均值里还混着一段**没有 regime 标签**的日子(重建段前 62%)。两段分开算,免得把两者混着读。
+    labeled_days = {d for d in days if day_regime.get(d)}
 
     arms_out = {}
     for ai, (name, cols) in enumerate(ARMS):
         daily = s.daily(cols)
         full, per_reg = aggregate(daily, day_regime)
+        lab_vals = [v for d, v in daily.items() if d in labeled_days]
+        ear_vals = [v for d, v in daily.items() if d not in labeled_days]
+        lab_full = float(np.mean(lab_vals)) if lab_vals else None
+        ear_full = float(np.mean(ear_vals)) if ear_vals else None
 
         # 零分布:每天在名字之间打乱该臂的分数
         side = []
 
-        def fn(rng, _s=s, _cols=cols, _side=side, _dr=day_regime):
+        def fn(rng, _s=s, _cols=cols, _side=side, _dr=day_regime, _lab=labeled_days):
             sh = shuffle_cols(_s, _cols, rng)
             ds = _s.daily(_cols, shuffled=sh)
             f, pr = aggregate(ds, _dr)
-            _side.append((f, pr))
+            lv = [v for d, v in ds.items() if d in _lab]
+            ev = [v for d, v in ds.items() if d not in _lab]
+            _side.append((f, pr,
+                          float(np.mean(lv)) if lv else None,
+                          float(np.mean(ev)) if ev else None))
             return f
 
         null = None
@@ -512,6 +528,14 @@ def run_segment(seg, rows, day_regime, seed_base):
             side = []
 
         full_pct = percentile_of(full, null) if null is not None else None
+        null_lab = [x[2] for x in side if x[2] is not None]
+        null_ear = [x[3] for x in side if x[3] is not None]
+        lab_pct = percentile_of(lab_full, null_lab) if null_lab else None
+        ear_pct = percentile_of(ear_full, null_ear) if null_ear else None
+        print(f"   [{seg}/{name}] arms done: full={None if full is None else round(full * 100, 4)}pp "
+              f"pct={full_pct} labeled={None if lab_full is None else round(lab_full * 100, 4)}pp "
+              f"lpct={lab_pct} early={None if ear_full is None else round(ear_full * 100, 4)}pp "
+              f"epct={ear_pct} elapsed={round(time.time() - _T0, 1)}s", flush=True)
 
         reg_out = {}
         for r in regimes:
@@ -542,9 +566,16 @@ def run_segment(seg, rows, day_regime, seed_base):
                          if v["same_sign_as_full"] and v["null_percentile"] is not None
                          and v["null_percentile"] <= (1.0 - REGIME_MIN_PERCENTILE))
         n_same_sign_only = sum(1 for v in reg_out.values() if v["same_sign_as_full"])
-        verdict = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE and n_same >= 2)
+        # 卡上写死的判据(T-483 acceptance):全段分位 ≥ 0.95 且**至少两个 regime 里同号** ⇒「有挑的信息」。
+        # 严格版(额外要求该 regime 自己的分位也 ≥ 0.95)另报,不替换预注册判据。
+        verdict = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE
+                       and n_same_sign_only >= 2)
+        verdict_strict = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE
+                              and n_same >= 2)
         verdict_inv = bool(full_pct is not None and full_pct <= (1.0 - REGIME_MIN_PERCENTILE)
-                           and n_same_inv >= 2)
+                           and n_same_sign_only >= 2)
+        verdict_inv_strict = bool(full_pct is not None and full_pct <= (1.0 - REGIME_MIN_PERCENTILE)
+                                  and n_same_inv >= 2)
 
         arms_out[name] = {
             "cols": cols,
@@ -559,8 +590,20 @@ def run_segment(seg, rows, day_regime, seed_base):
             "n_regimes_same_sign_and_passing": n_same,
             "n_regimes_same_sign_and_passing_inverse": n_same_inv,
             "n_regimes_same_sign": n_same_sign_only,
+            "labeled_period": {
+                "n_days": len(lab_vals),
+                "mean_pct": (lab_full * 100.0) if lab_full is not None else None,
+                "null_percentile": lab_pct,
+            },
+            "unlabeled_period": {
+                "n_days": len(ear_vals),
+                "mean_pct": (ear_full * 100.0) if ear_full is not None else None,
+                "null_percentile": ear_pct,
+            },
             "verdict_has_selection": verdict,
+            "verdict_has_selection_strict": verdict_strict,
             "verdict_has_selection_inverse": verdict_inv,
+            "verdict_has_selection_inverse_strict": verdict_inv_strict,
         }
     return {"segment": seg, "n_rows": len(rows), "n_days": len(days),
             "first_day": days[0] if days else None, "last_day": days[-1] if days else None,
@@ -708,6 +751,40 @@ def cmd_merge():
                   f"VERDICT={'有挑的信息' if v['verdict_has_selection'] else '没有'}")
 
 
+def cmd_report():
+    """把结果 JSON 压成一张人读的表(报告与最终回复都从这里取数)。"""
+    with open(SUMMARY_JSON, "r", encoding="utf-8") as f:
+        out = json.load(f)
+    for seg, sv in out["segments"].items():
+        print(f"\n=== {seg}: {sv['n_rows']} 行 / {sv['n_days']} 天 "
+              f"({sv['first_day']} → {sv['last_day']}) ===")
+        for arm, v in sv["arms"].items():
+            w = v["windows"]
+            print(f"\n-- {arm}: 全段 {v['full_mean_pct']:.3f}pp  分位 {v['null_percentile']}  "
+                  f"同号 regime {v['n_regimes_same_sign']}  "
+                  f"判据(正向)={v['verdict_has_selection']} 严格版={v['verdict_has_selection_strict']}  "
+                  f"镜像(反向)={v['verdict_has_selection_inverse']}")
+            print(f"   有标签段: {v['labeled_period']['mean_pct']}pp 分位 {v['labeled_period']['null_percentile']} "
+                  f"(n_days={v['labeled_period']['n_days']}) | "
+                  f"无标签段: {v['unlabeled_period']['mean_pct']}pp 分位 {v['unlabeled_period']['null_percentile']} "
+                  f"(n_days={v['unlabeled_period']['n_days']})")
+            print(f"   全段窗: n={w['n_windows']} mean={None if w['mean'] is None else round(w['mean'] * 100, 3)}pp "
+                  f"t(NW)={w['t']} t(OLS)={w['t_ols']} se={None if w['se'] is None else round(w['se'] * 100, 4)}pp "
+                  f"正窗占比={w['positive_frac']} "
+                  f"窗值={[round(x, 2) for x in w['values']]}")
+            for r, rv in sorted(v["per_regime"].items()):
+                if not rv["reported"]:
+                    print(f"   [regime {r}] 不报(有效窗 {rv['n_windows']} < {MIN_REGIME_WINDOWS}) "
+                          f"实际={None if rv['actual_pct'] is None else round(rv['actual_pct'], 3)}pp "
+                          f"n_days={rv['n_days']}")
+                    continue
+                rw = rv["windows"]
+                print(f"   [regime {r}] 实际={rv['actual_pct']:.3f}pp 分位={rv['null_percentile']} "
+                      f"同号={rv['same_sign_as_full']} n_days={rv['n_days']} 窗={rw['n_windows']} "
+                      f"mean={None if rw['mean'] is None else round(rw['mean'] * 100, 3)}pp "
+                      f"t(NW)={rw['t']} t(OLS)={rw['t_ols']} 正窗={rw['positive_frac']}")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if "--selftest" in args:
@@ -716,6 +793,8 @@ if __name__ == "__main__":
         cmd_run(force="--refresh" in args)
     elif "--merge" in args:
         cmd_merge()
+    elif "--report" in args:
+        cmd_report()
     else:
         print(__doc__)
         sys.exit(2)

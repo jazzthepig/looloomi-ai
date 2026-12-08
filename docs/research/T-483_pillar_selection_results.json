@@ -1,0 +1,2284 @@
+{
+ "card": "T-483",
+ "generated_at": "2026-12-08T22:51:54.934919+00:00",
+ "house_rules": {
+  "layer": "② 面板内倾斜(CIS 的活就在这一层)的**分项解剖**;不新增 sleeve、不新增敞口,只回答「CIS 的哪一根分项在面板内挑得动」。层 ① 的 beta 与 ③④ 的敞口/pure-alpha 都没碰。",
+  "ruler": "对每个分项:每日截面顶 1/3 组 − 底 1/3 组的 30 天超额(对同日等权加密面板),全段均值 / 不重叠 30 天窗的 t 与正窗占比 / 随机标签本底的分位(≥500 次)。判据写死:全段分位 ≥ 0.95 且至少两个 regime 里同号 ⇒ 有挑的信息。",
+  "uses": [
+   "EXPOSURE"
+  ],
+  "varies": {
+   "读的是分项而不是综合分": "T-483:S-977 报的是综合分倒挂;拆到 F/M/O/S/A 看是哪一根在挑",
+   "已发布段 vs 重建段": "已发布段(cis_official_daily)是发布出去的那一份;重建段(cis_rebuild_daily)是按当前标准回算的,**含设计时看过的数据** ⇒ 重建段的证据力弱于已发布段,两段分开写",
+   "重建段终点 2026-10-09": "官方段从 2026-10-10 开始,重建段截在它前一天 ⇒ 两段不重叠",
+   "composite 的列口径": "已发布段取 cis_official_daily.cis_score;重建段取 cis_rebuild_daily.raw_score(两者同为「未经 regime 调整的综合分」;rebuild.score ≡ 官方 regime_adjusted_score,不用)",
+   "regime 来源": "regime_daily 当日标签(不是打分表自带的 regime 字段);regime_daily 有标签的日期上才做分段",
+   "regime_daily 覆盖": "2025-05-03 → 2026-12-07 ⇒ 重建段的 regime 拆分只覆盖 2025-05-03 之后;之前的日子在 regime 维度上没有标签,不参与分 regime 的统计",
+   "组合臂只有一条": "F + O 等权(截面内秩归一后平均),不调权重、不搜参数 —— 防「在分项之间挑一个好看的组合」",
+   "负向挑选也报": "预注册判据(分位 ≥ 0.95)只认「顶组更好」这一向;卡上的 prior_value(S-977:综合 −2.36、M −4.57、S −6.65、A −8.41)预告了负向读数,故另报**镜像判据**(分位 ≤ 0.05 且同号) —— 预注册判据本身不变,镜像那一栏单列、标明是它的镜像"
+  },
+  "rulings": {
+   "① 只做多现货": "没碰:只量历史截面里哪个分项挑得动,不下单、不定仓位",
+   "条件 = 盯不是单": "没碰",
+   "空单是票、要 ⓪ 签名": "没碰:全篇只做多空两组的**比较**(顶 − 底),不做空头敞口",
+   "不提前止盈": "没碰",
+   "不写生产表、不改 src/": "没碰:只读 anon、只写 docs/research/ 下的产物与 Mac 数据根的中间产物",
+   "不自写零分布": "没碰:零分布走 apparatus.null_distribution + shuffle_within,分位走 apparatus.percentile_of;逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布)"
+  },
+  "lookbacks": {
+   "published": "2026-10-10 → 2026-11-07(29 天;outcome 需 d+30 ≤ 最新收盘)",
+   "rebuilt": "2023-01-01 → 2026-10-09(不重叠 30 天窗,每窗 ≥ 15 个有效截面日才算)",
+   "outcome_horizon_days": 30,
+   "null_draws": 500
+  }
+ },
+ "data": {
+  "n_crypto_symbols": 25,
+  "crypto_symbols": [
+   "AAVE",
+   "ADA",
+   "APT",
+   "ARB",
+   "AVAX",
+   "BNB",
+   "BTC",
+   "DOT",
+   "ETH",
+   "HYPE",
+   "INJ",
+   "LDO",
+   "LINK",
+   "NEAR",
+   "ONDO",
+   "OP",
+   "PENDLE",
+   "POL",
+   "SKY",
+   "SOL",
+   "STRK",
+   "SUI",
+   "TIA",
+   "UNI",
+   "XRP"
+  ],
+  "outcomes_rows": 33180,
+  "official_rows": 3303,
+  "rebuild_rows": 124798,
+  "regime_rows": 555,
+  "regime_first_day": "2025-05-03",
+  "regime_last_day": "2026-12-07",
+  "regime_labels": [
+   "EASING",
+   "NEUTRAL",
+   "RISK_OFF",
+   "RISK_ON",
+   "STAGFLATION",
+   "TIGHTENING"
+  ],
+  "published_from": "2026-10-10",
+  "rebuilt_to": "2026-10-09"
+ },
+ "segments": {
+  "published": {
+   "segment": "published",
+   "n_rows": 723,
+   "n_days": 29,
+   "first_day": "2026-10-10",
+   "last_day": "2026-11-07",
+   "regimes": [
+    "TIGHTENING"
+   ],
+   "arms": {
+    "f": {
+     "cols": [
+      "f"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": 6.4767,
+      "2026-10-11": 5.5161,
+      "2026-10-12": 4.0356,
+      "2026-10-13": 4.0623,
+      "2026-10-14": 2.2039,
+      "2026-10-15": 6.0081,
+      "2026-10-16": 7.957,
+      "2026-10-17": 6.3953,
+      "2026-10-18": 8.4299,
+      "2026-10-19": 8.1441,
+      "2026-10-20": 7.4306,
+      "2026-10-21": 6.7003,
+      "2026-10-22": 6.8249,
+      "2026-10-23": 4.6522,
+      "2026-10-24": 3.9486,
+      "2026-10-25": 5.4002,
+      "2026-10-26": 4.8887,
+      "2026-10-27": 4.1247,
+      "2026-10-28": 1.7568,
+      "2026-10-29": 4.9956,
+      "2026-10-30": 7.7969,
+      "2026-10-31": 4.3404,
+      "2026-11-01": 4.842,
+      "2026-11-02": 8.3495,
+      "2026-11-03": 4.0376,
+      "2026-11-04": -2.8475,
+      "2026-11-05": -11.1949,
+      "2026-11-06": -10.3882,
+      "2026-11-07": -8.5191
+     },
+     "full_mean_pct": 3.667872413793103,
+     "null_percentile": 1.0,
+     "null_mean_pct": 0.06115669913793102,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": 0.03667872413793103,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       0.036679
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": 3.667872413793103,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.03667872413793103,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.036679
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": 3.667872413793103,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "m": {
+     "cols": [
+      "m"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": -10.8317,
+      "2026-10-11": -9.5248,
+      "2026-10-12": -7.5778,
+      "2026-10-13": -11.6083,
+      "2026-10-14": -6.2072,
+      "2026-10-15": -13.1972,
+      "2026-10-16": -14.7715,
+      "2026-10-17": -11.7995,
+      "2026-10-18": -10.1238,
+      "2026-10-19": -9.8371,
+      "2026-10-20": -10.5388,
+      "2026-10-21": -6.4196,
+      "2026-10-22": -5.1214,
+      "2026-10-23": -2.2923,
+      "2026-10-24": 0.591,
+      "2026-10-25": -1.5217,
+      "2026-10-26": -0.0468,
+      "2026-10-27": -1.6319,
+      "2026-10-28": -3.2239,
+      "2026-10-29": -2.0733,
+      "2026-10-30": 0.3759,
+      "2026-10-31": 0.6187,
+      "2026-11-01": -2.6152,
+      "2026-11-02": 1.9339,
+      "2026-11-03": 4.2994,
+      "2026-11-04": 3.8106,
+      "2026-11-05": 0.6943,
+      "2026-11-06": -0.982,
+      "2026-11-07": -1.7426
+     },
+     "full_mean_pct": -4.5298120689655175,
+     "null_percentile": 0.0,
+     "null_mean_pct": 0.046919393103448254,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": -0.04529812068965518,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       -0.045298
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": -4.5298120689655175,
+       "null_percentile": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.04529812068965518,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.045298
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": -4.5298120689655175,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "o": {
+     "cols": [
+      "o"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": 13.6002,
+      "2026-10-11": 10.6367,
+      "2026-10-12": 3.7319,
+      "2026-10-13": 10.1101,
+      "2026-10-14": 9.4116,
+      "2026-10-15": 11.7957,
+      "2026-10-16": 16.1186,
+      "2026-10-17": 15.6088,
+      "2026-10-18": 13.0609,
+      "2026-10-19": 14.2138,
+      "2026-10-20": 11.5394,
+      "2026-10-21": 8.8859,
+      "2026-10-22": 10.749,
+      "2026-10-23": 8.3542,
+      "2026-10-24": 5.718,
+      "2026-10-25": 7.1535,
+      "2026-10-26": 4.0046,
+      "2026-10-27": 3.6678,
+      "2026-10-28": 5.7548,
+      "2026-10-29": 0.8681,
+      "2026-10-30": 9.8439,
+      "2026-10-31": 3.887,
+      "2026-11-01": 3.0999,
+      "2026-11-02": 3.6153,
+      "2026-11-03": -1.9556,
+      "2026-11-04": 0.5111,
+      "2026-11-05": -10.0376,
+      "2026-11-06": -6.5245,
+      "2026-11-07": -8.4735
+     },
+     "full_mean_pct": 6.17068318965517,
+     "null_percentile": 1.0,
+     "null_mean_pct": 0.049642655172413806,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": 0.061706831896551705,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       0.061707
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": 6.17068318965517,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.061706831896551705,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.061707
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": 6.17068318965517,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "s": {
+     "cols": [
+      "s"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": -18.9621,
+      "2026-10-11": -16.5828,
+      "2026-10-12": -8.2846,
+      "2026-10-13": -11.024,
+      "2026-10-14": -12.2633,
+      "2026-10-15": -14.1372,
+      "2026-10-16": -13.9344,
+      "2026-10-17": -11.6465,
+      "2026-10-18": -10.2267,
+      "2026-10-19": -10.2974,
+      "2026-10-20": -6.7321,
+      "2026-10-21": -6.7241,
+      "2026-10-22": -2.0118,
+      "2026-10-23": -8.4242,
+      "2026-10-24": -1.3309,
+      "2026-10-25": 0.3609,
+      "2026-10-26": 3.25,
+      "2026-10-27": -0.2138,
+      "2026-10-28": 1.1518,
+      "2026-10-29": 1.8988,
+      "2026-10-30": -0.1954,
+      "2026-10-31": -2.6884,
+      "2026-11-01": -3.7828,
+      "2026-11-02": -1.8112,
+      "2026-11-03": -2.7056,
+      "2026-11-04": -2.8091,
+      "2026-11-05": -12.8618,
+      "2026-11-06": -10.9689,
+      "2026-11-07": -9.2708
+     },
+     "full_mean_pct": -6.663052586206897,
+     "null_percentile": 0.0,
+     "null_mean_pct": -0.06555576896551725,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": -0.06663052586206897,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       -0.066631
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": -6.663052586206897,
+       "null_percentile": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.06663052586206897,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.066631
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": -6.663052586206897,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "a": {
+     "cols": [
+      "a"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": -17.0284,
+      "2026-10-11": -17.3006,
+      "2026-10-12": -12.3463,
+      "2026-10-13": -12.7521,
+      "2026-10-14": -11.6515,
+      "2026-10-15": -14.5118,
+      "2026-10-16": -15.7332,
+      "2026-10-17": -11.6972,
+      "2026-10-18": -9.1405,
+      "2026-10-19": -9.4676,
+      "2026-10-20": -10.7167,
+      "2026-10-21": -12.3152,
+      "2026-10-22": -9.5462,
+      "2026-10-23": -10.2817,
+      "2026-10-24": -7.349,
+      "2026-10-25": -7.4414,
+      "2026-10-26": -7.9867,
+      "2026-10-27": -4.9225,
+      "2026-10-28": -8.1764,
+      "2026-10-29": -6.3265,
+      "2026-10-30": -7.8664,
+      "2026-10-31": -4.8248,
+      "2026-11-01": -3.9734,
+      "2026-11-02": -4.3733,
+      "2026-11-03": -1.4082,
+      "2026-11-04": -4.2289,
+      "2026-11-05": 7.7209,
+      "2026-11-06": 3.343,
+      "2026-11-07": -14.4198
+     },
+     "full_mean_pct": -8.507671120689656,
+     "null_percentile": 0.0,
+     "null_mean_pct": 0.005034428448275843,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": -0.08507671120689655,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       -0.085077
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": -8.507671120689656,
+       "null_percentile": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.08507671120689655,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.085077
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": -8.507671120689656,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "composite": {
+     "cols": [
+      "comp"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": -12.9104,
+      "2026-10-11": -12.7533,
+      "2026-10-12": -1.9099,
+      "2026-10-13": -9.57,
+      "2026-10-14": -10.1403,
+      "2026-10-15": -11.6418,
+      "2026-10-16": -12.1675,
+      "2026-10-17": -4.2135,
+      "2026-10-18": -3.7088,
+      "2026-10-19": -0.6858,
+      "2026-10-20": 0.5531,
+      "2026-10-21": -6.0274,
+      "2026-10-22": 1.7008,
+      "2026-10-23": 0.1097,
+      "2026-10-24": 3.158,
+      "2026-10-25": 1.9262,
+      "2026-10-26": 4.4208,
+      "2026-10-27": 4.7897,
+      "2026-10-28": 0.3039,
+      "2026-10-29": 0.4296,
+      "2026-10-30": 8.2355,
+      "2026-10-31": 4.4899,
+      "2026-11-01": 1.0964,
+      "2026-11-02": 8.9117,
+      "2026-11-03": 4.4683,
+      "2026-11-04": 5.8375,
+      "2026-11-05": -9.5828,
+      "2026-11-06": -9.5239,
+      "2026-11-07": -8.3227
+     },
+     "full_mean_pct": -2.163002586206896,
+     "null_percentile": 0.012,
+     "null_mean_pct": -0.04115165344827587,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": -0.021630025862068962,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       -0.02163
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": -2.163002586206896,
+       "null_percentile": 0.012,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.021630025862068962,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.02163
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": -2.163002586206896,
+      "null_percentile": 0.012
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "fo": {
+     "cols": [
+      "f",
+      "o"
+     ],
+     "n_days": 29,
+     "daily_pp": {
+      "2026-10-10": 13.5826,
+      "2026-10-11": 11.6514,
+      "2026-10-12": 3.1423,
+      "2026-10-13": 9.0206,
+      "2026-10-14": 7.232,
+      "2026-10-15": 12.5709,
+      "2026-10-16": 14.4957,
+      "2026-10-17": 11.5568,
+      "2026-10-18": 11.1919,
+      "2026-10-19": 11.1995,
+      "2026-10-20": 9.4475,
+      "2026-10-21": 7.6102,
+      "2026-10-22": 8.4764,
+      "2026-10-23": 6.803,
+      "2026-10-24": 6.5593,
+      "2026-10-25": 7.3558,
+      "2026-10-26": 4.2448,
+      "2026-10-27": 5.9438,
+      "2026-10-28": 4.3218,
+      "2026-10-29": 2.5387,
+      "2026-10-30": 8.8826,
+      "2026-10-31": 3.0739,
+      "2026-11-01": 4.3726,
+      "2026-11-02": 6.96,
+      "2026-11-03": -1.4707,
+      "2026-11-04": 0.0964,
+      "2026-11-05": -12.3214,
+      "2026-11-06": -9.2798,
+      "2026-11-07": -7.4521
+     },
+     "full_mean_pct": 5.579533189655173,
+     "null_percentile": 1.0,
+     "null_mean_pct": 0.058680788793103456,
+     "null_err": null,
+     "windows": {
+      "n_windows": 1,
+      "mean": 0.05579533189655173,
+      "t": null,
+      "t_ols": null,
+      "nw_mean": null,
+      "se": null,
+      "positive_frac": null,
+      "values": [
+       0.055795
+      ]
+     },
+     "per_regime": {
+      "TIGHTENING": {
+       "actual_pct": 5.579533189655173,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.05579533189655173,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.055795
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 29,
+      "mean_pct": 5.579533189655173,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 0,
+      "mean_pct": null,
+      "null_percentile": null
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    }
+   }
+  },
+  "rebuilt": {
+   "segment": "rebuilt",
+   "n_rows": 32455,
+   "n_days": 1378,
+   "first_day": "2023-01-01",
+   "last_day": "2026-10-09",
+   "regimes": [
+    "EASING",
+    "NEUTRAL",
+    "RISK_OFF",
+    "RISK_ON",
+    "STAGFLATION",
+    "TIGHTENING"
+   ],
+   "arms": {
+    "f": {
+     "cols": [
+      "f"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": -3.5824610127686776,
+     "null_percentile": 0.0,
+     "null_mean_pct": 0.013105234992915885,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": -0.03602903454106281,
+      "t": -1.2842299035534679,
+      "t_ols": -1.60683493536283,
+      "nw_mean": -0.03602903454106281,
+      "se": 0.028054972432405102,
+      "positive_frac": 0.4782608695652174,
+      "values": [
+       -0.545695,
+       -0.207195,
+       -0.219373,
+       0.035458,
+       -0.00335,
+       -0.062824,
+       -0.017201,
+       0.024657,
+       0.022891,
+       -0.16365,
+       -0.346558,
+       -0.385986,
+       -0.260004,
+       0.174307,
+       -0.129543,
+       0.057482,
+       0.090725,
+       0.10893,
+       0.067721,
+       -0.001849,
+       -0.141421,
+       0.039788,
+       -0.102758,
+       0.027631,
+       0.146619,
+       -0.09521,
+       -0.016938,
+       -0.056942,
+       0.073543,
+       0.060115,
+       0.125737,
+       0.107494,
+       -0.006908,
+       0.065142,
+       0.046967,
+       0.104204,
+       -0.048766,
+       0.036507,
+       -0.040274,
+       -0.068051,
+       -0.211169,
+       0.043674,
+       0.14506,
+       0.156898,
+       -0.110341,
+       -0.176877
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 2.181832859848485,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.003243487371880562,
+        "t": 0.061689657542489416,
+        "t_ols": 0.055124039453583795,
+        "nw_mean": 0.003243487371880562,
+        "se": 0.05257749031345449,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.071239,
+         0.061841,
+         0.102265,
+         -0.004945,
+         0.07102,
+         -0.281959
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": 13.463695000000001,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -0.04327375000000035,
+       "null_percentile": 0.476,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.00879878217592592,
+        "t": 0.34669630294922893,
+        "t_ols": 0.30696396186606023,
+        "nw_mean": 0.00879878217592592,
+        "se": 0.025378932803948692,
+        "positive_frac": 0.5,
+        "values": [
+         0.056394,
+         0.104204,
+         -0.048838,
+         0.049358,
+         -0.040274,
+         -0.068051
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 10.942353935185183,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.10393809695767198,
+        "t": null,
+        "t_ols": 4.081587055111569,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.056662,
+         0.143981,
+         0.111171
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 2.507891666666666,
+       "null_percentile": 0.812,
+       "same_sign_as_full": false,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": 0.7027146551724133,
+       "null_percentile": 0.744,
+       "same_sign_as_full": false,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.016831869756493485,
+        "t": 0.23410374866324335,
+        "t_ols": 0.23279525671507104,
+        "nw_mean": 0.016831869756493485,
+        "se": 0.07189918936627544,
+        "positive_frac": 0.6,
+        "values": [
+         0.098102,
+         0.141204,
+         0.159952,
+         -0.133252,
+         -0.181847
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 1,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": 2.0993519269776875,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": -6.747583927226257,
+      "null_percentile": 0.0
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "m": {
+     "cols": [
+      "m"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": -0.24448479551109253,
+     "null_percentile": 0.232,
+     "null_mean_pct": 0.0016813309955767562,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": -0.002525621609730849,
+      "t": -0.22415348900997278,
+      "t_ols": -0.21773237156191605,
+      "nw_mean": -0.002525621609730849,
+      "se": 0.011267375854312409,
+      "positive_frac": 0.5217391304347826,
+      "values": [
+       0.07772,
+       -0.218978,
+       0.067864,
+       0.013468,
+       -0.077788,
+       -0.109413,
+       -0.004637,
+       0.011377,
+       0.055466,
+       0.045152,
+       0.029753,
+       0.001823,
+       0.049841,
+       -0.06812,
+       0.045093,
+       0.078501,
+       0.049606,
+       -0.036782,
+       0.052311,
+       0.017909,
+       0.124129,
+       -0.002997,
+       -0.266133,
+       -0.07341,
+       0.119782,
+       -0.064051,
+       -0.007114,
+       0.105618,
+       0.091085,
+       0.045343,
+       0.047297,
+       0.020966,
+       -0.064749,
+       -0.017186,
+       -0.037091,
+       -0.017166,
+       -0.110419,
+       -0.093201,
+       -0.008289,
+       -0.006938,
+       0.002317,
+       0.090921,
+       0.011344,
+       -0.016819,
+       -0.011406,
+       -0.058179
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": -0.940921117424243,
+       "null_percentile": 0.088,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.012844463500551734,
+        "t": 0.7684921380407961,
+        "t_ols": 0.7129130996538686,
+        "nw_mean": 0.012844463500551734,
+        "se": 0.01671385153437949,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.050568,
+         0.051171,
+         0.019171,
+         -0.067068,
+         -0.002831,
+         0.026054
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": 0.6791675000000001,
+       "null_percentile": 0.606,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -3.9365052777777776,
+       "null_percentile": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.04383123618827161,
+        "t": -3.3575683641069762,
+        "t_ols": -2.6385414659617785,
+        "nw_mean": -0.04383123618827161,
+        "se": 0.013054458296913799,
+        "positive_frac": 0.0,
+        "values": [
+         -0.047011,
+         -0.017166,
+         -0.104691,
+         -0.078892,
+         -0.008289,
+         -0.006938
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 3.5809914351851857,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.04182859616402116,
+        "t": null,
+        "t_ols": 4.15296872310313,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.033685,
+         0.061856,
+         0.029945
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 2.139177083333334,
+       "null_percentile": 0.772,
+       "same_sign_as_full": false,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -1.2619144396551725,
+       "null_percentile": 0.136,
+       "same_sign_as_full": true,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.010742662473884812,
+        "t": -0.49707517107702665,
+        "t_ols": -0.47783889185211176,
+        "nw_mean": -0.010742662473884812,
+        "se": 0.02161174626889608,
+        "positive_frac": 0.4,
+        "values": [
+         0.057372,
+         0.003546,
+         -0.017042,
+         -0.014668,
+         -0.082921
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign": 3,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": -1.5609537018255577,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": 0.4888701997578693,
+      "null_percentile": 0.844
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "o": {
+     "cols": [
+      "o"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": 1.604492079186537,
+     "null_percentile": 1.0,
+     "null_mean_pct": -0.0007768675988319859,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": 0.015910945298481714,
+      "t": 1.025708130423579,
+      "t_ols": 0.9618336001862929,
+      "nw_mean": 0.015910945298481714,
+      "se": 0.015512156749611697,
+      "positive_frac": 0.6304347826086957,
+      "values": [
+       -0.138034,
+       0.20044,
+       -0.070545,
+       -0.019795,
+       0.050418,
+       0.049016,
+       -0.013736,
+       0.007038,
+       -0.039295,
+       -0.227547,
+       0.013868,
+       -0.035029,
+       -0.044815,
+       -0.034503,
+       0.088583,
+       0.03803,
+       0.158675,
+       0.05497,
+       0.007774,
+       -0.061131,
+       -0.15342,
+       0.090655,
+       -0.303936,
+       0.260543,
+       0.183991,
+       -0.047911,
+       0.038353,
+       0.032652,
+       0.22039,
+       0.094557,
+       0.013498,
+       0.074865,
+       0.039228,
+       0.094182,
+       0.07446,
+       0.101917,
+       0.007763,
+       0.028045,
+       0.020589,
+       -0.041451,
+       -0.071966,
+       0.075297,
+       0.065777,
+       0.138984,
+       -0.213138,
+       -0.076398
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 6.684407007575756,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.054956619032234116,
+        "t": 1.3303293594644354,
+        "t_ols": 1.0834724197274288,
+        "nw_mean": 0.054956619032234116,
+        "se": 0.04131053610239691,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.232297,
+         0.088868,
+         -0.001049,
+         0.041745,
+         0.108811,
+         -0.140933
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": 12.3837575,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": 2.4884052777777783,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.03463551591435184,
+        "t": 1.4883549684893616,
+        "t_ols": 1.5242388411667838,
+        "nw_mean": 0.03463551591435184,
+        "se": 0.023271005000578538,
+        "positive_frac": 0.8333333333333334,
+        "values": [
+         0.09759,
+         0.101917,
+         0.004345,
+         0.024825,
+         0.020589,
+         -0.041451
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 7.156503472222221,
+       "null_percentile": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.07117429041005291,
+        "t": null,
+        "t_ols": 3.2536160818483375,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.105935,
+         0.030786,
+         0.076802
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 1.3768270833333338,
+       "null_percentile": 0.692,
+       "same_sign_as_full": true,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -1.3837049568965512,
+       "null_percentile": 0.094,
+       "same_sign_as_full": false,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.00018847769409936765,
+        "t": 0.0031533960758528745,
+        "t_ols": 0.002730209966133013,
+        "nw_mean": 0.00018847769409936765,
+        "se": 0.05976974968118826,
+        "positive_frac": 0.6,
+        "values": [
+         0.103607,
+         0.069107,
+         0.137315,
+         -0.235728,
+         -0.073359
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 4,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 5,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": 3.2989367900608526,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": 0.6605810707559859,
+      "null_percentile": 0.928
+     },
+     "verdict_has_selection": true,
+     "verdict_has_selection_strict": true,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "s": {
+     "cols": [
+      "s"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": 0.44510781066417854,
+     "null_percentile": 0.942,
+     "null_mean_pct": -0.0718743403915267,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": 0.004354826971187026,
+      "t": 0.29753785610313005,
+      "t_ols": 0.3350708176000214,
+      "nw_mean": 0.004354826971187026,
+      "se": 0.01463621143279863,
+      "positive_frac": 0.43478260869565216,
+      "values": [
+       0.263991,
+       0.101884,
+       0.163751,
+       0.008488,
+       -0.020659,
+       0.009761,
+       -0.041651,
+       -0.024039,
+       0.069025,
+       0.191784,
+       0.023054,
+       -0.007673,
+       0.079401,
+       -0.134433,
+       -0.019427,
+       0.031327,
+       0.057328,
+       -0.061803,
+       0.061844,
+       0.014047,
+       0.155041,
+       -0.017902,
+       -0.253449,
+       -0.084455,
+       0.093352,
+       -0.094893,
+       -0.013214,
+       0.018067,
+       0.096643,
+       0.05613,
+       -0.029136,
+       0.023695,
+       -0.038628,
+       -0.006962,
+       -0.026145,
+       -0.006448,
+       -0.080249,
+       -0.074917,
+       -0.036142,
+       -0.064854,
+       0.032122,
+       -0.013817,
+       -0.022238,
+       -0.027253,
+       -0.088066,
+       -0.061962
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 0.8112298295454543,
+       "null_percentile": 0.904,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.019047647650082756,
+        "t": 0.6731207050849118,
+        "t_ols": 0.5935503262344012,
+        "nw_mean": 0.019047647650082756,
+        "se": 0.02829752153839921,
+        "positive_frac": 0.5,
+        "values": [
+         0.103388,
+         0.069344,
+         -0.094632,
+         -0.041227,
+         -0.005584,
+         0.082996
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": -0.06357749999999995,
+       "null_percentile": 0.498,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -4.031834791666666,
+       "null_percentile": 0.0,
+       "same_sign_as_full": false,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.04973716323302469,
+        "t": -8.747866402589272,
+        "t_ols": -4.773131858184434,
+        "nw_mean": -0.04973716323302469,
+        "se": 0.005685633609848344,
+        "positive_frac": 0.0,
+        "values": [
+         -0.049316,
+         -0.006448,
+         -0.077156,
+         -0.064507,
+         -0.036142,
+         -0.064854
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 1.4742601851851853,
+       "null_percentile": 0.934,
+       "same_sign_as_full": true,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.02275681898148148,
+        "t": null,
+        "t_ols": 6.3796777375711695,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.029701,
+         0.017867,
+         0.020702
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": -1.895039583333333,
+       "null_percentile": 0.32,
+       "same_sign_as_full": false,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -6.357665948275862,
+       "null_percentile": 0.0,
+       "same_sign_as_full": false,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.06286916742941841,
+        "t": -6.961585956817344,
+        "t_ols": -5.2540725504397185,
+        "nw_mean": -0.06286916742941841,
+        "se": 0.009030868514645268,
+        "positive_frac": 0.0,
+        "values": [
+         -0.078745,
+         -0.035579,
+         -0.03185,
+         -0.082605,
+         -0.085566
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 2,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": -2.613012677484787,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": 2.1486709752488564,
+      "null_percentile": 1.0
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "a": {
+     "cols": [
+      "a"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": 1.2985801588741446,
+     "null_percentile": 1.0,
+     "null_mean_pct": -0.002840498074331328,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": 0.012981770522774327,
+      "t": 0.8060664307703725,
+      "t_ols": 0.9167770446545677,
+      "nw_mean": 0.012981770522774327,
+      "se": 0.01610508765433565,
+      "positive_frac": 0.4782608695652174,
+      "values": [
+       0.187381,
+       0.148087,
+       0.113116,
+       -0.015646,
+       0.019489,
+       0.171442,
+       -0.015956,
+       -0.016955,
+       0.086861,
+       0.254825,
+       0.020909,
+       0.019332,
+       0.010109,
+       -0.007475,
+       0.158681,
+       0.024441,
+       0.042814,
+       -0.052247,
+       -0.016274,
+       0.070046,
+       0.191008,
+       -0.033951,
+       -0.294941,
+       -0.1449,
+       0.046793,
+       -0.074881,
+       -0.023029,
+       -0.015329,
+       0.11517,
+       0.046353,
+       -0.07526,
+       0.006785,
+       -0.090754,
+       -0.023462,
+       0.032363,
+       -0.068243,
+       -0.049581,
+       -0.049072,
+       -0.07939,
+       -0.001189,
+       0.083556,
+       -0.006436,
+       -0.004515,
+       -0.048349,
+       -0.05477,
+       0.010204
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 0.916629450757576,
+       "null_percentile": 0.9,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.028777755241225278,
+        "t": 0.6198255088571171,
+        "t_ols": 0.5482289177145986,
+        "nw_mean": 0.028777755241225278,
+        "se": 0.046428801057716976,
+        "positive_frac": 0.5,
+        "values": [
+         0.139502,
+         0.044656,
+         -0.101802,
+         -0.093729,
+         -0.030644,
+         0.214684
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": -7.465332500000001,
+       "null_percentile": 0.002,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -3.3968391666666666,
+       "null_percentile": 0.0,
+       "same_sign_as_full": false,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.0414346793595679,
+        "t": -5.02102232602043,
+        "t_ols": -3.124518328904915,
+        "nw_mean": -0.0414346793595679,
+        "se": 0.008252239617585661,
+        "positive_frac": 0.0,
+        "values": [
+         -0.003892,
+         -0.068243,
+         -0.049053,
+         -0.046841,
+         -0.07939,
+         -0.001189
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": -0.8682939814814815,
+       "null_percentile": 0.176,
+       "same_sign_as_full": false,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.0020330931878306917,
+        "t": null,
+        "t_ols": 0.0648149663146971,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.049748,
+         -0.057098,
+         0.013449
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 1.0699833333333333,
+       "null_percentile": 0.654,
+       "same_sign_as_full": true,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -2.494634913793103,
+       "null_percentile": 0.01,
+       "same_sign_as_full": false,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.023921127585403726,
+        "t": -5.219507530893106,
+        "t_ols": -2.187410715482891,
+        "nw_mean": -0.023921127585403726,
+        "se": 0.004583023866489297,
+        "positive_frac": 0.4,
+        "values": [
+         -0.032505,
+         0.00051,
+         -0.034294,
+         -0.054931,
+         0.001614
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 2,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": -1.7395704868154154,
+      "null_percentile": 0.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": 2.9910188801452784,
+      "null_percentile": 1.0
+     },
+     "verdict_has_selection": true,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": false,
+     "verdict_has_selection_inverse_strict": false
+    },
+    "composite": {
+     "cols": [
+      "comp"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": -1.7986613380330356,
+     "null_percentile": 0.0,
+     "null_mean_pct": -0.015046487969106365,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": -0.018147024467305036,
+      "t": -0.9945630673238726,
+      "t_ols": -1.0846877870189173,
+      "nw_mean": -0.018147024467305036,
+      "se": 0.018246227980427895,
+      "positive_frac": 0.5652173913043478,
+      "values": [
+       -0.336244,
+       -0.105701,
+       0.026016,
+       0.033598,
+       -0.013348,
+       -0.020436,
+       -0.046435,
+       0.006259,
+       0.05814,
+       0.009004,
+       -0.099359,
+       -0.209539,
+       -0.148548,
+       -0.161834,
+       0.002391,
+       0.096914,
+       0.096481,
+       0.012844,
+       0.064921,
+       0.010256,
+       0.028372,
+       0.057211,
+       -0.388862,
+       0.016055,
+       0.164438,
+       -0.086821,
+       -0.004,
+       0.008898,
+       0.204767,
+       0.083518,
+       0.027431,
+       0.081412,
+       -0.004394,
+       0.041018,
+       0.026486,
+       0.045624,
+       -0.09151,
+       -0.04206,
+       -0.034699,
+       -0.108726,
+       -0.093783,
+       0.089754,
+       0.054108,
+       0.08389,
+       -0.139599,
+       -0.12867
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 3.5397490530303033,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.03443838472036542,
+        "t": 0.8291272820330626,
+        "t_ols": 0.7749052268600838,
+        "nw_mean": 0.03443838472036542,
+        "se": 0.04153570322269548,
+        "positive_frac": 0.5,
+        "values": [
+         0.201331,
+         0.088128,
+         -0.010882,
+         -0.003635,
+         0.054171,
+         -0.122483
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": 6.6764975,
+       "null_percentile": 0.998,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -3.3303420833333335,
+       "null_percentile": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.03153717430555556,
+        "t": -1.4900813323779611,
+        "t_ols": -1.2797007774728848,
+        "nw_mean": -0.03153717430555556,
+        "se": 0.02116473350835598,
+        "positive_frac": 0.3333333333333333,
+        "values": [
+         0.023972,
+         0.045624,
+         -0.088096,
+         -0.027298,
+         -0.034699,
+         -0.108726
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 6.9688687499999995,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.07197153399470899,
+        "t": null,
+        "t_ols": 9.09992513289989,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.074297,
+         0.057259,
+         0.084359
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 1.6418395833333346,
+       "null_percentile": 0.752,
+       "same_sign_as_full": false,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -2.8726239224137933,
+       "null_percentile": 0.004,
+       "same_sign_as_full": true,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.01996949142363072,
+        "t": -0.38618984999929973,
+        "t_ols": -0.3785202528680524,
+        "nw_mean": -0.01996949142363072,
+        "se": 0.05170900121706184,
+        "positive_frac": 0.6,
+        "values": [
+         0.058508,
+         0.052765,
+         0.085637,
+         -0.154918,
+         -0.14184
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 2,
+     "n_regimes_same_sign": 2,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": -0.09307634381338768,
+      "null_percentile": 0.412
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": -2.7487781766209305,
+      "null_percentile": 0.0
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": true,
+     "verdict_has_selection_inverse_strict": true
+    },
+    "fo": {
+     "cols": [
+      "f",
+      "o"
+     ],
+     "n_days": 1378,
+     "full_mean_pct": -1.340621226847052,
+     "null_percentile": 0.0,
+     "null_mean_pct": -0.06300697078668187,
+     "null_err": null,
+     "windows": {
+      "n_windows": 46,
+      "mean": -0.013594947235162181,
+      "t": -0.621608195046264,
+      "t_ols": -0.7033617066734833,
+      "nw_mean": -0.013594947235162181,
+      "se": 0.021870604897913804,
+      "positive_frac": 0.5217391304347826,
+      "values": [
+       -0.390242,
+       -0.001165,
+       -0.138097,
+       0.020532,
+       0.03296,
+       -0.024866,
+       -0.026223,
+       0.001769,
+       -0.01895,
+       -0.203827,
+       -0.222691,
+       -0.229809,
+       -0.184132,
+       0.120443,
+       -0.02742,
+       0.055823,
+       0.147956,
+       0.062641,
+       0.028918,
+       -0.02793,
+       -0.16458,
+       0.088057,
+       -0.240781,
+       0.233889,
+       0.195832,
+       -0.063661,
+       0.006911,
+       -0.027357,
+       0.152458,
+       0.085132,
+       0.070494,
+       0.08215,
+       0.009708,
+       0.097387,
+       0.047898,
+       0.095494,
+       -0.037916,
+       0.023321,
+       -0.018488,
+       -0.0743,
+       -0.17521,
+       0.053939,
+       0.107309,
+       0.164942,
+       -0.170052,
+       -0.143633
+      ]
+     },
+     "per_regime": {
+      "EASING": {
+       "actual_pct": 4.4133815340909095,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.02892203131021348,
+        "t": 0.5494746561867925,
+        "t_ols": 0.4654924399150444,
+        "nw_mean": 0.02892203131021348,
+        "se": 0.052635787628358806,
+        "positive_frac": 0.8333333333333334,
+        "values": [
+         0.160415,
+         0.091449,
+         0.058236,
+         0.012693,
+         0.115163,
+         -0.264424
+        ]
+       },
+       "reported": true
+      },
+      "NEUTRAL": {
+       "actual_pct": 12.863324999999998,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "RISK_OFF": {
+       "actual_pct": -0.06533243055555582,
+       "null_percentile": 0.45,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.00959167418981481,
+        "t": 0.3945446075446735,
+        "t_ols": 0.3657276173829835,
+        "nw_mean": 0.00959167418981481,
+        "se": 0.02431074714087624,
+        "positive_frac": 0.5,
+        "values": [
+         0.061233,
+         0.095494,
+         -0.038089,
+         0.0317,
+         -0.018488,
+         -0.0743
+        ]
+       },
+       "reported": true
+      },
+      "RISK_ON": {
+       "actual_pct": 8.619875694444444,
+       "null_percentile": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.08161817566137566,
+        "t": null,
+        "t_ols": 17.838902439064025,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.072499,
+         0.085523,
+         0.086833
+        ]
+       },
+       "reported": false
+      },
+      "STAGFLATION": {
+       "actual_pct": 0.9042437500000002,
+       "null_percentile": 0.612,
+       "same_sign_as_full": false,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false
+      },
+      "TIGHTENING": {
+       "actual_pct": -0.35080183189655145,
+       "null_percentile": 0.394,
+       "same_sign_as_full": true,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.009164281203416159,
+        "t": 0.13034434497343425,
+        "t_ols": 0.12288745725512248,
+        "nw_mean": 0.009164281203416159,
+        "se": 0.07030823780873616,
+        "positive_frac": 0.6,
+        "values": [
+         0.10414,
+         0.110647,
+         0.171376,
+         -0.195405,
+         -0.144936
+        ]
+       },
+       "reported": false
+      }
+     },
+     "n_regimes_same_sign_and_passing": 0,
+     "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign": 2,
+     "labeled_period": {
+      "n_days": 493,
+      "mean_pct": 2.1609105223123737,
+      "null_percentile": 1.0
+     },
+     "unlabeled_period": {
+      "n_days": 885,
+      "mean_pct": -3.291192020446597,
+      "null_percentile": 0.0
+     },
+     "verdict_has_selection": false,
+     "verdict_has_selection_strict": false,
+     "verdict_has_selection_inverse": true,
+     "verdict_has_selection_inverse_strict": false
+    }
+   }
+  }
+ }
+}
