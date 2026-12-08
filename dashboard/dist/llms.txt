@@ -171,6 +171,7 @@ Privacy policy: https://looloomi.ai/privacy.html
 
 ## Links
 
+- Layer zero (the cycle judgment, the call in force, how fast the market field is moving): https://looloomi.ai/zero
 - Today: https://looloomi.ai/today
 - Platform: https://looloomi.ai/app
 - Strategy: https://looloomi.ai/strategy.html

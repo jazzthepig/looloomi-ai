@@ -16,6 +16,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        zero: resolve(__dirname, 'zero.html'),
         today: resolve(__dirname, 'today.html'),
         client: resolve(__dirname, 'client.html'),
         vision: resolve(__dirname, 'vision.html'),
