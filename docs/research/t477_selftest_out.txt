@@ -1,0 +1,164 @@
+{
+ "cases": {
+  "tokenization": {
+   "signal": {
+    "pct_vs_random": 1.0,
+    "random_p05": -0.018965,
+    "random_p50": 0.168969,
+    "random_p95": 0.423817,
+    "random_mean": 0.19567,
+    "actual_excess": 1.396817,
+    "n_draws": 120,
+    "turnover_real": 2.235793,
+    "turnover_null_mean": 1.890549,
+    "cost_real": 0.00223579,
+    "cost_null_mean": 0.00189055
+   },
+   "noise_pcts": [
+    0.025,
+    0.2,
+    0.6333,
+    0.3667,
+    0.575,
+    0.225,
+    0.1167,
+    0.0333,
+    0.975
+   ],
+   "noise_median": 0.225,
+   "noise_mean": 0.35,
+   "noise_n_ge_095": 1,
+   "turnover_gap": 0.154417
+  },
+  "treatment": {
+   "signal": {
+    "pct_vs_random": 0.9833,
+    "random_p05": -0.057418,
+    "random_p50": 0.004,
+    "random_p95": 0.039896,
+    "random_mean": -0.001395,
+    "actual_excess": 0.068996,
+    "n_draws": 120,
+    "turnover_real": 2.952273,
+    "turnover_null_mean": 2.929842,
+    "cost_real": 0.00295227,
+    "cost_null_mean": 0.00292984
+   },
+   "noise_pcts": [
+    0.1083,
+    0.4417,
+    0.3417,
+    0.9667,
+    0.6583,
+    0.0583,
+    0.3583,
+    0.5417,
+    0.6167
+   ],
+   "noise_median": 0.4417,
+   "noise_mean": 0.4546,
+   "noise_n_ge_095": 1,
+   "turnover_gap": 0.007598
+  },
+  "beta_60w": {
+   "signal": {
+    "pct_vs_random": 0.975,
+    "random_p05": -0.043183,
+    "random_p50": -0.00682,
+    "random_p95": 0.028628,
+    "random_mean": -0.008651,
+    "actual_excess": 0.034942,
+    "n_draws": 120,
+    "turnover_real": 5.89727,
+    "turnover_null_mean": 6.403616
+   },
+   "noise_pcts": [
+    0.3333,
+    0.275,
+    0.8167,
+    0.5583,
+    0.25,
+    0.8,
+    0.9417,
+    0.9083,
+    0.0833
+   ],
+   "noise_median": 0.5583,
+   "noise_mean": 0.5518,
+   "noise_n_ge_095": 0,
+   "turnover_gap": 0.085861
+  }
+ },
+ "n_draws": 120,
+ "n_noise_seeds": 9,
+ "noise_criterion": "pooled(27) median∈[0.30,0.70] & mean∈[0.35,0.65] (judged once) & per-mech n(≥0.95)≤2",
+ "null_version": "v2(§Seth-1208e:每次抽样一个固定置换、全程不变)",
+ "turnover_tol": 0.2,
+ "control": {
+  "tokenization": {
+   "v1_nocost_pct": 0.0083,
+   "v1_nocost_actual_excess": -0.084482,
+   "v2_cost_pct_same_panel": 0.025
+  },
+  "treatment": {
+   "v1_nocost_pct": 0.1333,
+   "v1_nocost_actual_excess": -0.015424,
+   "v2_cost_pct_same_panel": 0.1083
+  },
+  "beta_60w": {
+   "v1_nocost_pct": 0.1583,
+   "v1_nocost_actual_excess": -0.006913,
+   "v2_cost_pct_same_panel": 0.3333
+  }
+ },
+ "pooled_noise": {
+  "n": 27,
+  "median": 0.3667,
+  "mean": 0.4522,
+  "median_ok": true,
+  "mean_ok": true,
+  "ok": true
+ },
+ "checks": [
+  {
+   "mech": "tokenization",
+   "signal_pct": 1.0,
+   "signal_ok": true,
+   "noise_median": 0.225,
+   "noise_mean": 0.35,
+   "noise_n_ge_095": 1,
+   "noise_ok": true,
+   "turnover_real": 2.235793,
+   "turnover_null_mean": 1.890549,
+   "turnover_gap": 0.154417,
+   "turnover_ok": true
+  },
+  {
+   "mech": "treatment",
+   "signal_pct": 0.9833,
+   "signal_ok": true,
+   "noise_median": 0.4417,
+   "noise_mean": 0.4546,
+   "noise_n_ge_095": 1,
+   "noise_ok": true,
+   "turnover_real": 2.952273,
+   "turnover_null_mean": 2.929842,
+   "turnover_gap": 0.007598,
+   "turnover_ok": true
+  },
+  {
+   "mech": "beta_60w",
+   "signal_pct": 0.975,
+   "signal_ok": true,
+   "noise_median": 0.5583,
+   "noise_mean": 0.5518,
+   "noise_n_ge_095": 0,
+   "noise_ok": true,
+   "turnover_real": 5.89727,
+   "turnover_null_mean": 6.403616,
+   "turnover_gap": 0.085861,
+   "turnover_ok": true
+  }
+ ],
+ "all_ok": true
+}
