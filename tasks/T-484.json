@@ -1,0 +1,35 @@
+{
+  "id": "T-484",
+  "title": "S-640 两个读数打架:资金费拥挤倾斜在 S-975 回放里 0.965 分位,放到等权面板这把尺上重建史 −3.35 点 —— 对齐周期 / 宇宙 / 权重,找出是哪一项让符号反过来(12-25 前向判读之前)",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-08",
+  "source": "seth 12-08 夜间派活(Jazz「执行力 x100」;台账 S-977 补注 3)。S-975:fund_a1_u 回放(2023 起,cap_a1_u 底、BTC / ETH 钉住、exp(0.5·z) 倾斜、周调仓)对同力度随机倾斜 0.965 分位。同一个量(−7 日均资金费)在 S-977 的尺上(25 个 CIS 加密名、等权三分位顶 − 底、30 天、每 30 天一个截面)重建史 −3.35 点、正的窗 43%。两者量的不是一个东西,但符号相反,判读前必须对齐。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-08T22:45:00Z",
+  "acceptance": {
+    "check": "python3 docs/research/t484_fund_tilt_reconcile.py --selftest 然后 --run(长跑后台 nohup,产物落 /Volumes/CometCloudAI/cometcloud-local/research/t484/,再 --merge 出结果 JSON)。研究脚本声明 HOUSE_RULES。资金费只经生产 cis_tilt.py 的函数(fund_means / funding_z / pinned_tilt / random_tilt_null,不重写);结果尺用 cis_standard_outcomes(a_ret / panel_fwd_30d)与 ohlcv_daily_canonical;分位只用 src/data/evaluation/apparatus.py。可以 import 自己的 t478 / t479 / t480 / t481 脚本,不 import 别的 lane 的。**不写生产表、不改 src/。**",
+    "expect": "报告 docs/research/T-484_fund_tilt_reconcile.md + 结果 JSON:把两套量法拆成三个开关 —— 周期(周调仓的 7 天前向 / 30 天前向)× 宇宙(cap_a1_u 名单 / S-977 的 25 名)× 权重(cap 底上 exp(0.5·z) 倾斜、BTC / ETH 钉住 / 等权三分位顶 − 底),8 个格子同一段数据(2023-01 → 2026-11)逐格给:超额均值、正的期数占比、固定置换本底分位(≥ 200 次);① 写明哪一个开关翻了符号(只翻一个开关看,其余按 S-975 的设定);② 两个端点必须复现:S-975 那格 ≈ 0.965,S-977 那格 ≈ −3.35 点,复现不了先查为什么,不往下做;③ 按 regime 分开(2025-05 之前用 cis_rebuild_daily.regime,之后 regime_daily);④ 一句话结论:12-25 判 S-640 时该看哪一格、为什么 —— 只解释,不判 S-640 本身;⑤ 前向预期 3 条写在跑之前,放 docs/research/scenarios/lane-c-T-484.json。",
+    "verify_query": "select arm, min(d), max(d), count(*) from cis_tilt_daily where arm like 'fund%' group by 1"
+  },
+  "prior_value": "S-975(Seth 12-08):fund_a1_u 回放 0.965 分位(+15.5% 对随机 p95 +10.8%),前向 7 个再平衡日 1.00 只描述。S-977 补注 3(Seth 12-08 描述性):同一个量在等权三分位 / 30 天 / 25 名的尺上,重建史 46 窗 −3.35 点(正 43%)、已发布 29 天 +0.38 点(正 45%)。",
+  "depends_on": [],
+  "allowed_paths": [
+    "docs/research/t484_fund_tilt_reconcile.py",
+    "docs/research/T-484_fund_tilt_reconcile.md",
+    "docs/research/T-484_fund_tilt_reconcile_results.json",
+    "docs/research/scenarios/lane-c-T-484.json",
+    "tasks/T-484.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": ["src/", "docs/DECISIONS.md", "MINIMAX_SYNC.md", "Shadow/", ".seth_bot/", ".lane_bot/", "scripts/lane_bot/", "scripts/seth_bot/"],
+  "deliverables": [
+    "docs/research/t484_fund_tilt_reconcile.py",
+    "docs/research/T-484_fund_tilt_reconcile.md",
+    "docs/research/T-484_fund_tilt_reconcile_results.json",
+    "docs/research/scenarios/lane-c-T-484.json"
+  ],
+  "notes": "12-09 第一版已推到分支 lane-c/T-484(从 origin/main 6be6a0d3 切出);**本卡未完成,status 留 open**。已交:(a) docs/research/t484_fund_tilt_reconcile.py —— 声明 HOUSE_RULES,三开关 × 八格(周期 7/30 天 × 宇宙 cap_a1_u 24 名 / cis25 25 名 × 权重 tilt(cap 底 + exp(0.5·z) + BTC·ETH 钉住)/ tercile(等权三分位顶 − 底))统一用 ohlcv_daily_canonical 的收盘、逐格给超额均值 / 正的期数占比 / 固定置换本底分位(200 次,apparatus.percentile_of);端点 A 走生产 cis_tilt.random_tilt_null(mode=fund,种子 976,n=200),端点 B 走 S-977 那把尺(cis_standard_outcomes 加密 reconstructed、x=a_ret−panel_fwd_30d、每 30 天一截面);资金费只经 cis_tilt 的 fund_means / funding_z / pinned_tilt / random_tilt_null,底仓走 core_cap.capped_weights / _mcap_prev,分位只走 apparatus,没重写零分布与盈亏,没碰 src/。(b) --selftest 14/14 通过(实测:section_days 三口径、三分位顶−底与手算一致、funding_z 取负且与 cis_z 同标准差、pinned_tilt 钉住/和不变/高 z 多配、cap_base=capped_weights、percentile_of 中秩、固定置换保多重集合)。(c) docs/research/scenarios/lane-c-T-484.json 四条前向预期(写在跑之前)。(d) docs/research/T-484_fund_tilt_reconcile.md —— 方法、两个读数量的到底是什么、三开关定义、两个端点的期望值。**还差(下一轮先做,别重跑)**:--run 长跑(读库 → 八格 + 两端点)→ --merge 出 docs/research/T-484_fund_tilt_reconcile_results.json → 补报告的读数段:端点 A 的 pct_vs_random(期望 0.965)与端点 B 的 46 窗均值(期望 −3.35 点 / 正 43%)、八格表、逐格分 regime(2025-05 前 cis_rebuild_daily.regime、之后 regime_daily.regime_db)、「只翻一个开关谁翻了符号」、以及 12-25 该看哪一格的一句话结论。**本轮没跑出任何读数**,页内与本 notes 都不含未经跑出的数字。产物路径 /Volumes/CometCloudAI/cometcloud-local/research/t484/(run.log / t484_run.json)。注意:Seth 本地的 src/data/evaluation/selection_board.py(连同 migrations/2026-12-08_selection_board.sql、tests/test_selection_board.py)12-09 仍未入库,本分支 import 不到 ⇒ 端点 B 的量法在脚本内按同一口径复刻(常数一致:MIN_NAMES=9 / N_NULL=200 / SEED=977),它进 main 后应改成 import。",
+  "verified": null
+}
