@@ -1,0 +1,45 @@
+{
+  "id": "T-480",
+  "title": "β+ 60 日随机本底再紧一档:BTC 保留自己的分、只在其余合格币之间置换(把「会挑」与「BTC 配多少」分开)+ 更严的自检(零信号世界、40 个种子)",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-08",
+  "source": "seth 12-08 定时评审轮派活;T-479 已合并 420f7fa9(判语「过了随机本底(已复核)」),台账 M-586 复核补注;12-06 复盘「② 的赢全是少配 BTC 的副产品」;T-477 自检的噪声判据(每机制 ≥0.95 的种子 ≤ 2 / 9)太松",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-08T14:40:19Z",
+  "acceptance": {
+    "check": "python3 docs/research/t480_beta60_btc_aligned_null.py --selftest 然后 --run(种子写死:周频 4801、月频 4802;每臂 500 次抽样)。可以 import 自己的 docs/research/t479_beta60_null_recheck.py;不 import lane-b 的 t477 脚本。账本走生产函数(src/data/signals/beta_plus_momentum.py 的 combo_signal_60 / tilt_targets / _simulate),读价只走 read_panel。本底 = 每次抽样一个固定的列序置换、全程不变,**BTC 不参与置换(每天保留自己的分)**,只在当天合格且有分的其余币之间换分;合格集、NaN 位置、力度、分批、10bp 成本、基准臂都不动。零分布 / 分位只用 src/data/evaluation/apparatus.py。",
+    "expect": "报告 docs/research/T-480_beta60_btc_aligned_null.md(检验 / 挖掘两半)+ 结果 JSON,逐条给数:① 实际臂与 T-479 的 stage A 相差 ≤ 1e-6(周 4.179480 / 1.666761,月 4.800302 / 1.765319),对不上先报差在哪、停;② BTC 权重对齐的实测:随机臂与实际臂的 BTC 目标权重逐日最大绝对差与均值差(预期 ≈ 0;不为 0 就报多大、为什么,不调本底去凑);③ 整窗 2021-01-01 → 2026-12-07 两臂的 pct_vs_random(总收益差口径 + 对数口径)、随机 p05 / p50 / p95、换手 gap;④ 2022-01-01 起重新起算的同样四个数;⑤ 与 T-479 同窗读数并排(分位、随机 p50),写清差了多少;⑥ 自检(合成数据,都要能失败):零信号世界(分数与收益独立)每臂 40 个种子,分位对均匀分布 KS p > 0.05 且 ≥ 0.95 的种子 ≤ 5 个;埋了信号的 ≥ 0.95;换手 gap ≤ 20%。判语在跑之前写死:③④ 的对数口径两臂都 ≥ 0.95 ⇒「BTC 权重对齐后仍过随机本底」;③ 过而 ④ 任一臂 < 0.90 ⇒「过了,但集中在 2021 一年」;③ 任一臂 < 0.95 ⇒「对齐 BTC 权重后未过 —— T-479 的分位里有 BTC 权重的成分」。哪一档都不改规则、不改生产。脚本顶层声明 HOUSE_RULES;情景文件 docs/research/scenarios/lane-c-T-480.json(≥ 3 条,写在看到读数之前)。不写任何生产表。"
+  },
+  "prior_value": "T-479(lane-c,已复核):同窗 500 次抽样、全合格集置换 —— 周频 差 / 对数分位 1.000 / 1.000,随机 p05 / p50 / p95 −1.081 / −0.261 / +0.927,gap 11.47%;月频 1.000 / 1.000,−1.148 / −0.197 / +1.213,gap 13.97%;2022 起 1.000 / 0.986。BTC 权重在那个本底里随置换一起动,没有单独对齐过。",
+  "depends_on": [
+    "T-479"
+  ],
+  "allowed_paths": [
+    "docs/research/t480_beta60_btc_aligned_null.py",
+    "docs/research/T-480_beta60_btc_aligned_null.md",
+    "docs/research/T-480_beta60_btc_aligned_null_results.json",
+    "docs/research/scenarios/lane-c-T-480.json",
+    "tasks/T-480.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t480_beta60_btc_aligned_null.py",
+    "docs/research/T-480_beta60_btc_aligned_null.md",
+    "docs/research/T-480_beta60_btc_aligned_null_results.json",
+    "docs/research/scenarios/lane-c-T-480.json"
+  ],
+  "notes": "",
+  "verified": null
+}
