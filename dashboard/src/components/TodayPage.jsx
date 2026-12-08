@@ -66,6 +66,8 @@ const L = {
     curveNote: "The system's own sub-ledger in the live account, indexed to its 30 November base, with its drawdown from the running peak. The owner's separate trades are excluded. The account's first month (30 October to 30 November) was a trial run and is not part of the record.",
     cTotal: (d) => `Since ${d}`, cMax: "Deepest drawdown", cNow: "Drawdown now", cUw: "Days under water",
     dropped: (d) => `Windows that would start before the record opened (${d}) are not shown.`,
+    movement: "Field movement, 5 days",
+    movePct: (a, c, r) => `Speed percentile ${a} · causes ${c} · reflections ${r}`,
   },
   zh: {
     title: "今天",
@@ -119,6 +121,8 @@ const L = {
     curveNote: "真钱账户里系统自己的子账,以 11 月 30 日的基准为 1,以及离最高点的回撤。所有者另外的交易不计。账户的第一个月(10 月 30 日到 11 月 30 日)是试错盘,不算进记录。",
     cTotal: (d) => `自 ${d}`, cMax: "最深回撤", cNow: "当前回撤", cUw: "水下天数",
     dropped: (d) => `起点在记录开账(${d})之前的窗口不显示。`,
+    movement: "场的移动,5 天",
+    movePct: (a, c, r) => `速度分位 ${a} · 因 ${c} · 反射 ${r}`,
   },
 };
 const ROLE = { zero: ["Layer zero", "⓪"], core: ["Core", "核心"], source: ["Reads a cause", "读因"],
@@ -153,7 +157,10 @@ const LEG_STATUS = {
   held_not_rebalanced: ["Held; mechanical rebalancing paused", "持有;机械再平衡暂停"],
   rebalanced_to_target: ["Rebalanced to target", "再平衡到目标"], residual: ["Residual", "余额"],
 };
-const MISSING = { liquidity: ["Liquidity", "流动性"], leverage: ["Leverage", "杠杆"], narrative: ["Narrative", "叙事"] };
+const MISSING = { liquidity: ["Liquidity", "流动性"], leverage: ["Leverage", "杠杆"], narrative: ["Narrative", "叙事"],
+  movement: ["Field movement", "场的移动"] };
+const MOVE = { calm: ["Calm", "平静"], moving: ["Moving", "在动"], jolt: ["Jolting", "剧烈"] };
+const pc = (x) => (x == null ? "—" : String(Math.round(x * 100)));
 const tr = (map, k, i) => (map[k] ? map[k][i] : k ?? "—");
 
 // ── numbers ───────────────────────────────────────────────────────────────────────────────────────────
@@ -245,8 +252,12 @@ function ZeroGrid({ z, s, i }) {
     lines={Object.entries(xa.ret_91d || {}).map(([k, v]) => `${tr(ASSET, k, i)}: ${spct(v)}`)} />);
   if (sty) tiles.push(<Tile key="sty" title={s.style} value={tr(STYLE, sty.state, i)}
     lines={[`${s.majors}: ${spct(sty.majors_91d)} · ${s.alts}: ${spct(sty.alts_91d)}`]} />);
+  const mv = z.movement;
+  if (mv) tiles.push(<Tile key="mv" title={s.movement} value={tr(MOVE, mv.state, i)}
+    lines={[s.movePct(pc(mv.pct_5d), pc(mv.cause_pct_5d), pc(mv.reflection_pct_5d)),
+      ...(mv.movers || []).slice(0, 2).map((m) => `${i ? m.zh : m.en} ${m.z > 0 ? "+" : "−"}${Math.abs(m.z || 0).toFixed(1)}z`)]} />);
   for (const m of z.missing || []) {
-    if (m === "leverage" && lev) continue;
+    if ((m === "leverage" && lev) || (m === "movement" && mv)) continue;
     tiles.push(<Tile key={`m-${m}`} title={tr(MISSING, m, i)} value={s.notReadable} dim />);
   }
   return (

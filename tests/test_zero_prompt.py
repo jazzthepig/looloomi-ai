@@ -80,3 +80,22 @@ def test_wired_before_the_decision_record_and_never_touches_money():
     src = (ROOT / "src/data/execution/zero_prompt.py").read_text(encoding="utf-8")
     for banned in ("supabase_insert_table(\"regime_calls\"", "post_call", "order_perp", "j_tickets\", ["):
         assert banned not in src
+
+
+def _shift(d: str, state: str, cause: str = "calm", p5: float = 0.5, pc5: float = 0.5, pr5: float = 0.5):
+    return {"d": d, "state": state, "cause_state": cause, "p5": p5, "pc5": pc5, "pr5": pr5,
+            "movers": [{"zh": "20 日动量", "z": -6.2}, {"zh": "BTC 大户减散户", "z": 4.1}, {"zh": "波动 3 年分位", "z": 3.3}]}
+
+
+def test_a_jolting_field_prompts_once_per_episode_and_names_what_moved():
+    rows = [_shift("2026-12-02", "calm"), _shift("2026-12-03", "jolt", p5=0.97, pr5=0.99),
+            _shift("2026-12-04", "jolt", "jolt", p5=0.995, pc5=0.96, pr5=0.999), _shift("2026-12-05", "jolt", p5=0.99)]
+    ps = Z.field_prompts(rows, dt.date(2026, 12, 4), None)
+    assert {p["key"] for p in ps} == {"all:2026-12-03", "cause:2026-12-04"} and {p["kind"] for p in ps} == {"field_jolt"}
+    text = next(p["text"] for p in ps if p["key"] == "all:2026-12-03")
+    assert "20 日动量 -6.2z" in text and "地震仪,不是预报" in text and "没有生效的签名判断" in text and "regime_call.py off" in text
+    nxt = Z.field_prompts(rows, dt.date(2026, 12, 5), SHORT)
+    assert [p["key"] for p in nxt] == ["all:2026-12-03"], "同一段剧烈:key 不变"
+    assert Z.fresh(nxt, dt.date(2026, 12, 5), {("-", "field_jolt", "all:2026-12-03")}) == [], "发过就不再发"
+    assert Z.field_prompts(rows, dt.date(2026, 12, 6), SHORT) == [], "那一天没有读数 ⇒ 不提醒(不拿旧的顶)"
+    assert Z.field_prompts([_shift("2026-12-06", "moving", p5=0.9)], dt.date(2026, 12, 6), None) == []

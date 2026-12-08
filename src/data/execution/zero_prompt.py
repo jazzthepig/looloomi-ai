@@ -9,7 +9,7 @@
 
 **这里只发提醒:不动钱、不改判断、不替他签。** 每条提醒带一行可以直接复制的 `scripts/regime_call.py` 命令(签名在他的 Mac 上)。
 
-## 四种提醒(每个事件只发一次,`zero_prompts` 按 (d, kind, key) 去重)
+## 五种提醒(每个事件只发一次,`zero_prompts` 按 (d, kind, key) 去重)
 
 - `checklist_diverge`:D1 清单最新的周日是**防守**,而生效的 ⓪ 是 on(或没有)⇒ 提醒「清单说防守」;清单是**持有**,
   而生效的是 off / flat / short ⇒ 提醒「清单回到持有」。key = 清单那个周日 —— 对不上的话每周一次。
@@ -17,6 +17,8 @@
   资金费 7 日 > 0),而生效的 ⓪ 不是 short 或这个币不在名单里 ⇒ 不会开空票,提醒并附 short 命令。key = 币。
 - `narrative_cause`:昨天有「读因」的主题暴增(`narrative_surge_daily`)。只描述(领先性未检验,S-970)。key = 主题。
 - `call_expiring`:生效的 Jazz ⓪ 48 小时内到期(到期后回到系统默认 on)。key = 判断 id。
+- `field_jolt`(12-07,S-974):昨天整个场或因子维的 5 天速度 ≥ 自己历史的 95 分位(`state_shift_daily`)。一段剧烈只发一次,
+  key = 这一段的第一天。只描述 —— 地震仪,不是预报;12-03 / 04 那种日子,这一条会在第一天响。
 
 判活:`select d, kind, key, sent from zero_prompts order by created_at desc limit 10`;`loop_attempt` 的 `_zero_prompt`。
 """
@@ -123,11 +125,46 @@ def expiry_prompt(call: Optional[dict], now: dt.datetime) -> Optional[dict]:
     return {"kind": "call_expiring", "key": str(call.get("id")), "text": text}
 
 
+#: 跨日去重的几类:同一个周日 / 同一条判断 / 同一段剧烈只提醒一次(d 不参与去重)
+ONCE_KINDS = ("checklist_diverge", "call_expiring", "field_jolt")
+
+
+def field_prompts(rows: list[dict], d: dt.date, call: Optional[dict]) -> list[dict]:
+    """纯函数(S-974 → S-971):`state_shift_daily` 截至 d 的几行 ⇒ 场在**剧烈**移动(全空间或因子维 p5 ≥ 0.95)的那一段
+    发一条提醒,一段只发一次(key = 这一段剧烈的第一天)。只描述 —— 地震仪,不是预报;判断是人的。"""
+    rows = sorted((r for r in rows if _d(r.get("d")) and _d(r["d"]) <= d), key=lambda r: str(r["d"]))
+    if not rows or _d(rows[-1]["d"]) != d:
+        return []
+    out = []
+    for space, col, word in (("all", "state", "整个场"), ("cause", "cause_state", "因子维")):
+        if rows[-1].get(col) != "jolt":
+            continue
+        start = rows[-1]["d"]
+        for r in reversed(rows[:-1]):
+            if r.get(col) != "jolt":
+                break
+            start = r["d"]
+        last = rows[-1]
+        movers = "、".join(f"{m.get('zh')} {float(m.get('z') or 0):+.1f}z" for m in (last.get("movers") or [])[:3])
+        pct = last.get("p5") if space == "all" else last.get("pc5")
+        state = (call or {}).get("state") or "on"
+        who = (f"你生效的 ⓪ 是 {state}(到期 {str(call.get('expires_at'))[:10]})" if call
+               else "你没有生效的签名判断(风险台按清单)")
+        text = (f"⓪ 提醒 · {word}在剧烈移动:{str(last['d'])[:10]} 5 天速度在自己历史的 {float(pct or 0) * 100:.0f} 分位"
+                f"(全场 {float(last.get('p5') or 0) * 100:.0f} / 因子维 {float(last.get('pc5') or 0) * 100:.0f} / "
+                f"反射维 {float(last.get('pr5') or 0) * 100:.0f});动得最多:{movers or '—'}。"
+                f"这一段从 {str(start)[:10]} 起。{who}。地震仪,不是预报(S-974);要重判:\n"
+                f"{CMD} brief   (先看)\n{CMD} off --note \"场在剧烈移动\"   (不加新风险)")
+        out.append({"kind": "field_jolt", "key": f"{space}:{str(start)[:10]}", "text": text})
+    return out
+
+
 def fresh(prompts: list[dict], d: dt.date, sent_keys: set[tuple[str, str, str]]) -> list[dict]:
-    """纯函数。去掉已经发过的((d, kind, key);checklist / 到期两类的 d 不参与 —— 同一个周日 / 同一条判断只提醒一次)。"""
+    """纯函数。去掉已经发过的((d, kind, key);checklist / 到期 / 剧烈三类的 d 不参与 —— 同一个周日 / 同一条判断 /
+    同一段剧烈只提醒一次)。"""
     out = []
     for p in prompts:
-        dd = "-" if p["kind"] in ("checklist_diverge", "call_expiring") else d.isoformat()
+        dd = "-" if p["kind"] in ONCE_KINDS else d.isoformat()
         if (dd, p["kind"], p["key"]) not in sent_keys:
             out.append({**p, "d": d.isoformat(), "_dedupe_d": dd})
     return out
@@ -172,12 +209,18 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     p = expiry_prompt(call, now)
     if p:
         prompts.append(p)
+    try:                                           # S-974:场在剧烈移动 ⇒ 一段一条;读不到只少这一类
+        from src.data.state.state_shift import TABLE as ST
+        prompts += field_prompts(await _read_all(ST, {"select": "d,state,cause_state,p5,pc5,pr5,movers",
+                                                      "d": f"gte.{(d - dt.timedelta(days=10)).isoformat()}", "order": "d.asc"}),
+                                 d, call)
+    except Exception:                              # noqa: BLE001
+        pass
     if not prompts:
         return {"ok": True, "d": d.isoformat(), "sent": 0, "why": "没有新的提醒"}
     # 只认**发出去了**的:Telegram 一时没发出去,下一轮再试(读数不变就是同一条)
     have = await _read_all(TABLE, {"select": "d,kind,key", "sent": "is.true", "order": "created_at.desc", "limit": "500"})
-    sent_keys = {(str(r["d"])[:10] if r["kind"] not in ("checklist_diverge", "call_expiring") else "-", r["kind"], r["key"])
-                 for r in have}
+    sent_keys = {(str(r["d"])[:10] if r["kind"] not in ONCE_KINDS else "-", r["kind"], r["key"]) for r in have}
     new = fresh(prompts, d, sent_keys)
     if not new:
         return {"ok": True, "d": d.isoformat(), "sent": 0, "why": f"{len(prompts)} 条都已发过"}

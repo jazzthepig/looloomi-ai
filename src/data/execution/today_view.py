@@ -212,8 +212,21 @@ def zero_section(case: Mapping[str, Any], call: Optional[Mapping[str, Any]], des
                         "d": _day(xa.get("d"))} if xa else None,
         "crypto_style": {"state": sty.get("state"), "majors_91d": _r(sty.get("majors_91d")), "alts_91d": _r(sty.get("alts_91d")),
                          "d": _day(sty.get("d"))} if sty else None,
+        "movement": _movement(case.get("movement")),
         "missing": [str(m) for m in (case.get("missing") or [])],
     }
+
+
+def _movement(mv: Any) -> Optional[dict]:
+    """S-974 的场移动:状态、5 天速度分位(全 / 因 / 反射)、动得最多的三维。读不到 ⇒ None(页面写「今天读不到」)。"""
+    if not isinstance(mv, Mapping) or not mv.get("state"):
+        return None
+    pct = mv.get("pct") or {}
+    return {"state": mv.get("state"), "d": _day(mv.get("d")), "pct_5d": _r(pct.get("5d")),
+            "cause_pct_5d": _r((mv.get("cause") or {}).get("pct_5d")),
+            "reflection_pct_5d": _r((mv.get("reflection") or {}).get("pct_5d")),
+            "movers": [{"en": m.get("en"), "zh": m.get("zh"), "z": _r(m.get("z")), "kind": m.get("kind")}
+                       for m in (mv.get("movers") or [])[:3] if isinstance(m, Mapping)]}
 
 
 def desk_reason(e: Optional[float], gov: Mapping[str, Any], chk: Optional[Mapping[str, Any]], red_flag: bool,

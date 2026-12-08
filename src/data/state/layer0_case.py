@@ -11,6 +11,8 @@
 - 盯盘清单(S-928 D1,纸面 book `cis_default` 的最新周日行)
 - 叙事(12-06):风险主题的标题按日计数、对此前 21 天的份额 z,暴增 = z ≥ 3 且 ≥ 5 条;每个主题标明读因还是读反射
   (`state/narrative_surge`;领先性未检验,S-970)
+- 场的移动(12-07,S-974):53 个读数的 5 天变化对各自历史合成的速度分位、因子维 / 反射维分开、动得最多的五维、近 7 天的换档与过线
+  (`state/state_shift`;地震仪,不是预报)
 Jazz 自己的 ⓪ 判断不在这份公开读数里(内部接口另给)。
 """
 from __future__ import annotations
@@ -137,10 +139,21 @@ async def run(today: Optional[dt.date] = None) -> dict[str, Any]:
         out["narrative"] = {"state": None, "note": f"读不到:{type(e).__name__}"}
     if out["narrative"].get("state") is None:
         out["missing"].append("narrative")
+    try:                                           # 状态跳档(S-974):场移动得多快、哪几维在动;读不到只影响这一段
+        from src.data.state.state_shift import TABLE as _ST, case_block as _shift_block
+        srows_ = await _read_all(_ST, {"select": "d,state,cause_state,reflect_state,p5,pc5,pr5,speeds,movers,events,basis",
+                                       "d": f"gte.{(today - dt.timedelta(days=9)).isoformat()}", "order": "d.asc"})
+        out["movement"] = _shift_block(srows_, today)
+    except Exception as e:                         # noqa: BLE001
+        out["movement"] = {"state": None, "note": f"读不到:{type(e).__name__}"}
+    if out["movement"].get("state") is None:
+        out["missing"].append("movement")
     out["how_to_read"] = ("⓪ 的案卷:系统交付读数,判断是人的;读因不读均线。liquidity = 稳定币 30 日供应流入 / 流出、主动买盘、美元净流动性近 91 天;"
                           "leverage = 资金费与未平仓(拥挤);red_flags = 只做风险提示的红旗(如加密核心跌破 200 日线),不是机会;"
                           "crypto_style = 大币 vs 山寨近 91 天;cross_asset = 加密核心 / 全球股票 / 黄金近 91 天谁领先;"
                           "checklist = 周线结构 × 稳定币的盯盘清单(条件成立 = 开始盯,不是下单);"
-                          "narrative = 风险主题的标题暴增(cause = 读因,reflection = 价格的回声;只描述,领先性未检验)。读不到的维度列在 missing,不是 0。")
+                          "narrative = 风险主题的标题暴增(cause = 读因,reflection = 价格的回声;只描述,领先性未检验);"
+                          "movement = 高维场移动得多快(53 个读数的 5 天变化对各自历史合成的速度分位,0.95 以上 = 剧烈、0.80 以上 = 在动)、"
+                          "动得最多的维度、近 7 天的换档与过线;因子维与反射维分开(地震仪,不是预报;S-974)。读不到的维度列在 missing,不是 0。")
     out["compliance"] = "Positioning language only; descriptive readings, not investment advice."
     return out

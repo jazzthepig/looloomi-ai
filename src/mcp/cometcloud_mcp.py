@@ -1216,14 +1216,15 @@ async def cometcloud_get_design() -> str:
     },
 )
 async def cometcloud_get_layer0() -> str:
-    """Second step of the thinking path. The readings the layer-0 cycle judgment is made on, point-in-time and descriptive, reading causes rather than moving averages: liquidity (stablecoin 30-day supply change, taker buy share, USD net liquidity over 91 days), leverage and crowding (perp funding, open-interest change), the crypto style (majors vs alts over 91 days), the cross-asset leader (crypto core / global equities / gold over 91 days), and the watch list (weekly structure x stablecoin flow; a condition starts a watch, it is not an order). Red flags (e.g. the crypto core below its 200-day line) are risk warnings only, never an opportunity signal. Dimensions that could not be read are listed in `missing` - not zero. The judgment itself is human + system; this tool gives the case file, not a call.
+    """Second step of the thinking path. The readings the layer-0 cycle judgment is made on, point-in-time and descriptive, reading causes rather than moving averages: liquidity (stablecoin 30-day supply change, taker buy share, USD net liquidity over 91 days), leverage and crowding (perp funding, open-interest change), the crypto style (majors vs alts over 91 days), the cross-asset leader (crypto core / global equities / gold over 91 days), and the watch list (weekly structure x stablecoin flow; a condition starts a watch, it is not an order), the narrative (risk-theme headline surges, cause vs reflection), and the field's movement (how fast the 53-reading high-dimensional field moved over 5 days against its own history, cause and reflection dimensions apart, the readings that moved most, and the week's state changes and line crossings - a seismograph, not a forecast). Red flags (e.g. the crypto core below its 200-day line) are risk warnings only, never an opportunity signal. Dimensions that could not be read are listed in `missing` - not zero. The judgment itself is human + system; this tool gives the case file, not a call.
 
     Returns:
-        str: {as_of, red_flags, liquidity, leverage, crypto_style, cross_asset, checklist, missing, how_to_read, compliance}
+        str: {as_of, red_flags, liquidity, leverage, crypto_style, cross_asset, checklist, narrative, movement, missing, how_to_read, compliance}
 
     Examples:
         - "What cycle are we in?" → use this tool
         - "Is liquidity flowing in or out right now?" → use this tool
+        - "Did the market state just change?" → use this tool (movement)
     """
     try:
         data = await _get("/api/v1/layer0")
@@ -2470,7 +2471,12 @@ async def cometcloud_get_regime_context() -> str:
           },
           "class_scores": [...],         // regime-weighted avg score per asset class
           "top_5_regime_leaders": [...], // top assets under current regime weights
-          "generated_at": str
+          "generated_at": str,
+          "field_now": {                 // how fast the market's high-dimensional state is moving right now (S-974)
+            "d": str, "state": str,      // calm / moving / jolt (5-day speed percentile >= 0.80 / >= 0.95)
+            "pct_5d": float, "cause_pct_5d": float, "reflection_pct_5d": float
+          },
+          "read_with": str               // the regime label moves slowly; field_now says whether the state is moving
         }
 
     Examples:
@@ -2490,6 +2496,18 @@ async def cometcloud_get_regime_context() -> str:
                 "top_5_regime_leaders": data.get("top_assets", [])[:5],
                 "generated_at":       data.get("generated_at", ""),
             }
+            # 12-07(S-974):宏观标签变得慢(12-03 → 05 三天 −28% 里它一直是同一个值);同一次回答里给出「场此刻在不在动」
+            try:
+                sh = await _get("/api/v1/state/shifts", params={"days": 10, "compact": "true"})
+                last = ((sh or {}).get("rows") or [None])[-1] if isinstance(sh, dict) else None
+                out["field_now"] = ({"d": last.get("d"), "state": last.get("state"), "pct_5d": last.get("p5"),
+                                     "cause_pct_5d": last.get("pc5"), "reflection_pct_5d": last.get("pr5"),
+                                     "basis": last.get("basis")} if last else None)
+            except Exception:
+                out["field_now"] = None
+            out["read_with"] = ("macro_regime is a slow label and can hold one value for months; field_now is how fast the "
+                                "market's high-dimensional state moved over the last 5 days against its own history "
+                                "(a seismograph, not a forecast). The layer-zero case file is cometcloud_get_layer0.")
             return json.dumps(out, indent=2, ensure_ascii=False)
         return json.dumps(data, indent=2, ensure_ascii=False)
     except Exception as e:

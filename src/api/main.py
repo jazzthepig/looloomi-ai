@@ -3292,6 +3292,31 @@ async def _start_cycle_vector_loop():
     print("[CYCLE] ✅ ⓪ cycle vector scheduled (hourly check)")
 
 
+async def _state_shift_loop():
+    """状态跳档(`src/data/state/state_shift.py`,S-974):每小时看;融合表有了新的一天才算(整条序列在线程里算),
+    只写还没写过的日子(首轮整段记 replay,之后每天一行 forward);最新一天键不够就等到 d + 1 12:00 UTC。"""
+    await _asyncio.sleep(_boot_delay(11100))
+    while True:
+        try:
+            from src.data.state.state_shift import run_once as _ss_run
+            r = await _ss_run()
+            await _iteration_result("_state_shift_loop", r)
+            await _beat("_state_shift_loop", **_beat_of(r),
+                        detail={"d": r.get("d"), "state": r.get("state"), "p5": r.get("p5"), "pc5": r.get("pc5"),
+                                "pr5": r.get("pr5"), "written": r.get("written")})
+        except Exception as _e:
+            print(f"[STATE-SHIFT] ⚠️  pass FAILED: {_e}")
+            await _beat("_state_shift_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_state_shift_loop", _e)
+        await _asyncio.sleep(3600)
+
+
+@app.on_event("startup")
+async def _start_state_shift_loop():
+    _asyncio.create_task(_state_shift_loop())
+    print("[STATE-SHIFT] ✅ state shifts (S-974) scheduled (hourly check)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))

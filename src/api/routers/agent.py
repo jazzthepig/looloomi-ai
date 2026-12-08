@@ -20,7 +20,7 @@ import asyncio
 import logging
 import os
 import json as _json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException, Header, Request, Response
@@ -758,6 +758,43 @@ async def layer0_case():
     except Exception as e:  # noqa: BLE001 —— 读不到就说读不到
         return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
     _LAYER0_CACHE.update({"at": now, "body": body})
+    return body
+
+
+_SHIFT_CACHE: Dict[str, Any] = {}
+_SHIFT_TTL_S = 600
+
+
+@router.get("/api/v1/state/shifts")
+async def state_shifts(days: int = 120, compact: bool = False):
+    """状态跳档(S-974):高维场每天移动得多快(全空间 / 因子维 / 反射维的 5 天速度分位)、动得最多的维度、换档与过线事件。
+    地震仪,不是预报:只说场在动、哪几维在动,不判方向、不进规则。`basis`:replay = 事后算的历史,forward = 当天写下的读数。
+    `days` ≤ 1500;`compact=true` 只给每天的分位与状态(不带维度与事件)。10 分钟缓存。"""
+    days = max(1, min(int(days or 120), 1500))
+    key = f"{days}:{int(bool(compact))}"
+    now = datetime.now(timezone.utc)
+    hit = _SHIFT_CACHE.get(key)
+    if hit and (now - hit[0]).total_seconds() < _SHIFT_TTL_S:
+        return hit[1]
+    try:
+        from src.data.state.state_shift import TABLE as _ST
+        from src.data.style.header import _read_all
+        cols = "d,state,cause_state,reflect_state,p5,pc5,pr5,basis" + ("" if compact else ",v5,n_keys,speeds,movers,events")
+        rows = await _read_all(_ST, {"select": cols, "d": f"gte.{(now.date() - timedelta(days=days)).isoformat()}", "order": "d.asc"})
+    except Exception as e:  # noqa: BLE001 —— 读不到就说读不到
+        return JSONResponse(status_code=503, content={"status": "error", "why": f"{type(e).__name__}: {str(e)[:200]}"})
+    body = {"status": "ok" if rows else "unavailable", "as_of": rows[-1]["d"] if rows else None, "n": len(rows), "rows": rows,
+            "how_to_read": ("p5 = where today's 5-day speed of the whole field (53 readings, each change against its own history) "
+                            "sits in its own history; pc5 / pr5 = the same for the cause dimensions (flows, positioning, stablecoins, "
+                            "venues, macro and geopolitical uncertainty) and the reflection dimensions (prices, volatility, styles). "
+                            "state: jolt = p5 >= 0.95, moving = p5 >= 0.80, calm otherwise. movers = the five readings that moved "
+                            "most over 5 days (z = change in units of that reading's own typical 5-day change). events = state "
+                            "changes and line crossings that day (the 200-day line is a warning only). basis: replay = computed "
+                            "after the fact, forward = written on the day. A seismograph, not a forecast (ledger S-974)."),
+            "compliance": "Descriptive readings only; positioning language; not investment advice."}
+    if len(_SHIFT_CACHE) > 16:
+        _SHIFT_CACHE.clear()
+    _SHIFT_CACHE[key] = (now, body)
     return body
 
 
