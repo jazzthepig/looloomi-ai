@@ -225,7 +225,7 @@ def _draw_one(perm: list) -> tuple:
     for k, is_sig in enumerate(BPM._signal_days(_G["sched"])):
         sv = _permute_sig_anchored(arr, days, is_sig, perm)
         sig_df = pd.DataFrame(sv, index=arr["index"], columns=arr["cols"])
-        for d in _G["sig_days"][k]:
+        for d in (_G["sig_days"][k] if k < len(_G["sig_days"]) else []):
             has_idx = _G["has_idx"].get(d)
             if has_idx is None or has_idx.size < 2 or btc not in has_idx:
                 continue
