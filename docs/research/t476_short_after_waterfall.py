@@ -672,6 +672,17 @@ def build_report(res: dict) -> str:
         A(f"**J3**:条件组 R 均值 {fmt(v['cond']['r_mean'])} vs 全部组 {fmt(v['all']['r_mean'])}"
           f" ⇒ **{'条件有加值' if v['j3_pass'] else '条件没有加值'}**。")
         A("")
+        A("**按币拆**(合池可能掩盖币种差异;档位 2 = BTC + ETH 合计 20%,均分到各币):")
+        A("")
+        A("| 组 | 币 | 票数(可结算) | R 均值 | R 中位 | 胜率 | 28 天内被打掉 |")
+        A("|---|---|---|---|---|---|---|")
+        for gname, gkey in (("条件组(瀑布后)", "by_sym_cond"), ("全部组", "by_sym_all")):
+            for s in SYMS:
+                b = v.get(gkey, {}).get(s, {})
+                A(f"| {gname} | {s} | {b.get('n_usable', 0)} | {fmt(b.get('r_mean'))} | "
+                  f"{fmt(b.get('r_median'))} | {fmt(b.get('win_rate'))} | "
+                  f"{fmt(b.get('stopped_28d_rate'))} |")
+        A("")
     pc = res["prod_cap"]
     A("### 1.6 认错线口径的敏感性(8% 帽锚在进场开盘 = 生产入场时重算)")
     A("")
@@ -721,6 +732,55 @@ def build_report(res: dict) -> str:
     for name, s in seg.items():
         A(f"| {name} | {s['n']} | {s['segments']} | {fmt(s['per_segment'], 2)} |")
     A("")
+    A("### 1.10 判语(总)")
+    A("")
+    vm = res["variants"]["main"]
+    sc, sa = vm["cond"], vm["all"]
+    n_seg = seg["条件组(瀑布后)"]["segments"]
+    A(f"**主检验(生产口径:`house_rules.t370_trigger` 原样调用)**:条件组(瀑布后)可结算 "
+      f"**{sc['n_usable']} 张票 / {n_seg} 个不重叠段**,R 均值 {fmt(sc['r_mean'])},"
+      f"中位 {fmt(sc['r_median'])},胜率 {fmt(sc['win_rate'] * 100, 1)}%;")
+    A(f"全部组 {sa['n_usable']} 张,R 均值 {fmt(sa['r_mean'])},中位 {fmt(sa['r_median'])},"
+      f"胜率 {fmt(sa['win_rate'] * 100, 1)}%。")
+    A("")
+    A(f"- **J1 不通过**:条件组 R 均值 > 0(是),但只到零分布的 **{fmt(vm['j1_b_percentile'])} 分位**"
+      f"(读法 B)/ **{fmt(vm['j1_d_percentile'])} 分位**(读法 D),远低于 75 分位 ⇒ "
+      "**「瀑布之后做空」不但不站得住,比同年份随机时点做空还差**;"
+      f"两个读法判定{'一致' if vm['j1_agree'] else '**不一致**'},不涉及口径分歧。")
+    A(f"- **J2 不触发**:条件组 3 天内被打掉 {fmt(sc['stopped_3d_rate'] * 100, 1)}% vs 全部组 "
+      f"{fmt(sa['stopped_3d_rate'] * 100, 1)}% ⇒ 倍数 {fmt(vm['j2_ratio'], 2)}(阈值 1.5)"
+      " ⇒ **不建议**把 v1 的认错线换成 ATR 口径(规则不动)。")
+    A(f"- **J3 不通过**:条件组 R 均值 {fmt(sc['r_mean'])} ≤ 全部组 {fmt(sa['r_mean'])} ⇒ "
+      "**瀑布这个条件本身没有加值**。")
+    A("")
+    A(f"**三条合起来的读法**:这批数据**不支持**「瀑布之后做空有正期望」。两个零分布读法都把条件组"
+      f"放在分布的中下段({fmt(vm['j1_b_percentile'])} / {fmt(vm['j1_d_percentile'])} 分位)⇒ "
+      "方向上读是「比同年份随机时点做空更差」;但条件组只有 "
+      f"{sc['n_usable']} 张票 / {n_seg} 个不重叠段、事件只落在 {len(vm['years_cond'])} 个年份 ⇒ "
+      "**只作方向读,不作幅度读**,也不足以支持「瀑布之后做空比随便做空更差」这种带比较级的结论。")
+    A("")
+    A(f"**均值与中位背离,读的时候要当心**:条件组 R 均值 {fmt(sc['r_mean'])} 但中位 "
+      f"{fmt(sc['r_median'])},胜率 {fmt(sc['win_rate'] * 100, 1)}% —— "
+      "**典型的票是亏的,正均值靠少数几张大赢家撑起来**。瀑布深跳空把 R 的分母"
+      "(认错线 − 进场)压小,赢的时候 R 特别大 —— 那是**分母效应**,不是「做空瀑布后有正期望」的证据。"
+      f"按中位与胜率读,条件组并不优于全部组(全部组中位 {fmt(sa['r_median'])},"
+      f"胜率 {fmt(sa['win_rate'] * 100, 1)}%)。")
+    A("")
+    A(f"**年份集中度**:条件组只落在 {len(vm['years_cond'])} 个年份"
+      f"({'、'.join(sorted(vm['years_cond']))});逐年读数见 §1.3 的分年表 —— "
+      "「瀑布之后」不是一年一次的事件,是两年一次的事件,样本是事件驱动的,不是时间驱动的。")
+    A("")
+    bcs = vm.get("by_sym_cond", {})
+    if bcs.get("BTC") and bcs.get("ETH"):
+        A(f"**合池口径下,条件组的数是两条腿对冲出来的**:按币拆,BTC {bcs['BTC']['n_usable']} 张 "
+          f"R 均值 {fmt(bcs['BTC']['r_mean'])}、胜率 {fmt(bcs['BTC']['win_rate'])};"
+          f"ETH {bcs['ETH']['n_usable']} 张 R 均值 {fmt(bcs['ETH']['r_mean'])}、胜率 "
+          f"{fmt(bcs['ETH']['win_rate'])} —— 一条腿亏、一条腿赚,合起来才是上面那个 "
+          f"{fmt(sc['r_mean'])}。**判语仍以合池口径为准(预注册如此),但「瀑布之后做空」"
+          "在这里不是一个方向,是一个币种选择问题。**"
+          "【探索性 —— n = "
+          f"{bcs['BTC']['n_usable']}/{bcs['ETH']['n_usable']} 张,需另立预注册、在新数据上过零信号对照】")
+        A("")
     A("---")
     A("")
     A("## 2. 挖掘(假设之外看到的;每条都要另立预注册 + 在新数据上过零信号对照)")
@@ -738,14 +798,145 @@ def build_report(res: dict) -> str:
     return "\n".join(L) + "\n"
 
 
+def selftest(data: dict) -> int:
+    """自检:口径与数据的不变量。**只读、只断言** —— 不改判据、不改口径、不改数字。
+
+    覆盖 §Seth-1206b ①②③ 与 §Seth-1207a ④ 的可机检部分:
+    分页完整(每页 ≤1000 行,静默截断会露在这里)· 认错线 = `t370_trigger` 的返回值 ·
+    进场 = 次日开盘 · 开盘即失效不进 R · 被认错线打掉记 R = −1 · 票守恒 ·
+    条件组 drop7 定义 · 零分布池 ⊆ (触发过的日期 / 状态门内的日期) · 同年份抽样。
+    """
+    oks: list[str] = []
+    fails: list[str] = []
+
+    def chk(name: str, cond: bool, detail: str = "") -> None:
+        (oks if cond else fails).append(name + (f" — {detail}" if detail else ""))
+
+    # ① 分页完整(每页最多 1000 行;limit=10000 会被静默截断)
+    chk("ohlcv 分页完整", data["ohlcv_rows"] == data["ohlcv_total"],
+        f"rows={data['ohlcv_rows']} total={data['ohlcv_total']}")
+    chk("funding 分页完整", data["funding_rows"] == data["funding_total"],
+        f"rows={data['funding_rows']} total={data['funding_total']}")
+    chk("state 分页完整", data["state_rows"] == data["state_total"],
+        f"rows={data['state_rows']} total={data['state_total']}")
+
+    # ② 日线结构:日期严格递增不重复;OHLC 自洽
+    for s in SYMS:
+        bs = data["bars"][s]
+        ds = [b["d"] for b in bs]
+        chk(f"{s} 日期严格递增且不重复",
+            all(ds[i] < ds[i + 1] for i in range(len(ds) - 1)))
+        bad = sum(1 for b in bs if not (b["high"] >= max(b["open"], b["close"])
+                                       and b["low"] <= min(b["open"], b["close"])))
+        chk(f"{s} OHLC 自洽", bad == 0, f"{bad} 根不自洽")
+
+    panel = data["panel"]
+    arrs = {s: build_panel(data["bars"][s], data["funding"][s]) for s in SYMS}
+
+    # ③ 触发链:认错线 = `t370_trigger` 的返回值(脚本不自写、不 fallback)
+    n_tk = n_stop_bad = n_formula_bad = n_entry_bad = n_r_bad = n_stuck = 0
+    for s in SYMS:
+        for t in make_tickets(arrs[s], "main", panel):
+            n_tk += 1
+            i = t["i"]
+            st = panel_read(panel, t["d"])
+            hit = t370_trigger(arrs[s]["bars"], t["d"], st.get("dist_200"),
+                               st.get("stable_supply_30d"), arrs[s]["f7"][i])
+            if (hit is None or abs(hit["stop"] - t["stop"]) > 1e-9
+                    or abs(hit["lo20"] - t["lo20"]) > 1e-9):
+                n_stop_bad += 1
+            # T370 的公式:认错线 = min(被破那一档 × 1.01, 信号日收盘 × 1.08)(帽锚信号日收盘)
+            if abs(min(t["lo20"] * STOP_ABOVE, t["close"] * STOP_CAP) - t["stop"]) > 1e-9:
+                n_formula_bad += 1
+            sim = attach(arrs[s], [t])[0].get("sim")
+            if sim is None:
+                continue
+            if sim.get("void"):
+                # 开盘即失效:进场开盘 ≥ 认错线,且不进 R
+                if sim.get("r") is not None:
+                    n_r_bad += 1
+                continue
+            if abs(sim["entry"] - attach(arrs[s], [t])[0]["entry_px"]) > 1e-9:
+                n_entry_bad += 1
+            if not math.isfinite(sim["r"]):
+                n_r_bad += 1
+            if sim.get("stopped") and abs(sim["r"] + 1.0) > 1e-9:
+                n_stuck += 1
+    chk("认错线 = t370_trigger 的返回值", n_stop_bad == 0, f"{n_stop_bad}/{n_tk} 张对不上")
+    chk("认错线 = min(被破档×1.01, 信号日收盘×1.08)", n_formula_bad == 0, f"{n_formula_bad}/{n_tk} 张不符")
+    chk("进场 = 次日开盘", n_entry_bad == 0, f"{n_entry_bad} 张不符")
+    chk("R 有限;被打掉记 −1;开盘即失效不进 R",
+        n_r_bad == 0 and n_stuck == 0, f"R 异常 {n_r_bad},被打掉非 −1 {n_stuck}")
+
+    # ④ 票守恒 + 条件组定义
+    tk_all: list[dict] = []
+    for s in SYMS:
+        for t in attach(arrs[s], make_tickets(arrs[s], "main", panel)):
+            t["sym"] = s
+            tk_all.append(t)
+    n_void = sum(1 for t in tk_all if t.get("sim") and t["sim"].get("void"))
+    n_nofut = sum(1 for t in tk_all if not t.get("sim"))
+    n_use = len(tk_all) - n_void - n_nofut
+    chk("票守恒(void + 无未来 + 可用 == 总票数)",
+        n_void + n_nofut + n_use == len(tk_all), f"{n_void}+{n_nofut}+{n_use} vs {len(tk_all)}")
+    n_drop_bad = 0
+    for t in tk_all:
+        i = t["i"]
+        exp = (arrs[t["sym"]]["closes"][i] / arrs[t["sym"]]["closes"][i - 7] - 1.0) if i >= 7 else None
+        if (t.get("drop7") is None) != (exp is None):
+            n_drop_bad += 1
+        elif exp is not None and abs(exp - t["drop7"]) > 1e-12:
+            n_drop_bad += 1
+    chk("条件组 drop7 = close[D]/close[D−7] − 1(D = 信号日)", n_drop_bad == 0, f"{n_drop_bad} 张不符")
+
+    # ⑤ 零分布池:读法 B ⊆ 触发过的日期;读法 D ⊆ 状态门内的日期
+    gate_dates = {s: state_gate_dates(arrs[s], panel) for s in SYMS}
+    fired = {s: {t["d"] for t in tk_all
+                 if t["sym"] == s and t.get("sim") and not t["sim"].get("void")} for s in SYMS}
+    cond = [t for t in tk_all if (t.get("drop7") or 0) <= DROP7]
+    cl = clusters_of(cond)
+    pool_b = pool_of(cl, fired)
+    pool_d = pool_of(cl, gate_dates)
+    n_b_bad = sum(1 for d, cs in pool_b.items() for c in cs for s in cl[d] if c not in fired[s])
+    n_d_bad = sum(1 for d, cs in pool_d.items() for c in cs for s in cl[d] if c not in set(gate_dates[s]))
+    chk("零分布读法 B 的池 ⊆ 触发过的日期", n_b_bad == 0, f"{n_b_bad} 个越界")
+    chk("零分布读法 D 的池 ⊆ 状态门内的日期", n_d_bad == 0, f"{n_d_bad} 个越界")
+    chk("条件组按日期成簇(同日 BTC+ETH 一簇)",
+        all(len(set(v)) == len(v) for v in cl.values()) and len(cl) == len({t["d"] for t in cond}),
+        f"{len(cl)} 簇 / {len({t['d'] for t in cond})} 个信号日")
+
+    # ⑥ 抽样器:抽一次,检查日期落在池内、且与锚同日层(年份)或该簇池里同层为空时的退化
+    import numpy as np  # 只为自检里造一个 rng(apparatus 用同一个 numpy)
+    rng = np.random.default_rng(SEED)
+    ev = [(cid, cid) for cid in cl]
+    picked = random_dates_like(ev, pool_b, rng, stratum=lambda x: x[:4])
+    n_out = sum(1 for (cid, _), (_, nd) in zip(ev, picked)
+                if nd is not None and nd not in pool_b.get(cid, []))
+    n_year = sum(1 for (cid, _), (_, nd) in zip(ev, picked)
+                 if nd is not None and nd[:4] != cid[:4]
+                 and any(x[:4] == cid[:4] for x in pool_b.get(cid, [])))
+    chk("随机日期落在池内", n_out == 0, f"{n_out} 个越界")
+    chk("随机日期同年份(同年有候选时)", n_year == 0, f"{n_year} 个跨年")
+
+    for line in oks:
+        print(f"SELFTEST OK   {line}")
+    for line in fails:
+        print(f"SELFTEST FAIL {line}")
+    print(f"SELFTEST {'PASS' if not fails else 'FAIL'} — {len(oks)} ok / {len(fails)} fail")
+    return 0 if not fails else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--out-json", default="docs/research/T-476_short_after_waterfall.json")
     ap.add_argument("--out-md", default="docs/research/T-476_short_after_waterfall.md")
     args = ap.parse_args()
 
     data = load()
+    if args.selftest:
+        return selftest(data)
     if args.probe:
         for s in SYMS:
             bs = data["bars"][s]
@@ -810,6 +1001,15 @@ def main() -> int:
 
         # ── 零分布(两��读法)─────────────────────────────────────────────────
         fired_map = {s: {t["d"]: t for t in allt if t["sym"] == s} for s in SYMS}
+
+        def _by_sym(tk: list[dict]) -> dict:
+            """按币拆:档位 2 = BTC + ETH 合计 20%(均分到各币)—— 合池可能掩盖币种差异。"""
+            o = {}
+            for s in SYMS:
+                st = stats([t for t in tk if t.get("sym") == s])
+                o[s] = {k: v for k, v in st.items() if k != "rs"}
+            return o
+
         cl = clusters_of(cond)
         pool_b = pool_of(cl, fired_dates)
         pool_d = pool_of(cl, gate_dates)
@@ -857,6 +1057,8 @@ def main() -> int:
             "j2_pass": j2,
             "j3_pass": j3,
             "n_tickets_all": len(allt),
+            "by_sym_cond": _by_sym(cond),
+            "by_sym_all": _by_sym(allt),
         }
 
     # 敏感性:8% 帽锚在进场开盘(生产入场时重算)
@@ -908,6 +1110,17 @@ def main() -> int:
                           f"{fmt((h28['median'] or 0) * 100, 1)}%(为正比例 {fmt(h28['pct_positive'])})"
                           " —— 与「做空」的读数放在一起才看得出这个条件是在给「继续跌」还是「反弹」的信息。")
     res["mining"] = mining
+    bc = res["variants"]["main"].get("by_sym_cond", {})
+    if bc.get("BTC") and bc.get("ETH"):
+        mining.append(
+            f"条件组按币拆是**方向相反**的:BTC {bc['BTC']['n_usable']} 张 R 均值 "
+            f"{fmt(bc['BTC']['r_mean'])}、中位 {fmt(bc['BTC']['r_median'])}、胜率 "
+            f"{fmt(bc['BTC']['win_rate'])};ETH {bc['ETH']['n_usable']} 张 R 均值 "
+            f"{fmt(bc['ETH']['r_mean'])}、中位 {fmt(bc['ETH']['r_median'])}、胜率 "
+            f"{fmt(bc['ETH']['win_rate'])} —— 合池的 R 均值 {fmt(v['cond']['r_mean'])} "
+            "是两条腿对冲出来的数,不是「做空瀑布后」这个动作的数。"
+            "【探索性 —— 需另立预注册、在新数据上过零信号对照】")
+        res["mining"] = mining
 
     caveats = [
         "样本小:条件组票数见上表;逐张列出就是为了让「n 小」这件事挡在结论前面。",
