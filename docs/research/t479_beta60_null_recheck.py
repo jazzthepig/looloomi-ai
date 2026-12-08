@@ -16,7 +16,9 @@
     ④ 分日历年(2021 … 2026,每年各自归一起算)逐年报对数超额与分位,同一批抽样切片,不重抽。
     ⑤ 去掉 2021(2022-01-01 → 2026-12-07 重新起算)两臂的分位。判语口径 = 总收益差口径(与 ② 同),对数口径同时报出。
     ⑥ 0 成本对照:实际臂与随机臂都按 0 成本重算,报随机中位 —— 回答「随机中位为负有多少是成本」。
-    ⑦ 更早一段:read_panel 能给的最早起点 → 2020-12-31,只描述。
+    ⑦ 更早一段:面板里第一个「合格且有分 ≥ 8 个币」的日子 → 2020-12-31,100 次,只描述。
+    (Seth 12-08 退回第 1 条:原来的「2020-12-31 → 2026-12-07」方向反了,只是把 ② 挪了一天;
+     新窗口 = 起点 2019-09-28 → 2020-12-31,见阶段 G2;旧阶段 G 保留只为复现,标 superseded_by。)
 
 判语(卡上写死,跑之前定死):
     ②③ 两臂都 ≥ 0.95 且 ⑤ 两臂都 ≥ 0.90 ⇒「过了随机本底(已复核)」
@@ -25,7 +27,8 @@
 
 用法:
     python3 docs/research/t479_beta60_null_recheck.py --selftest
-    python3 docs/research/t479_beta60_null_recheck.py --run --stages A,B,C,D,E,F,G --nproc 8
+    python3 docs/research/t479_beta60_null_recheck.py --run --stages G2 --nproc 8        # 只补 ⑦
+    python3 docs/research/t479_beta60_null_recheck.py --run --stages A,B,C,D,E,F,G,G2 --nproc 8
     python3 docs/research/t479_beta60_null_recheck.py --merge      # 合并阶段产物 → 最终 JSON
 """
 from __future__ import annotations
@@ -78,6 +81,7 @@ EARLY_START = pd.Timestamp("2020-12-31")
 NO2021_START = pd.Timestamp("2022-01-01")
 N_DRAWS = 500                 # 每臂 500 次(卡上写死)
 N_DRAWS_EARLY = 100           # ⑦ 只描述 ⇒ 抽样少一些
+EARLY_MIN_COINS = 8           # ⑦ 起点门槛:第一个「合格且有分 ≥ 8 个币」的日子
 SEED_W, SEED_M = 4791, 4792   # 周频 / 月频(卡上写死)
 T477_REF = {
     "momentum_60d_w": {"book_total": 4.179480, "benchmark_total": 1.666761},
@@ -444,6 +448,26 @@ def _eligible_at(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame, d: pd.
             "eligible": sorted(elig)}
 
 
+def _first_start(ctx: dict, min_n: int = EARLY_MIN_COINS) -> tuple:
+    """面板里第一个「合格且有分 ≥ min_n 个币」的日子(⑦ 的起点,Seth 12-08 退回第 1 条)。
+
+    合格 = 历史 ≥ MIN_HIST 天且当天有真实收盘;有分 = 该日有 combo_signal_60 的分。
+    """
+    from src.data.signals import beta_plus_momentum as BPM
+    px, hist, sig = ctx["px"], ctx["hist"], ctx["sig"]
+    for d in px.index:
+        row = px.loc[d]
+        elig = [s for s in px.columns if hist.at[d, s] >= BPM.MIN_HIST and pd.notna(row[s])]
+        has = [s for s in elig if pd.notna(sig.at[d, s])]
+        if len(has) >= min_n:
+            info = {"day": str(d.date()), "n_eligible": len(elig), "n_with_score": len(has),
+                    "eligible": sorted(elig), "with_score": sorted(has),
+                    "threshold": min_n}
+            print(f"[t479] ⑦ 起点 {d.date()}:合格 {len(elig)} 个币 / 有分 {len(has)} 个", flush=True)
+            return d, info
+    raise SystemExit(f"面板里找不到「合格且有分 ≥ {min_n} 个币」的日子 —— ⑦ 无起点。")
+
+
 # ── 主流程 ──────────────────────────────────────────────────────────────────
 async def run(stages: str, nproc: int) -> dict:
     os.environ["T479_NPROC"] = str(nproc)
@@ -519,6 +543,8 @@ async def run(stages: str, nproc: int) -> dict:
         _save("F", payload)
 
     # G:⑦ 更早一段(2020-12-31 起),只描述
+    # ⚠ 作废(Seth 12-08 退回第 1 条):这个窗口只是把 ② 挪了一天,不是「更早一段」。
+    # 保留代码只为复现旧读数;报告 ⑦ 用 G2(真正的更早一段)。
     if "G" in want:
         payload = {"stage": "G", "generated_at": datetime.now(timezone.utc).isoformat(), "arms": {}}
         for arm, bench_arm, sched, seed in ARMS:
@@ -527,7 +553,24 @@ async def run(stages: str, nproc: int) -> dict:
             payload["arms"][arm] = res
         payload["eligible_at_start"] = _eligible_at(ctx["px"], ctx["hist"], ctx["sig"], EARLY_START)
         payload["px_first"] = ctx["px_first"]
+        payload["superseded_by"] = "G2"
+        payload["superseded_note"] = ("作废:窗口只是把 ② 挪了一天,不是更早一段;"
+                                      "见 §Seth-1208l 第 1 条。")
         _save("G", payload)
+
+    # G2:⑦ 更早一段(第一个「合格且有分 ≥ 8 个币」的日子 → 2020-12-31),100 次,只描述
+    if "G2" in want:
+        payload = {"stage": "G2", "generated_at": datetime.now(timezone.utc).isoformat(), "arms": {}}
+        start2, info = _first_start(ctx, EARLY_MIN_COINS)
+        payload["start"] = str(start2.date())
+        payload["end"] = str(EARLY_START.date())
+        payload["min_coins"] = EARLY_MIN_COINS
+        payload["eligible_at_start"] = info
+        payload["px_first"] = ctx["px_first"]
+        for arm, bench_arm, sched, seed in ARMS:
+            payload["arms"][arm] = _stage_window(ctx, arm, bench_arm, sched, seed, N_DRAWS_EARLY,
+                                                 start2, EARLY_START, "G2")
+        _save("G2", payload)
 
     print("[t479] 全部指定阶段完成", flush=True)
     return {"ok": True, "out_dir": str(out_dir)}
@@ -548,10 +591,18 @@ def merge() -> dict:
         "verdict": VERDICT_TEXT,
         "stages": {},
     }
-    for stage in ("A", "B", "C", "D", "E", "F", "G"):
+    for stage in ("A", "B", "C", "D", "E", "F", "G", "G2"):
         p = out_dir / f"stage_{stage}.json"
         if p.exists():
             rep["stages"][stage] = json.loads(p.read_text(encoding="utf-8"))
+    # 旧 G(2020-12-31 → 2026-12-07)作废:方向反了,只把 ② 挪了一天(§Seth-1208l 第 1 条)
+    if "G" in rep["stages"]:
+        rep["stages"]["G"]["superseded_by"] = "G2"
+        rep["stages"]["G"]["superseded_note"] = ("作废:窗口只是把 ② 挪了一天,不是更早一段;"
+                                                 "报告 ⑦ 用 G2。")
+    if "G2" in rep["stages"]:
+        rep["windows"]["early2"] = [rep["stages"]["G2"].get("start"),
+                                    rep["stages"]["G2"].get("end")]
     rep["verdict"] = _verdict(rep)
     FINAL_JSON.write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"[t479] 最终 JSON → {FINAL_JSON}", flush=True)
@@ -633,7 +684,7 @@ def main() -> int:
     ap.add_argument("--run", action="store_true", help="跑读数")
     ap.add_argument("--selftest", action="store_true", help="自检(合成数据)")
     ap.add_argument("--merge", action="store_true", help="合并阶段产物 → 最终 JSON")
-    ap.add_argument("--stages", default="A,B,C,D,E,F,G", help="要跑的阶段")
+    ap.add_argument("--stages", default="A,B,C,D,E,F,G,G2", help="要跑的阶段")
     ap.add_argument("--nproc", type=int, default=8, help="并行进程数(fork)")
     args = ap.parse_args()
     if args.selftest:

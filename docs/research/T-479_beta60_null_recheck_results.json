@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-08T11:14:52.541034+00:00",
+ "generated_at": "2026-12-08T12:44:36.310438+00:00",
  "card": "T-479",
  "null_version": "固定列序置换(每次抽样一个置换、7 份分批共用、全程不变;与 T-477 v2 同口径,本卡独立重写)",
  "n_draws": 500,
@@ -19,6 +19,10 @@
   "early": [
    "2020-12-31",
    "2026-12-07"
+  ],
+  "early2": [
+   "2019-09-28",
+   "2020-12-31"
   ]
  },
  "t477_reference": {
@@ -793,6 +797,122 @@
      "TRX",
      "XRP"
     ]
+   },
+   "px_first": "2019-04-02",
+   "superseded_by": "G2",
+   "superseded_note": "作废:窗口只是把 ② 挪了一天,不是更早一段;报告 ⑦ 用 G2。"
+  },
+  "G2": {
+   "stage": "G2",
+   "generated_at": "2026-12-08T12:44:07.414910+00:00",
+   "arms": {
+    "momentum_60d_w": {
+     "tag": "G2",
+     "arm": "momentum_60d_w",
+     "bench_arm": "panel_hold_60_w",
+     "sched": "W7",
+     "window": [
+      "2019-09-28",
+      "2020-12-31"
+     ],
+     "n_days": 461,
+     "n": 100,
+     "seed": 4791,
+     "cost_bps": 10.0,
+     "book_total": 3.289143,
+     "benchmark_total": 2.047393,
+     "diff": {
+      "pct_vs_random": 1.0,
+      "random_p05": -0.592304,
+      "random_p50": -0.057597,
+      "random_p95": 0.66288,
+      "random_mean": -0.012856,
+      "actual_excess": 1.24175,
+      "n_draws": 100
+     },
+     "log": {
+      "pct_vs_random": 1.0,
+      "random_p05": -0.216124,
+      "random_p50": -0.019081,
+      "random_p95": 0.196817,
+      "random_mean": -0.012256,
+      "actual_excess": 0.3418,
+      "n_draws": 100
+     },
+     "turnover_real": 22.957293,
+     "turnover_null_mean": 25.391174,
+     "turnover_gap": 0.106018,
+     "elapsed_s": 11.3
+    },
+    "momentum_60d_m": {
+     "tag": "G2",
+     "arm": "momentum_60d_m",
+     "bench_arm": "panel_hold_60_m",
+     "sched": "M",
+     "window": [
+      "2019-09-28",
+      "2020-12-31"
+     ],
+     "n_days": 461,
+     "n": 100,
+     "seed": 4792,
+     "cost_bps": 10.0,
+     "book_total": 2.563501,
+     "benchmark_total": 2.095759,
+     "diff": {
+      "pct_vs_random": 0.96,
+      "random_p05": -0.704426,
+      "random_p50": -0.009494,
+      "random_p95": 0.440987,
+      "random_mean": -0.050095,
+      "actual_excess": 0.467742,
+      "n_draws": 100
+     },
+     "log": {
+      "pct_vs_random": 0.96,
+      "random_p05": -0.258182,
+      "random_p50": -0.003072,
+      "random_p95": 0.133174,
+      "random_mean": -0.02414,
+      "actual_excess": 0.14071,
+      "n_draws": 100
+     },
+     "turnover_real": 9.402091,
+     "turnover_null_mean": 10.394973,
+     "turnover_gap": 0.105602,
+     "elapsed_s": 0.7
+    }
+   },
+   "start": "2019-09-28",
+   "end": "2020-12-31",
+   "min_coins": 8,
+   "eligible_at_start": {
+    "day": "2019-09-28",
+    "n_eligible": 9,
+    "n_with_score": 9,
+    "eligible": [
+     "ADA",
+     "BNB",
+     "BTC",
+     "ETC",
+     "ETH",
+     "LINK",
+     "LTC",
+     "TRX",
+     "XRP"
+    ],
+    "with_score": [
+     "ADA",
+     "BNB",
+     "BTC",
+     "ETC",
+     "ETH",
+     "LINK",
+     "LTC",
+     "TRX",
+     "XRP"
+    ],
+    "threshold": 8
    },
    "px_first": "2019-04-02"
   }
