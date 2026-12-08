@@ -88,6 +88,10 @@ N_REPLAY, N_FORWARD = 200, 500
 SEED_TOKENIZATION, SEED_TREATMENT, SEED_BETA = 4771, 4772, 4773
 SEED_TOKENIZATION_FWD, SEED_TREATMENT_FWD, SEED_BETA_FWD = 4781, 4782, 4783
 
+#: §Seth-1208h,140 块生产同构噪声面板的 p95(生产同构布局:面板 24 + 篮子 7、种子 99100+k / 9781+k、每块 60 次抽样)
+#: ⇒ tokenization 回放栏的「过了随机本底」用它(0.95 是名义上尾,那是自检布局的数)。
+TOK_CALIBRATED_THRESHOLD = 0.967
+
 #: 窗口(写于跑任何一次抽样之前 —— 与卡 notes 里同一份;数据可得性决定的起点见那份审计)
 TOK_REPLAY_START = "2025-09-01"          # 面板 ∪ 篮子 28 币全部有真实收盘之后的第一个每月 1 日
 TRT_START = "2026-11-04"                # 生产 INCEPTION(treatment 的信号只有 35 天 ⇒ 没有更长的回放)
@@ -761,6 +765,16 @@ async def run(out_path: str) -> dict:
                    "turnover_gap": _turn_gap({"turnover_real": _nav_turnover(act_bk),
                                               "turnover_null_mean": float(np.mean(turns)) if turns else None}),
                    "seed": seed, "n": n})
+        if wname == "replay" and "error" not in st:
+            # §Seth-1208h 第 2 条:tokenization 回放栏写 calibrated_threshold,「过了随机本底」要 ≥ 它。
+            # 读法先定死(§Seth-1208h 第 3 条):< 阈值 = 「未过随机本底(混合量,不能读作不会挑)」;
+            # ≥ 阈值 = 「过了混合本底」—— 不写「会挑」(分位是混合量:挑得好 + 多持了面板外的币)。
+            _pct = st.get("pct_vs_random")
+            _passed = bool(_pct is not None and _pct >= TOK_CALIBRATED_THRESHOLD)
+            st["calibrated_threshold"] = TOK_CALIBRATED_THRESHOLD
+            st["passed_random_baseline"] = _passed
+            st["reading"] = ("过了混合本底" if _passed
+                             else "未过随机本底(混合量,不能读作不会挑)")
         rep["books"]["tokenization_tilt"][wname] = st
 
     # ── ② treatment_tilt ──────────────────────────────────────────────────
