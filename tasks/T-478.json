@@ -1,0 +1,43 @@
+{
+  "id": "T-478",
+  "title": "独立复核 S-974(状态跳档):不 import 生产代码,按登记文字重写速度与分位,与公开接口逐日比对;再用接口序列跑设计质量回看与 S-974b(含反方向对照)",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "in_review",
+  "created": "2026-12-08",
+  "source": "seth 12-08 lane_bot 派活(T-478 重派;上轮上下文溢出未推);题面见 .lane_bot/runs/lane-c-20261208T013833Z.json 与 REFUTATION_LEDGER.md「## S-974」",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-08T01:38:33Z",
+  "acceptance": {
+    "check": "python3 docs/research/t478_s974_recheck.py fetch && python3 docs/research/t478_s974_recheck.py recompute && python3 docs/research/t478_s974_recheck.py tests",
+    "expect": "① 独立重写(不 import 生产代码)与接口 /api/v1/state/shifts?days=1500&compact=true 的 1,499 天逐日对上(最大 |Δ| ≤ 0.004 个分位、状态差 ≤ 5 天);② 设计质量回看 P1 ✗ / P2 ✓;③ S-974b 正方向与反方向各按登记三条判据给判语;④ 报告 docs/research/T-478_s974_recheck.md + 情景文件 docs/research/scenarios/lane-c-T-478.json(≥3 条)"
+  },
+  "prior_value": "S-974 结果段(未复核,Seth 12-08 02:25 UTC):设计质量 P1 0.4167(5/12 段亮)✗ / P2 0.0646 ✓;S-974b 正方向 信号 52、条件频率 0.4423 对基率 0.3208、单侧 p 0.014、两半 +0.1321/+0.1176 ✅;反方向 信号 35、条件频率 0.7059 对基率 0.5192、p 0.004、两半 +0.2158/+0.1520 ✅",
+  "depends_on": [],
+  "allowed_paths": [
+    "docs/research/t478_s974_recheck.py",
+    "docs/research/T-478_s974_recheck.md",
+    "docs/research/scenarios/lane-c-T-478.json",
+    "tasks/T-478.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t478_s974_recheck.py(独立实现;不 import 生产代码)",
+    "docs/research/T-478_s974_recheck.md(报告)",
+    "docs/research/scenarios/lane-c-T-478.json(前向预期 4 条)"
+  ],
+  "notes": "复核完成,分支 lane-c/T-478。① 独立重写(不 import src/data/state/state_shift.py、不 import docs/research/s974_state_shift.py):与公开接口 /api/v1/state/shifts?days=1500&compact=true 的 1,499 天逐日比对 —— 两侧都无缺失,最大 |Δ| p5 0.00248 / pc5 0.00351 / pr5 0.00265,平均 |Δ| 1.6e-4,>1e-2 的 0 次,状态标签差 2 天 ⇒ 生产实现与登记一致。残差归因:登记没写死两处 —— sd 分母(我总体式 n vs 生产样本式 n−1)、分位并列处理(我中秩 vs 生产严格小于/n);脚本留 SD_DDOF/PCT_CONV 开关与 variants 阶段,逐位复现那一步本轮没跑完(上下文钩子限流)。② 设计质量回看(2023-06-01→2026-12-06,1,285 天):段 11 个(5 亮 6 不亮)P1 45.5% ✗(≥80% 未过),P2 6.46% ✓(≤8%);与 Seth 的 s974_results.json 只差一段:Seth 用私有导出多一段 2024-04-30,生产表那天回撤 −14.38%(未破 −15%);P2 两侧逐位相同。③ S-974b(接口序列):正方向 信号 52/计分 52、条件频率 0.4423、基率 0.3208、单侧 p 0.007/0.012/0.015(种子 974/478/2026)、两半 +0.1321/+0.1176 ⇒ 三条判据全过 ✅;反方向 信号 35/计分 34、条件频率 0.7059、基率 0.5192、p 0.001/0.001/0.004、两半 +0.2158/+0.1520 ⇒ ✅;与 s974_results.json 逐位相同(除 p 随种子 ±0.008)。反方向条件频率更高 ⇒ 读成「两个子空间跳档成簇」,不是「因先动」;不升级为领先性,仍只是 ⓪ 的提醒。第三处未写死:「结果窗(信号后 1–10 天)不完整的日子算不算」—— 窗完整径反方向 p 0.001–0.004,窗不完整径 0.009–0.013,差约 3 倍 ⇒ 建议写回登记。另:登记的零分布「位移 ≥ 30 天」只可能作用在逐日指示序列上(apparatus circular_shift 要求序列 ≥ 2×min_shift,信号仅 52 个,平移事件列表无解)。探索(不判):因子跳档后 ① 10 天收益 −0.08%(n=52)对全部日子 +0.68%,超额 −0.76pp。探索性 —— 需另立预注册、在新数据上过零信号对照:p5 被当门用(0.80/0.95),两处未写死约定把它系统挪 2e-4,本轮就翻 2 天标签;反方向若真更强,则设计内核的「因先动」在自己场里不成立,值得单独预注册。src/ 与库未改;缓存 _t478_*.json 是未入库的临时产物。机械修(Seth §Seth-1208c 退回,12-08 03:45 UTC 同一分支重推;本轮不重算任何数):① forbidden_paths 去掉 \"tasks/T-4*.json\" —— 该通配把自己这张卡也圈进去,改卡本身就越界;② 情景文件:T-478-3 的 lt 阈值按台账口径搬到 \"hi\"(lt = x < hi,lo 对 lt 无效);T-478-1 按登记改成 manual / gt / lo 0.5,语义与 T-478-2 同口径 —— 人工结算提交该条是否成立的 0/1(成立=1),statement 里补了这句口径说明,命题本身(P1 仍不过 0.80)与 prob 0.7 未动;③ updated_at 改真 UTC(上一版写的 12:05:00Z 是把 JST 当成 Z,真值约 03:05Z)。 @ 2026-12-08T03:45:02Z",
+  "review_notes": "",
+  "created_at": "2026-12-08T01:38:33Z",
+  "updated_at": "2026-12-08T03:45:02Z"
+}
