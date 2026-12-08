@@ -280,6 +280,7 @@ def _prep_window(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
     """把一个窗口的静态量算好(与置换无关的部分)。"""
     btc_col = ANCHOR
     elig_by_day: dict = {}
+    has_by_day: dict = {}
     has_idx: dict = {}
     for d in days:
         row = px.loc[d]
@@ -288,6 +289,7 @@ def _prep_window(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
         x = sig.loc[d, elig]
         has = [s for s in elig if pd.notna(sig.at[d, s])]
         if has:
+            has_by_day[d] = has
             has_idx[d] = np.array([px.columns.get_loc(s) for s in has], dtype=int)
     sig_days, actual_tgt, actual_rank = [], [], []
     for is_sig in BPM._signal_days(sched):
@@ -299,25 +301,32 @@ def _prep_window(px: pd.DataFrame, hist: pd.DataFrame, sig: pd.DataFrame,
             x = sig.loc[d, elig]
             w = BPM.tilt_targets(x, BPM.K)
             tg[d] = float(w.get(btc_col, 0.0))
-            hidx = has_idx.get(d)
-            if hidx is not None and hidx.size >= 2 and btc_col in px.columns:
-                pos = list(hidx).index(px.columns.get_loc(btc_col))
-                rk[d] = float(_avg_ranks(sig.loc[d, elig].to_numpy(dtype=float)[np.argsort(
-                    np.argsort(np.argsort(hidx)))])[pos]) if False else 0.0)
+            # 实际臂里 BTC 的平均秩(与 _draw_one 里随机臂的算法同一条:
+            # 在「当天合格且有分」的币上取平均秩,再取 BTC 的位置)
+            has = has_by_day.get(d, [])
+            if len(has) >= 2 and btc_col in has:
+                pos = has.index(btc_col)
+                rk[d] = float(_avg_ranks(sig.loc[d, has].to_numpy(dtype=float))[pos])
         actual_tgt.append(tg)
         actual_rank.append(rk)
     # 实际臂的持仓 BTC 权重(逐日,各份按 NAV 加权)
     books = t479._arm_books(px, hist, sig, days, sched, arm, True)
+    held = _held_btc(books, days, btc_col)
+    return {"elig_by_day": elig_by_day, "has_idx": has_idx, "sig_days": sig_days,
+            "actual_tgt": actual_tgt, "actual_rank": actual_rank, "actual_held": held}
+
+
+def _held_btc(books: list, days: list, btc_col: str) -> list:
+    """逐日的持仓 BTC 权重(各份按 NAV 加权;与生产 compute_path 的合并口径同形)。"""
     navs = [bk[-1]["nav"] for bk in books]
     tot = sum(navs)
-    held = []
-    for i, d in enumerate(days):
+    out = []
+    for i in range(len(days)):
         wsum = 0.0
         for bk, nav in zip(books, navs):
             wsum += float(bk[i]["w"].get(btc_col, 0.0)) * nav / tot
-        held.append(wsum)
-    return {"elig_by_day": elig_by_day, "has_idx": has_idx, "sig_days": sig_days,
-            "actual_tgt": actual_tgt, "actual_rank": actual_rank, "actual_held": held}
+        out.append(wsum)
+    return out
 
 
 # ── 阶段 ────────────────────────────────────────────────────────────────────
@@ -386,6 +395,7 @@ def _stage_window(ctx: dict, arm: str, bench_arm: str, sched: str, seed: int, n:
     perms = t479._make_perms(list(px.columns), n, seed)
     _set_globals(ctx["arr"], days, sched, arm, True, prep["actual_tgt"], prep["actual_rank"],
                  prep["sig_days"], prep["actual_held"], False)
+    _G.update(elig_by_day=prep["elig_by_day"], has_idx=prep["has_idx"])
     t0 = time.time()
     res = _run_draws(perms, int(os.environ.get("T480_NPROC", "8")))
     elapsed = time.time() - t0
@@ -477,7 +487,10 @@ def _synth_one(seed: int, arm: str, sched: str, planted: bool, m: int) -> dict:
     act_t = t479._arm_total(act_books)
     turns_real = t479._arm_turnover(act_books)
     perms = t479._make_perms(list(px.columns), m, seed * 7919 + 13)
-    _set_globals(arr, days, sched, "arm", True, [], [], [], [], False)
+    held = _held_btc(act_books, days, ANCHOR)
+    _set_globals(arr, days, sched, "arm", True, [], [], [], held, False)
+    # 合成世界是 10 列,真实面板的 has_idx / elig_by_day 在这里不能用 ⇒ 清空
+    _G.update(has_idx={}, elig_by_day={})
     res = _run_draws(perms, 1)
     nulls = [r[0] for r in res]
     turns = [r[1] for r in res]
@@ -523,18 +536,25 @@ def _stage_S(ctx: dict) -> dict:
         planted = [_synth_one(20_000 + i, arm, sched, True, ST_DRAWS)
                    for i in range(ST_PLANTED_SEEDS)]
         gaps = [z["turnover_gap"] for z in zero if z["turnover_gap"] is not None]
+        gaps_sorted = sorted(gaps)
+        med = (gaps_sorted[len(gaps_sorted) // 2] if gaps_sorted else None)
+        n_ge = sum(1 for p in planted if (p["pct_log"] or 0) >= 0.95)
         out["arms"][arm] = {
             "zero_signal": {
                 "per_seed": zero,
                 "ks": _ks_uniform([z["pct_log"] for z in zero]),
                 "max_turnover_gap": (round(max(gaps), 6) if gaps else None),
+                "median_turnover_gap": (round(med, 6) if med is not None else None),
                 "turnover_gap_ok": bool(gaps and max(gaps) <= ST_TURNOVER_GAP_MAX),
+                "turnover_gap_ok_median": bool(med is not None and med <= ST_TURNOVER_GAP_MAX),
+                "n_gap_over_max": sum(1 for g in gaps if g > ST_TURNOVER_GAP_MAX),
             },
             "planted_signal": {
                 "per_seed": planted,
                 "ks": _ks_uniform([p["pct_log"] for p in planted]),
                 "min_pct": min([p["pct_log"] for p in planted]) if planted else None,
-                "n_ge_095": sum(1 for p in planted if (p["pct_log"] or 0) >= 0.95),
+                "n_ge_095": n_ge,
+                "planted_ok": bool(planted and n_ge == len(planted)),
             },
             "elapsed_s": round(time.time() - t0, 1),
         }
@@ -743,7 +763,7 @@ def selftest() -> dict:
     rng = np.random.default_rng(7)
     idx = pd.date_range("2021-01-01", periods=400, freq="D")
     cols = [ANCHOR] + [f"C{i}" for i in range(1, 11)]
-    pxv = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, size=(400, 10)), axis=0))
+    pxv = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, size=(400, len(cols))), axis=0))
     px = pd.DataFrame(pxv, index=idx, columns=cols)
     px.iloc[5:9, 3] = np.nan
     hist = px.notna().cumsum()
