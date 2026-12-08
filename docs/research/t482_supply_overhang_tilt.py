@@ -10,7 +10,7 @@
       不是价格/均线/评分的反射。但 ④ 的代理(流通量 30 日增速)是**已经发生的供给**,
       与「未来解锁」不是一回事 —— 报告里必须写明它只是代理。
   0c. 不是传统资管的老路:没有资产类别分桶、没有风险平价、没有门控加杠杆、
-      没有回测挑规则机器(力度固定为「高压顶名权重减半」,不网格、不搜参)。
+      没有回测挑规则机器(力度固定为「高压顶名减配」,不网格、不搜参)。
 
 ## 预注册(写死在跑之前;改动任何一项 = 新起点)
 
@@ -27,10 +27,28 @@
   ⑤ 按 `regime_daily` 当日标签分开报 ②③ 的超额(判据用全体)。
   ⑥ 前向预期 3–5 条写在跑之前:`docs/research/scenarios/lane-a-T-482.json`。
 
+  ## 预注册补记(2026-12-09 跑之前,看过数据、**未看过任何收益结果**)
+
+  * 判据窗口 = **主窗口 2026-07-15 → 2026-11-07**(与 Seth 描述性读数同窗);
+    全段 2026-07-15 → 2026-12-08 另报,**不参与判定**。
+  * 底与倾斜的时点口径(照生产 ① 的读法):再平衡日 d 的权重用 **d−1 的宇宙**(市值口径 d−1),
+    倾斜信号用 **d−1 的快照**(cause_snapshots_daily 的 snapshot_date ≤ d−1 的最新一条)。
+    高压顶名单在 138 天里一次没变(690 = 5×138),所以 lag-1 与同日**逐位相同**。
+  * 力度:卡上写「高压顶名权重减半」;但本账的倾斜与随机本底必须走**同一把尺**
+    (`cis_tilt.tilted_weights`,K=0.5),而该尺把信号先过 `cis_z`(面板内截面 z)。
+    二元信号(高压顶=0、其余=1)下,高压顶名的相对乘数 = exp(K·Δz) = exp(−0.5×2.4497) = **0.294**,
+    不是 0.5 —— 这不是参数选择,是尺子的形状。实测乘数写进报告;另给「字面减半」一档敏感性。
+  * ④ 的代理(卡片原文用 `coin_supply_daily`):该表只有 2026-11-06 → 2026-12-08,
+    30 日增速最多 3 个信号日 ⇒ **按卡不可执行**。替代口径 = `asset_mcap_daily` 的
+    隐含流通量(mcap ÷ price,同一行同日)30 日增速(只用当日及以前)⇒ 报告里 ④ 标「代理口径」,
+    并单列「卡片原文口径 = 不可评(数据不足)」。
+  * ④ 的代理阈值(卡上未指定,跑之前定死):30 日流通量增速的**面板内 75 分位**以上算「压顶」。
+
 ## 口径来源(不自己另写一份)
 
-  底 / 倾斜 / 随机本底   `src/data/signals/cis_tilt.py`(:random_tilt_null, :tilted_weights, :capped_weights 同函数)
-  分位                  `src/data/evaluation/apparatus.py`(:percentile_of 等)
+  底 / 倾斜 / 随机本底   `src/data/signals/cis_tilt.py`(:random_tilt_null, :tilted_weights, :cis_z, :is_rebalance_day)
+  底仓权重              `src/data/signals/core_cap.py`(:capped_weights —— 与 ① 同一函数、α=1、cap=1.0)
+  分位 / 零分布         `src/data/evaluation/apparatus.py`(:null_distribution, :percentile_of)
   仓位记账              `src/data/accounting/nav_kernel.py`(:run_nav,10bps 成本)
 
 ## 只读
@@ -39,6 +57,7 @@
 """
 from __future__ import annotations
 
+import bisect
 import json
 import os
 import sys
@@ -46,42 +65,46 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 
-# ── 现行规则(RULEBOOK「研究前三问」+ 周期口径)────────────────────────────────────────────────────
-HOUSE_RULES = {
-    "layer": "② —— 在 ① 的持仓面板(当日 CIS 加密宇宙等权)内做倾斜;满仓多头现货,不改敞口、不做空",
-    "ruler": "① 对底的超额 + S-975 随机倾斜本底分位(≥0.95 且剔除任一单名后仍 ≥0.90 ⇒ 有挑的信息)",
-    "uses": ["EXPOSURE", "CYCLE"],
-    "rulings": {
-        "① 只做多现货": "碰到但不改:底与倾斜都是现货多头,权重恒为正;没有空头腿、没有杠杆",
-        "条件 = 盯不是单": "碰到 ⇒ 本账只是检验「这个因值不值得倾斜」,不是下单指令;"
-                          "进不进、什么时候动是 ⓪ 与 Jazz 的事",
-        "空单是票、要 ⓪ 签名": "没碰:高压顶名是减配(降到一半),不是做空;敞口层没动",
-        "不提前止盈": "没碰:本账没有出场/止盈规则,只调权重",
-    },
-    "varies": {
-        "随机倾斜本底的底与力度": "S-975 —— 同一个底、同一把力度(高压顶名 ×0.5)、同一个周一节奏、"
-                                   "同一个 10bps 成本,只把当天的信号在币之间打乱",
-        "回看窗口": "S-956 —— 申报每个回看窗口的作用;30 日供给增速只作「描述/代理」,不当进场依据",
-        "回本时间": "S-949/S-950 —— 本账用「对底的超额」与回撤作尺,不另写回本时间",
-    },
-    "lookbacks": {
-        "fwd30": (30, "describe"),
-        "supply30": (30, "describe"),
-        "mcap_prev1": (1, "tilt"),
-    },
-}
+import numpy as np
+import pandas as pd
 
-TABLES = [
-    "cause_snapshots_daily",
-    "cis_standard_outcomes",
-    "regime_daily",
-    "coin_supply_daily",
-    "asset_mcap_daily",
-    "ohlcv_daily_canonical",
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from src.data.accounting.nav_kernel import run_nav  # noqa: E402
+from src.data.evaluation.apparatus import null_distribution, percentile_of  # noqa: E402
+from src.data.signals.cis_tilt import (  # noqa: E402
+    cis_z, is_rebalance_day, random_tilt_null, tilted_weights,
+)
+from src.data.signals.core_cap import (  # noqa: E402
+    COST_BPS, MIN_QUOTED_WEIGHT, capped_weights,
+)
+
+# ── 口径(写死) ───────────────────────────────────────────────────────────────────────────────────
+OUT_DIR = Path("/Volumes/CometCloudAI/cometcloud-local/research/t482")
+CACHE_DIR = OUT_DIR / "cache"
+RESULTS_MAC = OUT_DIR / "results.json"
+RESULTS_REPO = Path(__file__).resolve().parent / "T-482_supply_overhang_tilt_results.json"
+
+MAIN = ("2026-07-15", "2026-11-07")      # 判定窗口
+FULL = ("2026-07-15", "2026-12-08")      # 全段(另报)
+PROXY_FROM = "2023-01-01"                # ④ 代理起点
+OUTCOMES_LAST = "2026-11-07"            # cis_standard_outcomes 的最后一天;之后用 cis_official_daily 延展宇宙
+N_NULL = 200                             # 卡上「≥ 200 次抽样」
+SEED = 482
+K = 0.5                                  # cis_tilt.K
+CAP = 1.0                                # cis_tilt.ARM_CAP_U['cap_a1_u']
+PROXY_Q = 0.75                           # ④ 代理:流通量 30 日增速的截面分位阈值
+HIGH_CUT = 0.5                           # forward_supply_risk ≥ 0.5 算高压顶
+LOO_MIN_PCT = 0.90                       # 剔除任一单名后仍要 ≥ 0.90
+MAIN_MIN_PCT = 0.95                      # 主判据
+
+TABLES = ["cause_snapshots_daily", "cis_standard_outcomes", "regime_daily",
+          "coin_supply_daily", "asset_mcap_daily", "ohlcv_daily_canonical"]
 
 
+# ── 只读 REST ─────────────────────────────────────────────────────────────────────────────────
 def _env() -> tuple[str, str]:
     url = os.environ.get("SUPABASE_URL")
     key = os.environ.get("SUPABASE_KEY")
@@ -101,31 +124,11 @@ def _rest_get(url: str, key: str, path: str, params: dict | None = None,
     req.add_header("Authorization", f"Bearer {key}")
     for k, v in (extra_headers or {}).items():
         req.add_header(k, v)
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.urlopen(req, timeout=180) as r:
         body = r.read().decode("utf-8")
         hdrs = {k.lower(): v for k, v in r.headers.items()}
     rows = json.loads(body) if body else []
     return (rows if isinstance(rows, list) else []), hdrs
-
-
-def fetch_all(url: str, key: str, table: str, params: dict | None = None,
-              page: int = 1000, order: str = "id.asc") -> list[dict]:
-    """分页读全表。**每页 ≤ 1000 行**,带 order=(主键),页与页之间不漂。"""
-    out: list[dict] = []
-    lo = 0
-    while True:
-        p = dict(params or {})
-        p["order"] = order
-        p["limit"] = str(page)
-        rows, _ = _rest_get(url, key, table, p, {"Range": f"{lo}-{lo + page - 1}",
-                                                 "Range-Unit": "items"})
-        if not rows:
-            break
-        out.extend(rows)
-        lo += len(rows)
-        if len(rows) < page:
-            break
-    return out
 
 
 def count_exact(url: str, key: str, table: str, params: dict | None = None) -> int | None:
@@ -140,164 +143,559 @@ def count_exact(url: str, key: str, table: str, params: dict | None = None) -> i
     return None
 
 
-def cmd_probe() -> None:
-    """探针:覆盖率 / 日期范围 / 每天的宇宙大小。"""
-    url, key = _env()
-    print(f"url_host={urllib.parse.urlparse(url).netloc} key_len={len(key)}")
-
-    def q(label, table, params=None, order="id.asc"):
-        n = count_exact(url, key, table, params)
-        rows, _ = _rest_get(url, key, table, dict(params or {}, limit="1", order=order))
-        print(f"{label}: n={n} sample={json.dumps(rows[0], ensure_ascii=False, default=str)[:220] if rows else None}")
-        return n
-
-    q("cause_snapshots_daily 全部", "cause_snapshots_daily")
-    q("  fsr>=0.5", "cause_snapshots_daily", {"forward_supply_risk": "gte.0.5"})
-    q("  fsr>=0.5 且 snapshot_date>=2026-07-15", "cause_snapshots_daily",
-      {"forward_supply_risk": "gte.0.5", "snapshot_date": "gte.2026-07-15"})
-    rows, _ = _rest_get(url, key, "cause_snapshots_daily",
-                        {"forward_supply_risk": "gte.0.5", "select": "symbol,snapshot_date,forward_supply_risk",
-                         "order": "snapshot_date.asc,symbol.asc", "limit": "1000"})
-    syms = sorted({r["symbol"] for r in rows})
-    print(f"  高压顶名字({len(syms)}): {syms}")
-    dates = sorted({r["snapshot_date"] for r in rows})
-    print(f"  高压顶出现的 snapshot_date 数={len(dates)} 首={dates[0] if dates else None} 末={dates[-1] if dates else None}")
-
-    q("cis_standard_outcomes 全部", "cis_standard_outcomes", None, "d.asc,symbol.asc")
-    q("  grp=crypto", "cis_standard_outcomes", {"grp": "eq.crypto"}, "d.asc,symbol.asc")
-    rows, _ = _rest_get(url, key, "cis_standard_outcomes",
-                        {"select": "symbol,d,asset_class,grp,provenance", "order": "d.asc", "limit": "3"})
-    print("  最早3行:", json.dumps(rows, ensure_ascii=False))
-    for day in ("2023-06-01", "2024-06-03", "2025-06-02", "2026-08-03"):
-        n = count_exact(url, key, "cis_standard_outcomes", {"d": f"eq.{day}", "grp": "eq.crypto"})
-        n2 = count_exact(url, key, "cis_standard_outcomes", {"d": f"eq.{day}"})
-        print(f"  {day}: crypto={n} all={n2}")
-
-    q("regime_daily 全部", "regime_daily", None, "d.asc")
-    rows, _ = _rest_get(url, key, "regime_daily", {"select": "d,regime_db", "order": "d.desc", "limit": "3"})
-    print("  最近3行:", json.dumps(rows, ensure_ascii=False))
-
-    q("coin_supply_daily 全部", "coin_supply_daily", None, "d.asc,coin_id.asc")
-    for day in ("2023-06-01", "2024-06-03", "2026-08-03", "2026-12-07"):
-        n = count_exact(url, key, "coin_supply_daily", {"d": f"eq.{day}"})
-        print(f"  {day}: n={n}")
-
-    q("asset_mcap_daily 全部", "asset_mcap_daily", None, "d.asc,symbol.asc")
-    for day in ("2023-06-01", "2026-08-03"):
-        n = count_exact(url, key, "asset_mcap_daily", {"d": f"eq.{day}"})
-        print(f"  {day}: n={n}")
-
-    q("ohlcv_daily_canonical 全部", "ohlcv_daily_canonical", None, "trade_date.asc,symbol.asc")
-    for day in ("2023-06-01", "2026-08-03"):
-        n = count_exact(url, key, "ohlcv_daily_canonical", {"trade_date": f"eq.{day}"})
-        print(f"  {day}: n={n}")
-    rows, _ = _rest_get(url, key, "ohlcv_daily_canonical",
-                        {"select": "symbol,asset_class,source", "asset_class": "eq.Crypto", "limit": "5"})
-    print("  crypto 样本:", json.dumps(rows, ensure_ascii=False))
+def fetch_paged(url: str, key: str, table: str, params: dict, order: str,
+                page: int = 1000) -> list[dict]:
+    """分页读全表。**每页 ≤ 1000 行**,带 order=(主键列),页与页之间不漂。"""
+    out: list[dict] = []
+    lo = 0
+    while True:
+        p = dict(params)
+        p["order"] = order
+        p["limit"] = str(page)
+        rows, _ = _rest_get(url, key, table, p,
+                            {"Range": f"{lo}-{lo + page - 1}", "Range-Unit": "items"})
+        if not rows:
+            break
+        out.extend(rows)
+        lo += len(rows)
+        if len(rows) < page:
+            break
+    return out
 
 
-def cmd_probe2() -> None:
-    """探针 2:日期边界 / 重复 / 宇宙口径。"""
-    url, key = _env()
+def cached(name: str, fn):
+    """产物落 Mac 数据根(不是 /tmp);已存在就复用。"""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    p = CACHE_DIR / f"{name}.json"
+    if p.exists():
+        return json.loads(p.read_text(encoding="utf-8"))
+    data = fn()
+    p.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
 
-    def one(table, params, order="id.asc"):
-        rows, _ = _rest_get(url, key, table, dict(params, limit="1", order=order))
-        return rows[0] if rows else None
 
-    def allrows(table, params, order=None, cap=1000):
-        p = dict(params, limit=str(cap))
-        if order:
-            p["order"] = order
-        rows, _ = _rest_get(url, key, table, p)
+# ── 数据装配 ───────────────────────────────────────────────────────────────────────────────────
+def load_data(url: str, key: str) -> dict:
+    cause = cached("cause", lambda: fetch_paged(
+        url, key, "cause_snapshots_daily",
+        {"select": "symbol,snapshot_date,forward_supply_risk"}, "snapshot_date.asc,symbol.asc"))
+    outcomes = cached("outcomes", lambda: fetch_paged(
+        url, key, "cis_standard_outcomes",
+        {"select": "symbol,d,a_ret,panel_fwd_30d", "grp": "eq.crypto", "d": f"gte.{PROXY_FROM}"},
+        "d.asc,symbol.asc"))
+    regime = cached("regime", lambda: fetch_paged(
+        url, key, "regime_daily", {"select": "d,regime_db"}, "d.asc"))
+    official = cached("official", lambda: fetch_paged(
+        url, key, "cis_official_daily",
+        {"select": "d,symbol", "asset_class": "eq.Crypto", "d": "gte.2026-08-01"}, "d.asc,symbol.asc"))
+    supply_raw = cached("coin_supply", lambda: fetch_paged(
+        url, key, "coin_supply_daily", {"select": "d,coin_id,circulating_supply"}, "d.asc,coin_id.asc"))
+
+    uni: dict[str, set[str]] = {}
+    for r in outcomes:
+        uni.setdefault(r["d"], set()).add(r["symbol"])
+    uni_from_outcomes = {d: set(v) for d, v in uni.items()}
+    official_by_day: dict[str, set[str]] = {}
+    for r in official:
+        official_by_day.setdefault(r["d"], set()).add(r["symbol"])
+    # 11-07 之后官方表接上;重叠日只做一致性核对
+    overlap = {d: (uni_from_outcomes[d], official_by_day[d]) for d in official_by_day
+               if d in uni_from_outcomes}
+    for d, syms in official_by_day.items():
+        if d > OUTCOMES_LAST:
+            uni.setdefault(d, set()).update(syms)
+
+    syms = sorted({s for v in uni.values() for s in v})
+    ohlcv = cached("ohlcv", lambda: fetch_paged(
+        url, key, "ohlcv_daily_canonical",
+        {"select": "trade_date,symbol,close", "asset_class": "eq.Crypto",
+         "source": "eq.binance_hist", "symbol": "in.(" + ",".join(syms) + ")",
+         "trade_date": f"gte.{PROXY_FROM}"}, "trade_date.asc,symbol.asc"))
+    mcap = cached("mcap", lambda: fetch_paged(
+        url, key, "asset_mcap_daily",
+        {"select": "d,symbol,price,mcap", "symbol": "in.(" + ",".join(syms) + ")",
+         "d": f"gte.{PROXY_FROM}"}, "symbol.asc,d.asc"))
+
+    px = pd.DataFrame([(r["trade_date"], r["symbol"], r["close"]) for r in ohlcv],
+                      columns=["d", "symbol", "close"])
+    if len(px):
+        px = px.pivot_table(index="d", columns="symbol", values="close", aggfunc="last")
+        px.index = pd.to_datetime(px.index)
+        px = px.sort_index()
+    else:
+        px = pd.DataFrame()
+
+    supply = pd.DataFrame([(r["d"], r["symbol"], r["mcap"] / r["price"]) for r in mcap
+                           if r.get("mcap") and r.get("price")],
+                          columns=["d", "symbol", "supply"])
+    if len(supply):
+        supply = supply.pivot_table(index="d", columns="symbol", values="supply", aggfunc="last")
+        supply.index = pd.to_datetime(supply.index)
+        supply = supply.sort_index()
+
+    return {
+        "cause": cause, "outcomes": outcomes, "regime": regime, "supply_raw": supply_raw,
+        "universe": {d: sorted(v) for d, v in uni.items()},
+        "universe_from_outcomes": {d: sorted(v) for d, v in uni_from_outcomes.items()},
+        "official_by_day": {d: sorted(v) for d, v in official_by_day.items()},
+        "overlap_check": {d: {"outcomes": sorted(a), "official": sorted(b),
+                              "only_outcomes": sorted(a - b), "only_official": sorted(b - a)}
+                          for d, (a, b) in overlap.items()},
+        "px": px, "supply": supply,
+        "n_px_rows": len(ohlcv), "n_mcap_rows": len(mcap),
+    }
+
+
+def snapshot_high(cause: list[dict]) -> tuple[dict[str, set[str]], dict[str, set[str]], list[str]]:
+    """快照日 → 高压顶名字(fsr ≥ 0.5) / 其余名字(fsr < 0.5)。返回 (high, low, 日期序)。"""
+    high: dict[str, set[str]] = {}
+    low: dict[str, set[str]] = {}
+    for r in cause:
+        fsr = r.get("forward_supply_risk")
+        d, s = r.get("snapshot_date"), r.get("symbol")
+        if d is None or s is None or fsr is None:
+            continue
+        (high if float(fsr) >= HIGH_CUT else low).setdefault(d, set()).add(s)
+    dates = sorted(set(high) | set(low))
+    return high, low, dates
+
+
+def universe_prev(universe: dict[str, list[str]], dates_sorted: list[str], d: str) -> list[str]:
+    """d−1 的宇宙(照生产 ①:市值口径 d−1)。"""
+    i = bisect.bisect_left(dates_sorted, d) - 1
+    if i < 0:
+        return []
+    return universe.get(dates_sorted[i], [])
+
+
+def build_mcap_prev(px: pd.DataFrame, universe: dict[str, list[str]],
+                    dates_sorted: list[str]) -> pd.DataFrame:
+    """把「d−1 的宇宙」写成 1.0 / NaN 的伪市值表 —— capped_weights(α=1, cap=1.0) 读出等权。"""
+    mc = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
+    for d in px.index:
+        prev = set(universe_prev(universe, dates_sorted, d.strftime("%Y-%m-%d")))
+        if not prev:
+            continue
+        for s in px.columns:
+            if s in prev:
+                mc.loc[d, s] = 1.0
+    return mc
+
+
+def core_orders(px: pd.DataFrame, mc: pd.DataFrame, days: list[pd.Timestamp],
+                start: pd.Timestamp) -> dict[pd.Timestamp, dict[str, float]]:
+    """与 `cis_tilt.random_tilt_null` 内部完全同构的底仓订单(周一 + 起点日)。"""
+    out: dict[pd.Timestamp, dict[str, float]] = {}
+    for d in days:
+        if not is_rebalance_day(d, start):
+            continue
+        row = px.loc[d]
+        m = mc.loc[d] if d in mc.index else None
+        avail = {}
+        for s in px.columns:
+            if pd.isna(row.get(s)):
+                continue
+            if m is None or pd.isna(m.get(s)):
+                continue
+            avail[s] = 1.0
+        if avail:
+            out[d] = capped_weights(avail, 1.0, cap=CAP)
+    return out
+
+
+def zs_from_signal(core: dict, signal: dict[pd.Timestamp, dict[str, float]]) -> dict:
+    zs = {}
+    for d, w in core.items():
+        sc = dict(signal.get(d) or {})
+        zs[d] = cis_z(sc, list(w))
+    return zs
+
+
+def nav_book(px: pd.DataFrame, orders: dict, days: list[pd.Timestamp], label: str = "t482"):
+    return run_nav(px, orders, cost_bps=COST_BPS, min_quoted_weight=MIN_QUOTED_WEIGHT,
+                   label=label, renormalize_to_quoted=False, days=days)
+
+
+def total_of(book: list[dict]) -> float:
+    return float(book[-1]["nav"] - 1.0) if book else 0.0
+
+
+def max_dd(book: list[dict]) -> float:
+    navs = np.array([b["nav"] for b in book], dtype=float)
+    if len(navs) == 0:
+        return 0.0
+    return float((navs / np.maximum.accumulate(navs) - 1.0).min())
+
+
+def regime_split(book_rows: list[dict], base_rows: list[dict], reg_of: dict) -> dict:
+    """按当日 regime 标签拆超额(各自复利)。"""
+    out: dict[str, dict] = {}
+    days = [b["d"] for b in book_rows]
+    for reg in sorted({reg_of.get(d) for d in days if reg_of.get(d)}):
+        idx = [i for i, d in enumerate(days) if reg_of.get(d) == reg]
+        if not idx:
+            continue
+        b = c = 1.0
+        for i in idx:
+            b *= (1 + book_rows[i]["ret"])
+            c *= (1 + base_rows[i]["ret"])
+        out[reg] = {"n_days": len(idx), "book_total": b - 1, "base_total": c - 1,
+                    "excess": (b - 1) - (c - 1)}
+    return out
+
+
+def null_draws(core: dict, zs: dict, px: pd.DataFrame, days: list[pd.Timestamp],
+               core_total: float, reg_of: dict | None = None, base_rows: list[dict] | None = None,
+               n: int = N_NULL, seed: int = SEED) -> tuple[np.ndarray, dict]:
+    """随机倾斜本底:同底、同力度(K=0.5)、同调仓日程与成本,只把当天的 z 在币之间打乱。
+    零分布用 apparatus.null_distribution;分位用 apparatus.percentile_of。"""
+    per_reg: dict[str, list[float]] = {}
+
+    def one(rng) -> float:
+        orders = {}
+        for d, w in core.items():
+            keys = list(zs[d])
+            vals = rng.permutation(np.array([zs[d][s] for s in keys], dtype=float))
+            orders[d] = tilted_weights(w, dict(zip(keys, vals.tolist())), cap=CAP)
+        rows = nav_book(px, orders, days, label="null")
+        ex = total_of(rows) - core_total
+        if reg_of is not None and base_rows is not None:
+            for reg, v in regime_split(rows, base_rows, reg_of).items():
+                per_reg.setdefault(reg, []).append(v["excess"])
+        return ex
+
+    draws = null_distribution(one, n, seed)
+    return draws, {reg: np.array(v) for reg, v in per_reg.items()}
+
+
+# ── ① 描述层 ──────────────────────────────────────────────────────────────────────────────────
+def describe_layer(data: dict, high: dict[str, set[str]], low: dict[str, set[str]],
+                   window: tuple[str, str]) -> dict:
+    out_by = {(r["d"], r["symbol"]): r for r in data["outcomes"]}
+    universe = data["universe"]
+    days = sorted(d for d in universe if window[0] <= d <= window[1])
+
+    def group(names_by_day: dict[str, set[str]], restrict_universe: bool) -> list[dict]:
+        rows = []
+        for d in days:
+            names = set(names_by_day.get(d, set()))
+            if restrict_universe:
+                names &= set(universe.get(d, []))
+            for s in sorted(names):
+                r = out_by.get((d, s))
+                if not r or r.get("a_ret") is None or r.get("panel_fwd_30d") is None:
+                    continue
+                rows.append({"d": d, "symbol": s, "a_ret": float(r["a_ret"]),
+                             "panel": float(r["panel_fwd_30d"]),
+                             "excess": float(r["a_ret"]) - float(r["panel_fwd_30d"])})
         return rows
 
-    # Q1 cis_standard_outcomes 的日期边界
-    print("Q1 outcomes 最早日:", one("cis_standard_outcomes", {"grp": "eq.crypto", "select": "d,symbol"},
-                                    "d.asc,symbol.asc"))
-    print("Q1 outcomes 最新日:", one("cis_standard_outcomes", {"grp": "eq.crypto", "select": "d,symbol"},
-                                    "d.desc,symbol.asc"))
-    for day in ("2026-11-05", "2026-11-06", "2026-11-08", "2026-11-09"):
-        print(f"   {day}: crypto n={count_exact(url, key, 'cis_standard_outcomes', {'d': f'eq.{day}', 'grp': 'eq.crypto'})}")
+    high_rows = group(high, True)
+    low_rows = group(low, True)
+    per_name: dict[str, list[float]] = {}
+    for r in high_rows:
+        per_name.setdefault(r["symbol"], []).append(r["excess"])
 
-    # Q2 coin_supply_daily 边界
-    print("Q2 supply 最早:", one("coin_supply_daily", {"select": "d,coin_id,circulating_supply"}, "d.asc,coin_id.asc"))
-    print("Q2 supply 最新:", one("coin_supply_daily", {"select": "d,coin_id,circulating_supply"}, "d.desc,coin_id.asc"))
-    print("Q2 supply distinct coin_id (2026-12-07) =",
-          len({r["coin_id"] for r in allrows("coin_supply_daily", {"select": "coin_id", "d": "eq.2026-12-07"},
-                                             order="coin_id.asc")}))
-    print("Q2 supply 2026-12-07 行数:", count_exact(url, key, "coin_supply_daily", {"d": "eq.2026-12-07"}))
+    def stats(rows: list[dict]) -> dict:
+        if not rows:
+            return {"n_rows": 0}
+        ex = np.array([r["excess"] for r in rows], dtype=float)
+        return {"n_rows": len(rows), "mean_excess": float(ex.mean()),
+                "median_excess": float(np.median(ex)), "share_underperform": float((ex < 0).mean()),
+                "share_outperform": float((ex > 0).mean()),
+                "n_days": len({r["d"] for r in rows})}
 
-    # Q3 asset_mcap_daily 重复 / 来源
-    print("Q3 mcap 2026-08-03 行数:", count_exact(url, key, "asset_mcap_daily", {"d": "eq.2026-08-03"}))
-    print("Q3 mcap 2026-08-03 distinct symbol:",
-          len({r["symbol"] for r in allrows("asset_mcap_daily", {"d": "eq.2026-08-03", "select": "symbol,source"},
-                                            order="symbol.asc")}))
-    print("Q3 mcap BTC 2026-08-03:", allrows("asset_mcap_daily",
-                                          {"d": "eq.2026-08-03", "symbol": "eq.BTC", "select": "symbol,coin_id,price,mcap,source"}))
-
-    # Q4 ohlcv canonical 去重
-    print("Q4 ohlcv BTC 2026-08-03:", allrows("ohlcv_daily_canonical",
-                                          {"trade_date": "eq.2026-08-03", "symbol": "eq.BTC", "select": "symbol,close,source,asset_class"}))
-    print("Q4 ohlcv crypto distinct symbol 2026-08-03:",
-          len({r["symbol"] for r in allrows("ohlcv_daily_canonical",
-                                            {"trade_date": "eq.2026-08-03", "asset_class": "eq.Crypto", "select": "symbol"})}))
-    print("Q4 ohlcv APT 2026-08-03:", allrows("ohlcv_daily_canonical",
-                                          {"trade_date": "eq.2026-08-03", "symbol": "eq.APT", "select": "symbol,close,source"}))
-
-    # Q5 宇宙口径:等权 a_ret 是否等于 panel_fwd_30d
-    for day in ("2026-08-03", "2026-09-01"):
-        rows = allrows("cis_standard_outcomes", {"d": f"eq.{day}", "grp": "eq.crypto",
-                                                "select": "symbol,a_ret,panel_fwd_30d,alpha,b_ret,asset_class"})
-        vals = [r["a_ret"] for r in rows if r["a_ret"] is not None]
-        pv = {r["panel_fwd_30d"] for r in rows}
-        print(f"Q5 {day}: n={len(rows)} 等权 a_ret={sum(vals)/len(vals):.6f} panel_fwd_30d={pv}")
-
-    # Q6 高压顶 5 名在 outcomes 里的覆盖
-    for sym in ("APT", "HYPE", "ONDO", "OP", "SUI"):
-        n = count_exact(url, key, "cis_standard_outcomes", {"symbol": f"eq.{sym}", "grp": "eq.crypto"})
-        print(f"Q6 {sym}: outcomes crypto 行数={n}")
+    per_name_stats = {s: {"n": len(v), "mean_excess": float(np.mean(v)),
+                           "median_excess": float(np.median(v)),
+                           "share_underperform": float(np.mean(np.array(v) < 0))}
+                       for s, v in sorted(per_name.items())}
+    loo = {}
+    for s in sorted(per_name):
+        rest = [r["excess"] for r in high_rows if r["symbol"] != s]
+        loo[s] = {"mean_excess_without": float(np.mean(rest)) if rest else None,
+                  "n_rows_without": len(rest)}
+    name_mean = float(np.mean([v["mean_excess"] for v in per_name_stats.values()])) if per_name_stats else None
+    return {
+        "window": list(window), "n_days": len(days),
+        "high": stats(high_rows), "low": stats(low_rows),
+        "high_per_name": per_name_stats,
+        "high_effective_n_names": len(per_name_stats),
+        "high_name_weighted_mean": name_mean,
+        "high_leave_one_out": loo,
+        "high_rows_sample": high_rows[:3],
+    }
 
 
-def cmd_probe3() -> None:
-    """探针 3:情景文件能用的机读变量(state_daily / macro_daily / ohlcv_daily)。"""
+# ── ②③⑤ 账本层 ───────────────────────────────────────────────────────────────────────────────
+def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, set[str]],
+               snap_dates: list[str], window: tuple[str, str], label: str,
+               signal_override: dict | None = None, n_null: int = N_NULL, seed: int = SEED,
+               do_null: bool = True) -> dict:
+    universe = data["universe"]
+    uni_dates = sorted(universe)
+    reg_of = {r["d"]: r.get("regime_db") for r in data["regime"]}
+    start_ts, end_ts = pd.Timestamp(window[0]), pd.Timestamp(window[1])
+    days = [d for d in px.index if start_ts <= d <= end_ts]
+    if not days:
+        return {"window": list(window), "error": "窗口内没有价格"}
+    core = core_orders(px, mc, days, start_ts)
+
+    # 信号:再平衡日 d 用 d−1 的快照(生产口径:lag 1)
+    signal: dict[pd.Timestamp, dict[str, float]] = {}
+    for d in core:
+        i = bisect.bisect_left(snap_dates, d.strftime("%Y-%m-%d")) - 1
+        hs = set(high.get(snap_dates[i], set())) if i >= 0 else set()
+        if signal_override is not None:
+            hs = set(signal_override.get(d, set()))
+        signal[d] = {s: (0.0 if s in hs else 1.0) for s in core[d]}
+    zs = zs_from_signal(core, signal)
+    book_orders = {d: tilted_weights(w, zs[d], cap=CAP) for d, w in core.items()}
+    base_rows = nav_book(px, core, days, label="base")
+    book_rows = nav_book(px, book_orders, days, label="tilt")
+    base_total, book_total = total_of(base_rows), total_of(book_rows)
+    excess = book_total - base_total
+
+    mult = {}
+    for d in sorted(core)[:1]:
+        hi = [s for s in core[d] if signal[d][s] == 0.0]
+        lo = [s for s in core[d] if signal[d][s] != 0.0]
+        if hi and lo:
+            mh = min(tilted_weights(core[d], {s: zs[d][s] for s in core[d]}, cap=CAP)[s] / core[d][s]
+                     for s in hi)
+            ml = max(tilted_weights(core[d], {s: zs[d][s] for s in core[d]}, cap=CAP)[s] / core[d][s]
+                     for s in lo)
+            mult = {"high_min_ratio": mh, "low_max_ratio": ml, "high_over_low": mh / ml,
+                    "n_high": len(hi), "n_low": len(lo)}
+    # 字面减半一档敏感性(同一本底,自己写权重;不做分位判定)
+    literal_orders = {}
+    for d, w in core.items():
+        hs = {s for s in w if signal[d][s] == 0.0}
+        raw = {s: (v * 0.5 if s in hs else v) for s, v in w.items()}
+        tot = sum(raw.values())
+        literal_orders[d] = {s: v / tot for s, v in raw.items()}
+    literal_rows = nav_book(px, literal_orders, days, label="tilt_literal")
+
+    res = {
+        "window": list(window), "n_days": len(days), "n_rebal": len(core),
+        "rebal_days": [d.strftime("%Y-%m-%d") for d in sorted(core)],
+        "base_total": base_total, "book_total": book_total, "excess": excess,
+        "excess_rel": (1 + book_total) / (1 + base_total) - 1 if base_total > -1 else None,
+        "base_maxdd": max_dd(base_rows), "book_maxdd": max_dd(book_rows),
+        "literal_half_book_total": total_of(literal_rows),
+        "literal_half_excess": total_of(literal_rows) - base_total,
+        "literal_half_maxdd": max_dd(literal_rows),
+        "multiplier": mult,
+        "regime_split": regime_split(book_rows, base_rows, reg_of),
+        "n_universe_mean": float(np.mean([len(universe.get(d.strftime("%Y-%m-%d"), []))
+                                          for d in days])) if universe else None,
+    }
+    if do_null:
+        draws, per_reg = null_draws(core, zs, px, days, base_total, reg_of, base_rows,
+                                    n=n_null, seed=seed)
+        res["null"] = {
+            "n": int(len(draws)), "seed": seed,
+            "pct": percentile_of(excess, draws),
+            "p05": float(np.percentile(draws, 5)), "p50": float(np.percentile(draws, 50)),
+            "p95": float(np.percentile(draws, 95)),
+            "mean": float(draws.mean()),
+            "production_random_tilt_null": random_tilt_null(
+                px, mc, {d: {s: signal[d][s] for s in core[d]} for d in core},
+                start=start_ts, end=end_ts, mode="cis", n=n_null, seed=seed),
+        }
+        rp = res["null"]["production_random_tilt_null"]
+        res["null"]["production_pct"] = rp.get("pct_vs_random")
+        res["null"]["production_actual_excess"] = rp.get("actual_excess")
+        res["null"]["match_excess"] = abs((rp.get("actual_excess") or 0) - excess) < 1e-6
+        res["null"]["regime_pct"] = {
+            reg: percentile_of(res["regime_split"][reg]["excess"], arr)
+            for reg, arr in per_reg.items() if reg in res["regime_split"]}
+    return res
+
+
+# ── ④ 代理 ───────────────────────────────────────────────────────────────────────────────────
+def proxy_signal_sets(supply: pd.DataFrame, universe: dict[str, list[str]],
+                      days: list[pd.Timestamp], uni_dates: list[str]) -> dict:
+    """d−1 的 30 日流通量增速(隐含供给 mcap÷price)的截面 75 分位以上 = 「压顶」代理。"""
+    if supply is None or len(supply) == 0:
+        return {}
+    s = supply.copy()
+    s.index = pd.to_datetime(s.index)
+    daily = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D")).ffill()
+    growth = (daily / daily.shift(30) - 1.0)
+    out: dict[pd.Timestamp, set[str]] = {}
+    for d in days:
+        i = bisect.bisect_left(uni_dates, d.strftime("%Y-%m-%d")) - 1
+        if i < 0:
+            continue
+        prev = set(universe.get(uni_dates[i], []))
+        t = d - pd.Timedelta(days=1)
+        if t not in growth.index:
+            continue
+        row = growth.loc[t]
+        vals = {sym: float(row[sym]) for sym in prev
+                if sym in row.index and pd.notna(row[sym]) and np.isfinite(float(row[sym]))}
+        if len(vals) < 4:
+            continue
+        cut = float(np.percentile(list(vals.values()), PROXY_Q * 100))
+        out[d] = {sym for sym, v in vals.items() if v >= cut}
+    return out
+
+
+# ── 命令 ─────────────────────────────────────────────────────────────────────────────────────
+def cmd_selftest() -> None:
+    print("== T-482 selftest ==")
+    src = Path(__file__).read_text(encoding="utf-8")
+    for bad in ("supabase_upsert", "requests.post", "method=\"POST\"", "'POST'", '"POST"',
+                "DELETE FROM", "INSERT INTO"):
+        assert bad not in src, f"脚本里有写库动作 {bad}"
+    print("  只读:脚本里没有写库调用 ✓")
+
+    import numpy as np  # noqa: F401
+    rng = np.random.default_rng(3)
+    syms = ["AAA", "BBB", "CCC", "DDD", "EEE"]
+    days = pd.date_range("2026-07-13", "2026-07-26", freq="D")
+    px = pd.DataFrame({s: 100 * (1 + 0.01 * i) * (1 + rng.normal(0, 0.01, len(days)))
+                       for i, s in enumerate(syms)}, index=days)
+    mc = pd.DataFrame(1.0, index=days, columns=syms)
+    signal = {d: {s: (0.0 if s == "CCC" else 1.0) for s in syms} for d in days}
+    core = core_orders(px, mc, list(days), days[0])
+    zs = zs_from_signal(core, signal)
+    orders = {d: tilted_weights(w, zs[d], cap=CAP) for d, w in core.items()}
+    base_rows = nav_book(px, core, list(days), label="base")
+    book_rows = nav_book(px, orders, list(days), label="tilt")
+    core_total, book_total = total_of(base_rows), total_of(book_rows)
+    prod = random_tilt_null(px, mc, signal, start=days[0], end=days[-1], mode="cis", n=20, seed=7)
+    assert abs(prod["core_total"] - core_total) < 1e-9, (prod["core_total"], core_total)
+    assert abs(prod["actual_excess"] - (book_total - core_total)) < 1e-9, "生产尺子与本脚本的账不一致"
+    print(f"  生产 random_tilt_null 与本脚本逐位一致 ✓(core={core_total:.6f}, excess={book_total - core_total:.6f})")
+
+    w = capped_weights({s: 1.0 for s in syms}, 1.0, cap=CAP)
+    assert abs(sum(w.values()) - 1.0) < 1e-12 and max(abs(v - 0.2) for v in w.values()) < 1e-12, "等权底不对"
+    print("  等权底(伪市值 1.0 → capped_weights α=1 cap=1.0)✓")
+
+    draws = null_distribution(lambda r: float(r.random()), 50, seed=1)
+    p = percentile_of(0.9, draws)
+    assert p is not None and 0.0 <= p <= 1.0
+    print(f"  apparatus.null_distribution / percentile_of 可用 ✓(p={p:.3f})")
+
     url, key = _env()
+    rows = fetch_paged(url, key, "cause_snapshots_daily",
+                       {"select": "symbol,snapshot_date,forward_supply_risk"},
+                       "snapshot_date.asc,symbol.asc")
+    n = count_exact(url, key, "cause_snapshots_daily")
+    assert len(rows) == n, f"分页读漏行:{len(rows)} vs {n}"
+    print(f"  分页读全表核对通过 ✓(cause_snapshots_daily {n} 行)")
+    print("== selftest 通过 ==")
 
-    def try_table(t, params=None, order=None):
-        p = dict(params or {}, limit="20")
-        if order:
-            p["order"] = order
-        try:
-            rows, _ = _rest_get(url, key, t, p)
-            return rows
-        except urllib.error.HTTPError as e:
-            print(f"  {t}: HTTP {e.code}")
-            return None
 
-    print("state_daily 样本:", json.dumps(try_table("state_daily", {"entity": "eq.panel"}, "d.desc"), ensure_ascii=False)[:1500])
-    print("macro_daily 样本:", json.dumps(try_table("macro_daily", {}, "d.desc"), ensure_ascii=False)[:800])
-    rows = try_table("state_daily", {"select": "feature", "entity": "eq.panel", "limit": "200"})
-    if rows:
-        print("panel features:", sorted({r["feature"] for r in rows})[:60])
-    rows = try_table("macro_daily", {"select": "series", "limit": "200"})
-    if rows:
-        print("macro series:", sorted({r["series"] for r in rows})[:60])
-    print("ohlcv_daily APT:", json.dumps(try_table("ohlcv_daily", {"symbol": "eq.APT", "source": "eq.binance_hist"}, "d.desc"), ensure_ascii=False)[:400])
+def cmd_run() -> None:
+    url, key = _env()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    data = load_data(url, key)
+    px, mc = data["px"], None
+    high, low, snap_dates = snapshot_high(data["cause"])
+    universe = data["universe"]
+    uni_dates = sorted(universe)
+    mc = build_mcap_prev(px, universe, uni_dates)
+
+    res: dict = {"meta": {
+        "task": "T-482", "lane": "lane-a", "code_ref": "T-482 v1 (lane-a)",
+        "ran_at": datetime.now(timezone.utc).isoformat(),
+        "main_window": list(MAIN), "full_window": list(FULL),
+        "n_null": N_NULL, "seed": SEED, "K": K, "cap": CAP,
+        "px_rows": int(px.shape[0]), "px_cols": int(px.shape[1]),
+        "px_first": str(px.index.min().date()) if len(px) else None,
+        "px_last": str(px.index.max().date()) if len(px) else None,
+        "universe_days": len(universe),
+        "universe_size_mean": float(np.mean([len(v) for v in universe.values()])),
+        "n_cause_rows": len(data["cause"]), "n_outcome_rows": len(data["outcomes"]),
+        "snapshot_dates": len(snap_dates),
+        "overlap_check": {d: v for d, v in list(data["overlap_check"].items())[:6]},
+        "high_names": sorted({s for v in high.values() for s in v}),
+        "supply_rows": int(data["n_mcap_rows"]),
+    }}
+
+    res["describe_main"] = describe_layer(data, high, low, MAIN)
+    res["describe_full"] = describe_layer(data, high, low, FULL)
+
+    res["tilt_main"] = book_layer(data, px, mc, high, snap_dates, MAIN, "main")
+    res["tilt_full"] = book_layer(data, px, mc, high, snap_dates, FULL, "full")
+
+    # 剔除任一高压顶名的稳健性(主窗口)
+    loo = {}
+    for s in res["meta"]["high_names"]:
+        h2 = {d: (v - {s}) for d, v in high.items()}
+        loo[s] = book_layer(data, px, mc, h2, snap_dates, MAIN, f"loo_{s}", n_null=N_NULL,
+                            seed=SEED + 7)
+    res["leave_one_out"] = loo
+
+    # ④ 代理(更长窗口;按卡不可执行的原文口径单列)
+    proxy_days = [d for d in px.index if pd.Timestamp(PROXY_FROM) <= d <= pd.Timestamp(FULL[1])]
+    psets = proxy_signal_sets(data["supply"], universe, proxy_days, uni_dates)
+    if psets:
+        pstart = min(psets).strftime("%Y-%m-%d")
+        res["proxy"] = book_layer(data, px, mc, high, snap_dates, (pstart, FULL[1]), "proxy",
+                                  signal_override=psets, n_null=N_NULL, seed=SEED)
+        res["proxy"]["signal_rule"] = (f"流通量 30 日增速(隐含供给 mcap÷price,只用 d−1 及以前)的"
+                                       f"面板内 {PROXY_Q:.0%} 分位以上")
+        res["proxy"]["n_flagged_mean"] = float(np.mean([len(v) for v in psets.values()]))
+        res["proxy"]["proxy_start"] = pstart
+    else:
+        res["proxy"] = {"error": "代理信号算不出来"}
+
+    # 卡片原文的 ④ 口径:coin_supply_daily 的覆盖
+    sup = data["supply_raw"]
+    sdates = sorted({r["d"] for r in sup}) if sup else []
+    res["coin_supply_coverage"] = {"n_rows": len(sup), "n_dates": len(sdates),
+                                   "first": sdates[0] if sdates else None,
+                                   "last": sdates[-1] if sdates else None,
+                                   "note": "30 日增速需要 30 天历史 ⇒ 该口径最多 3 个信号日,按卡不可执行"}
+
+    RESULTS_MAC.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(json.dumps(res.get("tilt_main", {}).get("null", {}), ensure_ascii=False)[:600])
+    print("产物:", RESULTS_MAC)
+
+
+def cmd_merge() -> None:
+    res = json.loads(RESULTS_MAC.read_text(encoding="utf-8"))
+    RESULTS_REPO.write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("写入:", RESULTS_REPO)
+    tm = res.get("tilt_main", {})
+    tf = res.get("tilt_full", {})
+    d = res.get("describe_main", {})
+    print(json.dumps({
+        "describe_high": d.get("high"), "describe_low": d.get("low"),
+        "per_name": d.get("high_per_name"),
+        "main": {k: tm.get(k) for k in ("base_total", "book_total", "excess", "base_maxdd",
+                                        "book_maxdd", "literal_half_excess", "multiplier")},
+        "main_null": {k: tm.get("null", {}).get(k) for k in ("pct", "p05", "p50", "p95",
+                                                             "production_pct", "match_excess")},
+        "full": {k: tf.get(k) for k in ("base_total", "book_total", "excess", "book_maxdd")},
+        "full_null": {k: tf.get("null", {}).get(k) for k in ("pct", "production_pct")},
+        "loo": {s: {"excess": v.get("excess"), "pct": v.get("null", {}).get("pct")}
+                for s, v in res.get("leave_one_out", {}).items()},
+        "regime_split": tm.get("regime_split"),
+        "regime_pct": tm.get("null", {}).get("regime_pct"),
+        "proxy": {k: res.get("proxy", {}).get(k) for k in
+                  ("base_total", "book_total", "excess", "book_maxdd", "pct", "production_pct",
+                   "n_flagged_mean", "proxy_start")},
+        "coin_supply": res.get("coin_supply_coverage"),
+    }, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":
-    cmd = sys.argv[1] if len(sys.argv) > 1 else "--probe"
-    if cmd == "--probe":
-        cmd_probe()
-    elif cmd == "--probe2":
-        cmd_probe2()
-    elif cmd == "--probe3":
-        cmd_probe3()
-    elif cmd == "--selftest":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "--selftest"
+    if cmd == "--selftest":
         cmd_selftest()
     elif cmd == "--run":
         cmd_run()
     elif cmd == "--merge":
         cmd_merge()
+    elif cmd == "--probe":
+        url, key = _env()
+        for t in TABLES:
+            n = count_exact(url, key, t)
+            print(f"{t}: n={n}")
     else:
         print(f"未知参数 {cmd}", file=sys.stderr)
         sys.exit(2)
