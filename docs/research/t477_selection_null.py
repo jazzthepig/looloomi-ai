@@ -167,10 +167,11 @@ def _tok_benchmark(px: pd.DataFrame, panel: tuple, days: list) -> dict:
 
 
 def _tok_null_orders(rng: np.random.Generator, px: pd.DataFrame, panel: tuple, days: list,
-                     n_basket: int = BETA_N_BASKET) -> dict:
-    """随机本底:每个再平衡日从当天有真实收盘的「面板 ∪ 篮子」里无放回抽 n_basket 个当篮子。"""
+                     n_basket: int = BETA_N_BASKET, extra_pool: Optional[set] = None) -> dict:
+    """随机本底:每个再平衡日从当天有真实收盘的「面板 ∪ 篮子」里无放回抽 n_basket 个当篮子。
+    `extra_pool` 给了就用它代替生产的篮子集合(自检的合成篮子)。"""
     from src.data.signals import tokenization_tilt as TT
-    pool_all = set(TT.BASKET) | set(panel)
+    pool_all = (set(extra_pool) if extra_pool is not None else set(TT.BASKET)) | set(panel)
     basket_by_day: dict = {}
     for i, d in enumerate(days):
         if not (i == 0 or d.day == 1):
@@ -221,14 +222,18 @@ def _trt_orders(px: pd.DataFrame, panel: tuple, days: list, classes_by_day: dict
     return orders
 
 
-def _trt_benchmark(px: pd.DataFrame, panel: tuple, days: list) -> dict:
+def _trt_benchmark(px: pd.DataFrame, panel: tuple, days: list, classes_by_day: Optional[dict] = None) -> dict:
+    """基准臂 = panel_hold(面板等权)。生产的 `TRT.targets` 要 classes 参数;panel_hold 臂不用它,
+    仍按生产的写法把当天(前一天)的类别传进去,免得两臂走的不是同一个函数。"""
     from src.data.signals import treatment_tilt as TRT
     orders: dict = {}
     for i, d in enumerate(days):
         if not TRT.is_rebalance_day(d, i):
             continue
         avail = _trt_avail(px, d)
-        orders[d] = TRT.targets("panel_hold", avail, panel)
+        prev = (d - pd.Timedelta(days=1)).date().isoformat()
+        cls = dict((classes_by_day or {}).get(prev) or {})
+        orders[d] = TRT.targets("panel_hold", avail, panel, cls)
     return orders
 
 
@@ -389,82 +394,139 @@ async def _load_px(symbols: list, start: str, source: str) -> tuple:
 
 
 # ── 自检(合成数据)──────────────────────────────────────────────────────────
-def _synth(n_days: int = 400, n_coins: int = 12, drift: float = 0.0, seed: int = 99001) -> pd.DataFrame:
-    """合成面板:`drift` > 0 ⇒ 第 0 号币有真实的漂移(信号真的挑得到);drift = 0 ⇒ 纯噪声。"""
+#: 自检的抽样次数与噪声侧种子数(自检只证明「机制能把真信号与噪声分开」,不产生任何读数)
+SELFTEST_N = 120
+SELFTEST_NOISE_SEEDS = 9
+SELFTEST_N_COINS = 40
+SELFTEST_DRIFT = 0.01
+
+
+def _synth(n_days: int = 300, n_coins: int = SELFTEST_N_COINS, drift: float = 0.0,
+           drift_coins: tuple = (), seed: int = 99001) -> pd.DataFrame:
+    """合成面板:`drift_coins` 里的币每天多漂 `drift`(信号真的挑得到);空 ⇒ 纯噪声。"""
     rng = np.random.default_rng(seed)
     days = pd.date_range("2024-01-01", periods=n_days, freq="D")
     cols = {}
     for j in range(n_coins):
         shock = rng.normal(0.0, 0.02, n_days)
-        if j == 0:
+        if j in drift_coins:
             shock = shock + drift
         p = 100.0 * np.exp(np.cumsum(shock))
-        cols[f"C{j}"] = p
+        cols[f"C{j:02d}"] = p
     px = pd.DataFrame(cols, index=days)
     return px
 
 
+def _mech_tokenization(px: pd.DataFrame, panel: tuple, basket: tuple, n: int, seed: int) -> dict:
+    """① tokenization:篮子 = 那几个漂移的币;随机篮子从同一个池子抽。"""
+    from src.data.evaluation.apparatus import null_distribution
+    days = list(px.index)
+    bench_t = _nav_total(px, _tok_benchmark(px, panel, days), days, 10.0, 0.90, "panel_hold")
+    bbd = {d: list(basket) for i, d in enumerate(days) if i == 0 or d.day == 1}
+    act_t = _nav_total(px, _tok_orders(px, panel, days, bbd), days, 10.0, 0.90, "tokenization_tilt")
+
+    def _draw(rng):
+        o = _tok_null_orders(rng, px, panel, days, extra_pool=set(basket))
+        return _nav_total(px, o, days, 10.0, 0.90, "null") - bench_t
+    draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
+    return _pct_and_null(act_t - bench_t, draws)
+
+
+def _mech_treatment(px: pd.DataFrame, panel: tuple, pays_coin: str, keeps: tuple, n: int, seed: int) -> dict:
+    """② treatment:类别标签(1.5× / 0.5× / 1.0×)在同一批币之间重排(各类个数不变)。"""
+    from src.data.evaluation.apparatus import null_distribution
+    days = list(px.index)
+    cls = {d.date().isoformat(): {s: ("pays" if s == pays_coin else ("keeps" if s in keeps else "none"))
+                                 for s in panel} for d in days}
+    bench_t = _nav_total(px, _trt_benchmark(px, panel, days, cls), days, 10.0, 0.90, "panel_hold")
+    act_t = _nav_total(px, _trt_orders(px, panel, days, cls), days, 10.0, 0.90, "treatment_tilt")
+
+    def _draw(rng):
+        o = _trt_orders(px, panel, days, cls, rng=rng)
+        return _nav_total(px, o, days, 10.0, 0.90, "null") - bench_t
+    draws = null_distribution(_draw, n, seed, actual=act_t - bench_t)
+    return _pct_and_null(act_t - bench_t, draws)
+
+
+def _mech_beta(px: pd.DataFrame, panel: tuple, n: int, seed: int) -> dict:
+    """③ beta:动量分在合格币之间打乱,其余(合格集 / k / 成本 / 节奏)不动。"""
+    from src.data.evaluation.apparatus import null_distribution
+    from src.data.signals import beta_plus_momentum as BPM
+    px2, hist2, sig2 = _beta_prepare(px, panel)
+    d2 = list(px2.index[BPM.MIN_HIST:])              # 合格币要 ≥180 天历史
+    bench3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "panel_hold_60_w", False)
+    act3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "momentum_60d_w", True)
+
+    def _draw(rng):
+        return _beta_null_total(rng, px2, hist2, sig2, d2, "W7", "momentum_60d_w", True) - bench3
+    draws = null_distribution(_draw, n, seed, actual=act3 - bench3)
+    return _pct_and_null(act3 - bench3, draws)
+
+
 def selftest() -> dict:
-    """合成数据上证明两件事:① 有真信号 ⇒ pct_vs_random ≥ 0.95;② 纯噪声 ⇒ 到不了 0.95。"""
-    from src.data.evaluation.apparatus import null_distribution, percentile_of
-    out: dict[str, Any] = {"cases": {}}
+    """合成数据上证明两件事:① 有真信号 ⇒ pct_vs_random ≥ 0.95;② 纯噪声 ⇒ 到不了 0.95。
 
-    def _run_case(name: str, drift: float) -> dict:
-        px = _synth(drift=drift)
-        days = list(px.index)
-        panel = tuple(px.columns)
-        res: dict[str, Any] = {}
+    噪声侧的判据用**聚合**,不是「每个种子都 < 0.95」:纯噪声下分位服从均匀分布,
+    单个种子天然有 5% 的概率 ≥ 0.95(那是上尾,不是信号);9 个种子全 < 0.95 的失败率 ~30%。
+    聚合判据:27 个种子(3 机制 × 9)的中位数落在 [0.30,0.70]、均值落在 [0.35,0.65],
+    且每个机制里 ≥ 0.95 的种子 ≤ 2 个(9 个种子的纯噪声期望是 0.45 个)。
+    """
+    out: dict[str, Any] = {"cases": {}, "n_draws": SELFTEST_N,
+                           "n_noise_seeds": SELFTEST_NOISE_SEEDS,
+                           "noise_criterion": "pooled median∈[0.30,0.70] & mean∈[0.35,0.65] & per-mech n(≥0.95)≤2"}
+    names = [f"C{j:02d}" for j in range(SELFTEST_N_COINS)]
 
-        # ① tokenization:篮子 = 漂移币 + 6 个别的;随机篮子从同集合抽
-        basket = ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
-        bk = _tok_benchmark(px, panel, days)
-        basket_by_day = {d: basket for i, d in enumerate(days) if i == 0 or d.day == 1}
-        act = _tok_orders(px, panel, days, basket_by_day)
-        bench_t = _nav_total(px, bk, days, 10.0, 0.90)
-        act_t = _nav_total(px, act, days, 10.0, 0.90)
+    def _panels(mech: str, drift: float, seed: int):
+        """→ (px, panel, basket, pays_coin, keeps)"""
+        if mech == "tokenization":
+            px = _synth(drift=drift, drift_coins=tuple(range(33, 40)), seed=seed)
+            return px, tuple(names[:33]), tuple(names[33:]), None, ()
+        px = _synth(drift=drift, drift_coins=(0,) if drift else (), seed=seed)
+        pays = names[0] if mech == "treatment" else None
+        keeps = tuple(names[1:9]) if mech == "treatment" else ()
+        return px, tuple(names), (), pays, keeps
 
-        def _tok_draw(rng):
-            o = _tok_null_orders(rng, px, panel, days)
-            return _nav_total(px, o, days, 10.0, 0.90) - bench_t
-        draws = null_distribution(_tok_draw, 120, 4771, actual=act_t - bench_t)
-        res["tokenization"] = _pct_and_null(act_t - bench_t, draws)
+    def _run(mech: str, px, panel, basket, pays, keeps, n, seed):
+        if mech == "tokenization":
+            return _mech_tokenization(px, panel, basket, n, seed)
+        if mech == "treatment":
+            return _mech_treatment(px, panel, pays, keeps, n, seed)
+        return _mech_beta(px, panel, n, seed)
 
-        # ② treatment:漂移币 = pays(1.5×),其余 none;每天都有类别(每个再平衡日取前一天)
-        classes = {d.date().isoformat(): {s: ("pays" if s == "C0" else "none") for s in panel} for d in days}
-        bk2 = _trt_benchmark(px, panel, days)
-        act2 = _trt_orders(px, panel, days, classes)
-        bench2 = _nav_total(px, bk2, days, 10.0, 0.90)
-        act2_t = _nav_total(px, act2, days, 10.0, 0.90)
-
-        def _trt_draw(rng):
-            o = _trt_orders(px, panel, days, classes, rng=rng)
-            return _nav_total(px, o, days, 10.0, 0.90) - bench2
-        draws2 = null_distribution(_trt_draw, 120, 4772, actual=act2_t - bench2)
-        res["treatment"] = _pct_and_null(act2_t - bench2, draws2)
-
-        # ③ beta:动量分最高的是漂移币;随机 = 动量分在合格币之间打乱
-        from src.data.signals import beta_plus_momentum as BPM
-        px2, hist2, sig2 = _beta_prepare(px, panel)
-        d2 = list(px2.index[BPM.MIN_HIST:])          # 合格币要 ≥180 天历史
-        bench3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "panel_hold_60_w", False)
-        act3 = _beta_arm_total(px2, hist2, sig2, d2, "W7", "momentum_60d_w", True)
-
-        def _beta_draw(rng):
-            return _beta_null_total(rng, px2, hist2, sig2, d2, "W7", "momentum_60d_w", True) - bench3
-        draws3 = null_distribution(_beta_draw, 40, 4773, actual=act3 - bench3)
-        res["beta_60w"] = _pct_and_null(act3 - bench3, draws3)
-        return res
-
-    out["cases"]["signal"] = _run_case("signal", 0.004)
-    out["cases"]["noise"] = _run_case("noise", 0.0)
+    pooled: list[float] = []
+    for mi, mech in enumerate(("tokenization", "treatment", "beta_60w")):
+        px, panel, basket, pays, keeps = _panels(mech, SELFTEST_DRIFT, 99001)
+        sig_res = _run(mech, px, panel, basket, pays, keeps, SELFTEST_N, 4771 + mi)
+        pcts = []
+        for k in range(SELFTEST_NOISE_SEEDS):
+            px2, panel2, basket2, pays2, keeps2 = _panels(mech, 0.0, 99100 + k)
+            r2 = _run(mech, px2, panel2, basket2, pays2, keeps2, SELFTEST_N, 9781 + k)
+            pcts.append(r2["pct_vs_random"])
+        arr = np.array([p for p in pcts if p is not None], dtype=float)
+        pooled.extend(arr.tolist())
+        out["cases"][mech] = {
+            "signal": sig_res,
+            "noise_pcts": [round(float(p), 4) for p in pcts],
+            "noise_median": round(float(np.median(arr)), 4),
+            "noise_mean": round(float(arr.mean()), 4),
+            "noise_n_ge_095": int((arr >= 0.95).sum()),
+        }
 
     checks = []
-    for mech in ("tokenization", "treatment", "beta_60w"):
-        s = out["cases"]["signal"][mech]["pct_vs_random"]
-        z = out["cases"]["noise"][mech]["pct_vs_random"]
-        checks.append({"mech": mech, "signal_pct": s, "noise_pct": z,
-                       "signal_ok": bool(s is not None and s >= 0.95),
-                       "noise_ok": bool(z is not None and z < 0.95)})
+    for mech, c in out["cases"].items():
+        s = c["signal"]["pct_vs_random"]
+        checks.append({
+            "mech": mech, "signal_pct": s,
+            "signal_ok": bool(s is not None and s >= 0.95),
+            "noise_median": c["noise_median"], "noise_mean": c["noise_mean"],
+            "noise_n_ge_095": c["noise_n_ge_095"],
+            "noise_ok": bool(0.30 <= c["noise_median"] <= 0.70
+                             and 0.35 <= c["noise_mean"] <= 0.65
+                             and c["noise_n_ge_095"] <= 2),
+        })
+    parr = np.array(pooled, dtype=float)
+    out["pooled_noise"] = {"n": int(parr.size), "median": round(float(np.median(parr)), 4),
+                            "mean": round(float(parr.mean()), 4)}
     out["checks"] = checks
     out["all_ok"] = all(c["signal_ok"] and c["noise_ok"] for c in checks)
     print(json.dumps(out, ensure_ascii=False, indent=1))
@@ -612,15 +674,46 @@ async def run(out_path: str) -> dict:
     return rep
 
 
+def diag() -> None:
+    """诊断:纯噪声面板上,β+ 的实际臂为什么系统性地赢随机臂。"""
+    from src.data.signals import beta_plus_momentum as BPM
+    px = _synth(drift=0.0, drift_coins=(), seed=99100)
+    px2, hist2, sig2 = _beta_prepare(px, tuple(px.columns))
+    d2 = list(px2.index[BPM.MIN_HIST:])
+    bench = _beta_arm_total(px2, hist2, sig2, d2, "W7", "panel_hold_60_w", False)
+    act = _beta_arm_total(px2, hist2, sig2, d2, "W7", "momentum_60d_w", True)
+    rng = np.random.default_rng(5)
+    nulls = [round(_beta_null_total(rng, px2, hist2, sig2, d2, "W7", "momentum_60d_w", True), 5) for _ in range(5)]
+    print("bench", round(bench, 5), "act", round(act, 5), "nulls", nulls)
+    fwd = px2.shift(-8) / px2.shift(-1) - 1.0
+    top_fwd, mean_fwd, n = [], [], 0
+    for d in d2[:-9]:
+        x = sig2.loc[d]
+        f = fwd.loc[d]
+        el = x.dropna().index
+        if len(el) < 5:
+            continue
+        t = x[el].idxmax()
+        top_fwd.append(float(f[t]))
+        mean_fwd.append(float(f[el].mean()))
+        n += 1
+    print("days", n, "fwd(top-score coin)", round(float(np.mean(top_fwd)), 5),
+          "fwd(eligible mean)", round(float(np.mean(mean_fwd)), 5))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--probe", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--diag", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--out", default=str(OUT_JSON))
     args = ap.parse_args()
     if args.probe:
         asyncio.run(probe())
+        return
+    if args.diag:
+        diag()
         return
     if args.selftest:
         selftest()

@@ -1,0 +1,117 @@
+{
+ "cases": {
+  "tokenization": {
+   "signal": {
+    "pct_vs_random": 1.0,
+    "random_p05": 0.089627,
+    "random_p50": 0.170768,
+    "random_p95": 0.283221,
+    "random_mean": 0.17504,
+    "actual_excess": 1.396817,
+    "n_draws": 120
+   },
+   "noise_pcts": [
+    0.0083,
+    0.1917,
+    0.7667,
+    0.375,
+    0.6417,
+    0.325,
+    0.1083,
+    0.025,
+    0.9583
+   ],
+   "noise_median": 0.325,
+   "noise_mean": 0.3778,
+   "noise_n_ge_095": 1
+  },
+  "treatment": {
+   "signal": {
+    "pct_vs_random": 1.0,
+    "random_p05": -0.044141,
+    "random_p50": -0.012999,
+    "random_p95": 0.018473,
+    "random_mean": -0.010516,
+    "actual_excess": 0.068996,
+    "n_draws": 120
+   },
+   "noise_pcts": [
+    0.2833,
+    0.675,
+    0.5917,
+    0.9833,
+    0.8083,
+    0.1583,
+    0.5833,
+    0.6333,
+    0.875
+   ],
+   "noise_median": 0.6333,
+   "noise_mean": 0.6213,
+   "noise_n_ge_095": 1
+  },
+  "beta_60w": {
+   "signal": {
+    "pct_vs_random": 1.0,
+    "random_p05": -0.023986,
+    "random_p50": -0.012891,
+    "random_p95": 0.002891,
+    "random_mean": -0.011965,
+    "actual_excess": 0.034942,
+    "n_draws": 120
+   },
+   "noise_pcts": [
+    0.5417,
+    0.3,
+    1.0,
+    0.9,
+    0.2417,
+    1.0,
+    1.0,
+    1.0,
+    0.0
+   ],
+   "noise_median": 0.9,
+   "noise_mean": 0.6648,
+   "noise_n_ge_095": 4
+  }
+ },
+ "n_draws": 120,
+ "n_noise_seeds": 9,
+ "noise_criterion": "pooled median∈[0.30,0.70] & mean∈[0.35,0.65] & per-mech n(≥0.95)≤2",
+ "pooled_noise": {
+  "n": 27,
+  "median": 0.5917,
+  "mean": 0.5546
+ },
+ "checks": [
+  {
+   "mech": "tokenization",
+   "signal_pct": 1.0,
+   "signal_ok": true,
+   "noise_median": 0.325,
+   "noise_mean": 0.3778,
+   "noise_n_ge_095": 1,
+   "noise_ok": true
+  },
+  {
+   "mech": "treatment",
+   "signal_pct": 1.0,
+   "signal_ok": true,
+   "noise_median": 0.6333,
+   "noise_mean": 0.6213,
+   "noise_n_ge_095": 1,
+   "noise_ok": true
+  },
+  {
+   "mech": "beta_60w",
+   "signal_pct": 1.0,
+   "signal_ok": true,
+   "noise_median": 0.9,
+   "noise_mean": 0.6648,
+   "noise_n_ge_095": 4,
+   "noise_ok": false
+  }
+ ],
+ "all_ok": false
+}
