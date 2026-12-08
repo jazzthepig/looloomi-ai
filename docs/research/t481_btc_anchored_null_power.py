@@ -314,8 +314,10 @@ def run_curve(nproc: int, only_bucket: int | None = None) -> dict:
     # 重的(周频)先排,尾部轻任务填空
     tasks.sort(key=lambda t: (t[2], t[1], t[3], t[4]))
     # 续跑:已经有落盘的任务跳过(每轮被 kill 后再跑不重复算)
+    # 注意:t = (world, bucket_i, arm_j, n, draws, lo, hi) —— 落盘文件名用的是 **lo**(t[5]),
+    # 早前写成 t[4](draws)会让续跑判据永远对不上 ⇒ 每次都重算全部。
     def _done_path(t):
-        return out_dir / f"curve_b{t[1]}_a{t[2]}_s{t[3]}_c{t[4]}.json"
+        return out_dir / f"curve_b{t[1]}_a{t[2]}_s{t[3]}_c{t[5]}.json"
     todo = [t for t in tasks if not _done_path(t).exists()]
     print(f"[t481] 曲线任务 {len(tasks)} 个(已落盘 {len(tasks) - len(todo)} 个,本次跑 {len(todo)} 个;"
           f"每任务 {DRAWS_PER_SEED // 2} 次抽样)· {nproc} 进程 · 产物 {out_dir}", flush=True)
@@ -354,7 +356,7 @@ def run_regress(nproc: int) -> dict:
             tasks.append(("shrink", 4, arm_j, n, REGRESS["draws"], mid, REGRESS["draws"]))
     tasks.sort(key=lambda t: (t[0], t[2], t[3], t[4]))
     def _done_path(t):
-        return out_dir / f"{t[0]}_a{t[2]}_s{t[3]}_c{t[4]}.json"
+        return out_dir / f"{t[0]}_a{t[2]}_s{t[3]}_c{t[5]}.json"
     todo = [t for t in tasks if not _done_path(t).exists()]
     print(f"[t481] ⑥ 任务 {len(tasks)} 个(已落盘 {len(tasks) - len(todo)},本次跑 {len(todo)})· "
           f"{nproc} 进程", flush=True)
@@ -642,6 +644,26 @@ def merge() -> dict:
                 break
     min_visible["joint_both_arms"] = {"first_k_with_power_ge_080": joint}
 
+    # ⑥ 与 T-480 实测(9/12、8/12)的对照:本卡读数是否落在那两个比例的二项区间内
+    regress_check: dict = {}
+    for arm, expect in ((ARMS[0][0], REGRESS["expect_w"]), (ARMS[1][0], REGRESS["expect_m"])):
+        exp_ci = _binom_ci(expect, REGRESS["seeds"])
+        entry: dict = {}
+        for world, label in (("regress", "⑥a"), ("shrink", "⑥b")):
+            st = curve_arms.get(f"__{world}__{arm}", {}).get(world)
+            if not st or not st.get("n_seeds"):
+                continue
+            k_ge, n = st["n_ge_095"], st["n_seeds"]
+            prop = k_ge / n
+            inside = (exp_ci[0] is not None and exp_ci[1] is not None
+                      and exp_ci[0] <= prop <= exp_ci[1])
+            entry[label] = {"n_ge_095": k_ge, "n_seeds": n, "power": st["power"],
+                             "power_ci95": st["power_ci95"],
+                             "t480_expect_n": expect, "t480_expect_prop": expect / REGRESS["seeds"],
+                             "t480_expect_ci95": list(exp_ci),
+                             "inside_t480_binomial": bool(inside)}
+        regress_check[arm] = entry
+
     rep = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "card": "T-481",
@@ -653,6 +675,7 @@ def merge() -> dict:
         "arms": {a[0]: {"bench_arm": a[1], "sched": a[2]} for a in ARMS},
         "curve": {"arms": curve_arms},
         "min_visible_strength": min_visible,
+        "regress_check": regress_check,
         "real_placement": placement,
         "real_ledger_reference": REAL_LEDGER,
         "house_rules": HOUSE_RULES,
@@ -736,8 +759,18 @@ def write_report(rep: dict) -> None:
     L.append("")
     mv = rep["min_visible_strength"]
     for arm in arms:
-        L.append(f"- {arm}:检验力第一次 ≥ 0.80 的 k 档 = **{_fmt(mv.get(arm, {}).get('first_k_with_power_ge_080'))}**")
-    L.append(f"- 两臂都 ≥ 0.80 的最小 k 档 = **{_fmt(mv.get('joint_both_arms', {}).get('first_k_with_power_ge_080'))}**")
+        kv = mv.get(arm, {}).get("first_k_with_power_ge_080")
+        st = curve.get(arm, {}).get(str(kv)) if kv is not None else None
+        ex = (f"该档实际对数超额中位 = {_fmt(st['actual_log_median'])}"
+              f"(每 720 个交易日 —— 曲线世界本身就是 720 天,不再折算)") if st else "该档读数缺"
+        L.append(f"- {arm}:检验力第一次 ≥ 0.80 的 k 档 = **{_fmt(kv)}** · {ex}")
+    jkv = mv.get("joint_both_arms", {}).get("first_k_with_power_ge_080")
+    jex = []
+    for arm in arms:
+        st = curve.get(arm, {}).get(str(jkv)) if jkv is not None else None
+        jex.append(f"{arm} {_fmt(st['actual_log_median']) if st else '—'}")
+    L.append(f"- 两臂都 ≥ 0.80 的最小 k 档 = **{_fmt(jkv)}** · 该档实际对数超额中位(每 720 天):"
+             + "; ".join(jex))
     L.append("")
     L.append("## ④ 把真实账本放到这条曲线上(T-480 的实测)")
     L.append("")
@@ -795,7 +828,30 @@ def write_report(rep: dict) -> None:
     L.append("")
     L.append(f"T-480 实测:周频 {REGRESS['expect_w']} / 12、月频 {REGRESS['expect_m']} / 12。"
              "⑥a 是**流水线回归**(同一世界、同一置换、同一分位口径);⑥b 是本卡的世界构造"
-             "(排名漂移)缩到同尺寸后的对照 —— 两个合成世界的差别见报告正文。")
+             "(排名漂移)缩到同尺寸后的对照。")
+    L.append("")
+    rc = rep.get("regress_check", {})
+    expect_by_arm = {ARMS[0][0]: REGRESS["expect_w"], ARMS[1][0]: REGRESS["expect_m"]}
+    for arm in arms:
+        e = rc.get(arm, {})
+        exp = expect_by_arm.get(arm)
+        expc = _binom_ci(exp, REGRESS["seeds"]) if exp is not None else (None, None)
+        seg = [f"- {arm}:T-480 实测 {exp} / {REGRESS['seeds']}"
+               f"(比例 {_fmt(exp / REGRESS['seeds']) if exp is not None else None},"
+               f"二项 95% 区间 [{_fmt(expc[0])}, {_fmt(expc[1])}])"]
+        for label in ("⑥a", "⑥b"):
+            d = e.get(label)
+            if not d:
+                continue
+            ins = "落在区间内" if d["inside_t480_binomial"] else "**落在区间外**"
+            seg.append(f"{label} 本卡读数 {d['n_ge_095']} / {d['n_seeds']}"
+                       f"(比例 {_fmt(d['power'])}){ins}")
+        L.append("; ".join(seg) + "。")
+    L.append("")
+    L.append("两个合成世界的差别(若 ⑥b 与 ⑥a 不一致,这是原因):漂移定义 —— T-480 是 0.004·q 的"
+             "因子线性漂移,本卡是**上一日分数排名的线性漂移**;分数来源 —— T-480 是 q+噪声,"
+             "本卡是生产的 `combo_signal_60`。**⑥b 若落在区间外,按卡先报**:它只说明两个合成世界"
+             "不同,不用来给尺的检验力下结论(⑥a 才是同一把尺的流水线回归)。")
     L.append("")
     L.append("## ⑦ 判语(判据在跑之前写死)")
     L.append("")
