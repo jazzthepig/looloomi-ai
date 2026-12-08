@@ -1,0 +1,56 @@
+{
+  "author": "lane-a",
+  "entries": [
+    {
+      "id": "T-482-1",
+      "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
+      "statement": "APT(高压顶名单之一)的日收盘价在 2027-01-15 仍高于 2026-08-03 的收盘 0.575",
+      "variable": "close:APT",
+      "op": "gt",
+      "lo": 0.575,
+      "prob": 0.45,
+      "horizon_d": "2027-01-15",
+      "note": "阈值 0.575 = ohlcv_daily_canonical(binance_hist)2026-08-03 的实测收盘;若「未来解锁压顶 ⇒ 后续跑输」成立,这个价位应被跌破。"
+    },
+    {
+      "id": "T-482-2",
+      "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
+      "statement": "APT 的日收盘价在 2027-01-31 低于 2026-08-03 的收盘 0.575",
+      "variable": "close:APT",
+      "op": "lt",
+      "lo": 0.575,
+      "prob": 0.55,
+      "horizon_d": "2027-01-31",
+      "note": "结算日与 T-482-1 不同(不是互补对);同一个 8 月初价位、两条方向相反的读数,合起来给出 APT 相对 8 月初的漂移。"
+    },
+    {
+      "id": "T-482-3",
+      "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
+      "statement": "BTC 的日收盘价在 2027-01-15 高于 2026-08-03 的收盘 63520",
+      "variable": "close:BTC",
+      "op": "gt",
+      "lo": 63520,
+      "prob": 0.55,
+      "horizon_d": "2027-01-15",
+      "note": "面板锚(BTC 是 crypto 组的 bench);阈值 63520 = ohlcv_daily_canonical 2026-08-03 实测收盘。"
+    },
+    {
+      "id": "T-482-4",
+      "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
+      "statement": "2027-01-15 读 cause_snapshots_daily 时,forward_supply_risk ≥ 0.5 的名单里仍然有 APT 与 ONDO",
+      "variable": "manual",
+      "prob": 0.75,
+      "horizon_d": "2027-01-15",
+      "note": "人工结算:解锁日程在未来 ⇒ 名单大概率不变;2026-07-15 → 2026-12-08 的 138 天里这组名单一次都没变过(实测)。"
+    },
+    {
+      "id": "T-482-5",
+      "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
+      "statement": "2027-01-15 读 cause_snapshots_daily 时,HYPE 已不在 forward_supply_risk ≥ 0.5 的名单里",
+      "variable": "manual",
+      "prob": 0.35,
+      "horizon_d": "2027-01-15",
+      "note": "人工结算:HYPE 是唯一反向的高压顶名(回购抵消解锁,forward_supply_risk = 1.0);回购继续压 float 就继续在名单里,解锁过去就掉出来。"
+    }
+  ]
+}
