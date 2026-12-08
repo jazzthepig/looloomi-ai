@@ -609,6 +609,13 @@ async def proof_books():
     alloc = {r["book"]: {"weight": r["weight"], "d": r["d"]} for r in arows if r["d"] == last_d}
     asof = pd.Timestamp(core.dropna().index.max())
     rows = proof_rows(list(BOOKS), navs, core, alloc, asof)
+    try:                                                      # S-975:② 倾斜对随机倾斜的分位;读不到只少这一项
+        from src.data.accounting.proof import attach_vs_random
+        sel = await _read_all("selection_null_weekly", {"select": "*", "d": f"gte.{(now.date() - timedelta(days=21)).isoformat()}",
+                                                        "order": "d.desc"})
+        rows = attach_vs_random(rows, sel)
+    except Exception as e:  # noqa: BLE001
+        _logger.warning("[proof] selection null unreadable: %s", e)
     # T-112:World50 / 龙头腿 / 灵活组合 —— 另一条产品线,各自的基准,不进配置层;读不到只影响这一段
     try:
         from src.data.accounting.other_lines import HOW_TO_READ_OTHER, load_other_navs, other_line_rows

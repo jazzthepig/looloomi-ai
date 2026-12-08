@@ -69,7 +69,10 @@ from src.data.signals.core_cap import (CORE_SINCE, COST_BPS, MCAP_MAX_AGE_DAYS, 
                                        capped_weights, panel_universe)
 
 TABLE = "cis_tilt_daily"
-WRITES_TABLES = (TABLE,)
+WRITES_TABLES = (TABLE, "selection_null_weekly")
+WRITES_COLUMNS = {"selection_null_weekly": ("d", "book", "window", "pct_vs_random", "random_p05", "random_p50", "random_p95",
+                                            "actual_excess", "core_total", "book_total", "n", "n_rebal", "window_start",
+                                            "window_end", "code_ref", "computed_at")}
 ARM = "cis_a1"
 #: T-088:① 不设上限后,② 在新 ① 上的臂(起点 = core_cap.CORE_SINCE)
 ARM_U = "cis_a1_u"
@@ -315,6 +318,100 @@ def random_z_pct(px: pd.DataFrame, mcap_prev: pd.DataFrame,
             "n": int(n), "n_rebal_days": int(len(cis_at))}
 
 
+# ── S-975:随机倾斜本底(T-069 第一次接线)——「会不会挑」的尺 ─────────────────────────────────────────────
+#: 同一个 K、同一个 ① 底、同一个每周一再平衡、同一个成本,只把**同一天**的信号值在币之间随机重排(fund:只在山寨之间)。
+#: 实测(倾斜 − ①)总收益差在随机分布里的分位 = pct_vs_random。回放 ≥ 0.95 ⇒ 截面信息在模拟里过了随机本底(台账 S-975)。
+SELECTION_TABLE = "selection_null_weekly"
+SELECTION_CODE_REF = "S-975 random tilt null v1 (day's signal shuffled across names; same K, base, Monday schedule, cost)"
+SELECTION_N = {"replay": 200, "forward": 500}
+SELECTION_SEED = {ARM_U: 975, FUND_ARM: 976}
+SELECTION_EVERY_D = 7
+
+
+def random_tilt_null(px: pd.DataFrame, mcap_prev: pd.DataFrame, signal_at: Mapping[pd.Timestamp, Mapping[str, float]], *,
+                     start: pd.Timestamp, end: pd.Timestamp, mode: str = "cis", n: int = 200,
+                     seed: int = 975) -> dict[str, Any]:
+    """纯函数(S-975)。`signal_at`:再平衡日 → {币: 当时的信号值}(cis = 原始 CIS;fund = 7 日平均资金费)。
+    底 = capped_weights(市值(d−1), α=1, cap=1.0)(与 ① cap_a1_u 同一函数);倾斜与随机都用同一个 tilted_weights / pinned_tilt。
+    只打乱截面(同一天谁高谁低),不在日之间打乱时序。窗口里少于 2 天 ⇒ 全部 None(读不到,不是 0)。"""
+    from src.data.accounting.nav_kernel import run_nav
+    px = px.sort_index()
+    days = [d for d in px.index if start <= d <= end]
+    empty = {"pct_vs_random": None, "random_p05": None, "random_p50": None, "random_p95": None, "actual_excess": None,
+             "core_total": None, "book_total": None, "n": 0, "n_rebal": 0,
+             "window": [str(start.date()), str(end.date())]}
+    if len(days) < 2 or days[0] != start:
+        return empty
+    core_orders: dict[pd.Timestamp, dict[str, float]] = {}
+    for d in days:
+        if not is_rebalance_day(d, start):
+            continue
+        row_px = px.loc[d]
+        mc = mcap_prev.loc[d] if d in mcap_prev.index else pd.Series(dtype=float)
+        avail = {s: mc.get(s) for s in px.columns if pd.notna(row_px.get(s)) and pd.notna(mc.get(s))}
+        if avail:
+            core_orders[d] = capped_weights(avail, 1.0, cap=ARM_CAP_U)
+    if not core_orders:
+        return empty
+
+    def _total(orders: Mapping[pd.Timestamp, Mapping[str, float]]) -> float:
+        book = run_nav(px, orders, cost_bps=COST_BPS, min_quoted_weight=MIN_QUOTED_WEIGHT, label="null",
+                       renormalize_to_quoted=False, days=days)
+        return float(book[-1]["nav"] - 1.0) if book else 0.0
+
+    def _tilt(w: Mapping[str, float], z: Mapping[str, float]) -> dict[str, float]:
+        return pinned_tilt(w, z) if mode == "fund" else tilted_weights(w, z, cap=ARM_CAP_U)
+
+    zs: dict[pd.Timestamp, dict[str, float]] = {}
+    for d, w in core_orders.items():
+        sc = dict(signal_at.get(d) or {})
+        zs[d] = funding_z(sc, [s for s in w if s not in FUND_PINNED]) if mode == "fund" else cis_z(sc, list(w))
+    core_total = _total(core_orders)
+    book_total = _total({d: _tilt(core_orders[d], zs[d]) for d in core_orders})
+    actual = book_total - core_total
+    rng = np.random.default_rng(seed)
+    draws = np.empty(n)
+    for i in range(n):
+        orders = {}
+        for d, w in core_orders.items():
+            keys = list(zs[d])
+            vals = rng.permutation(np.array([zs[d][s] for s in keys], dtype=float))
+            orders[d] = _tilt(w, dict(zip(keys, vals.tolist())))
+        draws[i] = _total(orders) - core_total
+    return {"pct_vs_random": round(float((draws < actual).mean()), 4),
+            "random_p05": round(float(np.percentile(draws, 5)), 6), "random_p50": round(float(np.percentile(draws, 50)), 6),
+            "random_p95": round(float(np.percentile(draws, 95)), 6), "actual_excess": round(actual, 6),
+            "core_total": round(core_total, 6), "book_total": round(book_total, 6), "n": int(n), "n_rebal": len(core_orders),
+            "window": [str(days[0].date()), str(days[-1].date())]}
+
+
+async def _selection_null_weekly(px: pd.DataFrame, mc: pd.DataFrame, target: pd.Timestamp,
+                                 jobs: list[tuple[str, str, str, pd.Timestamp, Mapping]]) -> dict[str, Any]:
+    """每 SELECTION_EVERY_D 天一次:jobs = [(arm, window, mode, start, signal_at)];这一周已经写过的 (arm, window) 跳过。
+    打乱在线程里跑(回放 200 次 × ~0.1 秒),不占事件循环。"""
+    from src.api.store import supabase_upsert_table
+    from src.data.style.header import _read_all
+    since = (target - pd.Timedelta(days=SELECTION_EVERY_D - 1)).date().isoformat()
+    have = await _read_all(SELECTION_TABLE, {"select": "book,window", "d": f"gte.{since}"})
+    done = {(r["book"], r["window"]) for r in have}
+    rows = []
+    for arm, window, mode, start, sig in jobs:
+        if (arm, window) in done or start > target:
+            continue
+        res = await asyncio.to_thread(random_tilt_null, px, mc, sig, start=start, end=target, mode=mode,
+                                      n=SELECTION_N[window], seed=SELECTION_SEED[arm])
+        rows.append({"d": target.date().isoformat(), "book": arm, "window": window, "pct_vs_random": res["pct_vs_random"],
+                     "random_p05": res["random_p05"], "random_p50": res["random_p50"], "random_p95": res["random_p95"],
+                     "actual_excess": res["actual_excess"], "core_total": res["core_total"], "book_total": res["book_total"],
+                     "n": res["n"], "n_rebal": res["n_rebal"], "window_start": res["window"][0], "window_end": res["window"][1],
+                     "code_ref": SELECTION_CODE_REF, "computed_at": datetime.now(timezone.utc).isoformat()})
+    if not rows:
+        return {"ok": True, "written": 0, "why": "这一周已写过"}
+    w = await supabase_upsert_table("selection_null_weekly", rows, on_conflict="d,book,window")
+    return {"ok": bool(w.ok), "written": len(rows) if w.ok else 0, "why": None if w.ok else (w.why or "")[:160],
+            "pct": {f"{r['book']}:{r['window']}": r["pct_vs_random"] for r in rows}}
+
+
 async def _cis_at(rebal_days: list[pd.Timestamp], symbols: list[str]) -> dict[pd.Timestamp, dict[str, float]]:
     """每个再平衡日:各币 recorded_at ≤ d 收盘的最近一条 raw_cis_score,且不早于 d − CIS_MAX_AGE_DAYS。读不到抛异常。"""
     from src.data.style.header import _read_all
@@ -441,6 +538,15 @@ async def run_once() -> dict[str, Any]:
     w = await write_locked(TABLE, rows, key="arm", on_conflict="d,arm")
     if not w["ok"]:
         return {"ok": False, "refused": False, "written": w["written"], "reason": f"写入失败:{w['why']}"}
+    # S-975:每周一次的随机倾斜本底(同一份价格 / 市值 / 信号);失败不影响账本本身
+    try:
+        jobs = [(ARM_U, "forward", "cis", INCEPTION_U, cis_u), (ARM_U, "replay", "cis", REPLAY_START, cis_r),
+                (FUND_ARM, "replay", "fund", REPLAY_START, fund_r)]
+        if rows_f:
+            jobs.append((FUND_ARM, "forward", "fund", FUND_INCEPTION, fund_f))
+        sel = await _selection_null_weekly(px, mc, target, jobs)
+    except Exception as e:  # noqa: BLE001
+        sel = {"ok": False, "why": f"{type(e).__name__}: {str(e)[:160]}"}
     arms = sorted({r["arm"] for r in rows})
     last_arms = {a: next((r for r in rows if r["d"] == target.date().isoformat() and r["arm"] == a), {}) for a in arms}
     return {"ok": True, "refused": False, "written": w["written"], "lock": w["lock"], "reason": f"重算至 {target.date()} ({len(arms)} 臂)",
@@ -450,4 +556,4 @@ async def run_once() -> dict[str, Any]:
                                     len(cis_u.get(rebal_u[-1], {})) if a == ARM_U else
                                     len(fund_r.get(rebal_r[-1], {})) if a in (FUND_ARM, FUND_REPLAY_ARM) else
                                     len(cis_r.get(rebal_r[-1], {})) for a in arms},
-            "stale_in_source": stale}
+            "stale_in_source": stale, "selection_null": sel}

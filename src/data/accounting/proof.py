@@ -103,4 +103,35 @@ HOW_TO_READ = {
                   "owner's own call). Their ruler is how much drawdown they cut and how long they stay under water, against "
                   "holding the core over the same days: max_dd vs core_max_dd, dd_cut (positive = shallower), uw_days vs "
                   "core_uw_days. They never take capital from the core automatically; acting on them is a human decision.",
+    "vs_random": "Tilt books with a cross-sectional signal only (ledger S-975). Where the book's excess over the core sits among "
+                 "random tilts of the same strength on the same base, schedule and cost, with each rebalance day's signal "
+                 "shuffled across the names (200 replays from 2023, 500 over the forward window). pct_vs_random 0.95 or more on "
+                 "the replay = the signal's cross-section beat random picking in simulation; the forward figure is descriptive "
+                 "while there are few rebalances. random_p50 / random_p95 = the random tilts' excess. It separates picking well "
+                 "from merely leaning away from the core's largest name.",
 }
+
+#: 证据面的账本 id → selection_null_weekly 里的账本(S-975;只有带截面信号的倾斜账本)
+VS_RANDOM_BOOK = {"cis_tilt": "cis_a1_u"}
+
+
+def attach_vs_random(rows: list[dict], sel_rows: list[Mapping]) -> list[dict]:
+    """纯函数。每本有本底的账本挂上最近一次的 {replay, forward}(读不到 ⇒ 不挂,不是 0)。其余行原样。"""
+    latest: dict[tuple[str, str], Mapping] = {}
+    for r in sel_rows or []:
+        k = (str(r.get("book")), str(r.get("window")))
+        if k not in latest or str(r.get("d")) > str(latest[k].get("d")):
+            latest[k] = r
+    out = []
+    for row in rows:
+        book = VS_RANDOM_BOOK.get(row.get("id"))
+        got = {w: latest.get((book, w)) for w in ("replay", "forward")} if book else {}
+        if got and any(got.values()):
+            row = {**row, "vs_random": {w: ({"pct_vs_random": g.get("pct_vs_random"), "random_p50": g.get("random_p50"),
+                                             "random_p95": g.get("random_p95"), "actual_excess": g.get("actual_excess"),
+                                             "n": g.get("n"), "n_rebal": g.get("n_rebal"),
+                                             "window": [str(g.get("window_start"))[:10], str(g.get("window_end"))[:10]],
+                                             "as_of": str(g.get("d"))[:10]} if g else None)
+                                        for w, g in got.items()}}
+        out.append(row)
+    return out
