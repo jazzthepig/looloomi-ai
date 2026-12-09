@@ -7,6 +7,22 @@ import pytest
 
 from src.data.evaluation import scenario_ledger as sl
 
+
+@pytest.fixture(autouse=True)
+def _tests_read_their_own_files_and_never_write_the_ledger(monkeypatch):
+    """S-987(12-09)。`run_once()` 不带 root ⇒ 读仓库里真的情景文件,把每个文件里还没入账的条目交给
+    `supabase_insert_table`。两个只测结算的用例没接假写入:每跑一次门,对生产库的 scenario_ledger 发 758 次真的 POST
+    (门里没有写钥匙,全是 401;每次约 0.45 秒 ⇒ 355 秒,整道门里最大的一段)。
+    这里定默认:不带 root 读不到仓库文件;写台账被拒。测入账 / 作废 / 人工结算的用例照旧自己给 root、自己接假写入。"""
+    import src.api.store as store
+    for name in ("repo_files", "settlement_files", "void_files"):
+        real = getattr(sl, name)
+        monkeypatch.setattr(sl, name, lambda root=None, _real=real: _real(root) if root else [])
+
+    async def refuse(table, rows, *a, **k):
+        return type("R", (), {"ok": False, "why": "测试里不写台账"})()
+    monkeypatch.setattr(store, "supabase_insert_table", refuse)
+
 TODAY = dt.date(2026, 11, 2)
 
 
@@ -408,3 +424,48 @@ def test_a_voided_entry_is_never_settled_never_calibrated_and_never_open(monkeyp
     r = asyncio.run(sl.run_once(dt.datetime(2026, 11, 10, 1, 0, tzinfo=dt.timezone.utc)))
     assert r["scored"] == 0 and up == [], "作废的条目不被自动结算覆盖"
     assert r["voids"]["voided"] == 0
+
+
+def test_a_scoring_run_in_a_test_reads_no_repo_file_and_sends_no_write(monkeypatch):
+    """S-987 的性质:测试里的 `run_once` ① 不读仓库里的情景 / 作废 / 结算文件(三个都报 0 个文件);② 写台账的函数一次都不被调到真的
+    (这里换成会记账的假函数,结算一条到期命题的整个过程里它被调 0 次);③ 给了 root 的读照常工作(守卫没把被测的东西也关掉)。"""
+    import json
+    import src.api.store as store
+    import src.data.style.header as hdr
+    inserts, up = [], []
+
+    async def read_all(t, params):
+        if t == sl.TABLE:
+            return [{"id": "E53", "variable": "close:BTC", "op": "between", "lo": 74000, "hi": 86000, "prob": 0.7,
+                     "horizon_d": "2026-11-09"}]
+        if t == sl.SCORES:
+            return []
+        if t == "ohlcv_daily":
+            return [{"close": 80123.0}] if params["source"] == "eq.binance_hist" else []
+        raise AssertionError(t)
+
+    async def ins(table, rows, *a, **k):
+        inserts.append((table, len(rows)))
+        return type("R", (), {"ok": True, "why": ""})()
+
+    async def ups(t, rows, on_conflict):
+        up.extend(rows)
+        return True
+    monkeypatch.setattr(hdr, "_read_all", read_all)
+    monkeypatch.setattr(store, "supabase_insert_table", ins)
+    monkeypatch.setattr(store, "supabase_upsert_table", ups)
+    r = asyncio.run(sl.run_once(dt.datetime(2026, 11, 10, 1, 0, tzinfo=dt.timezone.utc)))
+    assert r["scored"] == 1 and len(up) == 1
+    assert r["ingested"] == {"files": 0, "written": 0} and r["voids"]["files"] == 0 and r["manual"]["files"] == 0
+    assert inserts == [], f"一次只结算的运行不该写台账:{inserts}"
+    real_dir = Path(__file__).resolve().parents[1] / sl.SCENARIO_DIR
+    assert any(real_dir.glob("*.json")), "仓库里确实有情景文件 —— 上面读到 0 个是因为测试默认不读它们,不是因为没有"
+
+
+def test_an_explicit_root_is_still_read(tmp_path):
+    import json
+    d = tmp_path / sl.SCENARIO_DIR
+    d.mkdir(parents=True)
+    (d / "lane-a-T-1.json").write_text(json.dumps({"author": "lane-a", "entries": []}), encoding="utf-8")
+    assert [x["file"] for x in sl.repo_files(str(tmp_path))] == ["lane-a-T-1.json"]
+    assert sl.repo_files() == [] and sl.void_files() == [] and sl.settlement_files() == []
