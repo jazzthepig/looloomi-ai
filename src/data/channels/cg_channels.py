@@ -19,8 +19,9 @@
 from __future__ import annotations
 
 import asyncio
+import zlib
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Optional
 
 import pandas as pd
 
@@ -51,6 +52,48 @@ def discover(category_ids: set[str]) -> dict[str, list[str]]:
                 out[ch].append(cid)
                 break
     return out
+
+
+#: 断更超过这么多天的币(厂商已经不再给点)不再每轮都问,改成每 `STALE_REPROBE_EVERY_D` 天轮到一次。
+STALE_AFTER_D = 3
+STALE_REPROBE_EVERY_D = 3
+
+
+def last_closed_day(today: date) -> date:
+    """最后一个已收盘的 UTC 日 = 今天 − 1。
+
+    这张表的 `d` = 00:00 UTC 那个点的日期 − 1(`parse_market_chart`,S-436 的语义)。
+    厂商不会给晚于「现在」的点 ⇒ 在 T 日之内,能写进来的最新一行是 T−1。∎
+    """
+    return today - timedelta(days=1)
+
+
+def due_coins(last_by_coin: dict[str, Optional[str]], today: date) -> list[str]:
+    """这一轮要向厂商问 `market_chart/range` 的币。**纯函数**,升序。
+
+    - 没有历史(None)⇒ 问(首次回填);
+    - 最新一行 ≥ 最后已收盘日 ⇒ **不问** —— 当天不可能有更新的点(`last_closed_day` 的证明);
+    - 落后 1..`STALE_AFTER_D` 天 ⇒ 问;
+    - 落后更久(厂商已不再给)⇒ 每 `STALE_REPROBE_EVERY_D` 天轮到一次(按币名的稳定哈希分组)——
+      它回来的那一轮仍从「最后一行 − 10 天」取起,所以只是晚几天补上,不会少行。
+
+    S-979 之前:每一轮把全部成员(约 685 个)各问一次,不看库里已经有什么;循环 24 小时一轮,
+    但**每次重启都会再跑一轮** ⇒ 12-08 八次重启 ≈ 5,500 次,日额度的三分之一花在已经有的数据上。
+    """
+    closed = last_closed_day(today)
+    out = []
+    for coin, last in last_by_coin.items():
+        if not last:
+            out.append(coin)
+            continue
+        behind = (closed - date.fromisoformat(str(last)[:10])).days
+        if behind <= 0:
+            continue
+        if behind <= STALE_AFTER_D:
+            out.append(coin)
+        elif zlib.crc32(coin.encode()) % STALE_REPROBE_EVERY_D == today.toordinal() % STALE_REPROBE_EVERY_D:
+            out.append(coin)
+    return sorted(out)
 
 
 from src.data.market.bar_semantics import covered_day, is_day_boundary  # noqa: E402
@@ -116,13 +159,31 @@ async def run_once() -> dict[str, Any]:
 
     to_ts = int(datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc).timestamp())
     written, failed = 0, {}
-    for coin in sorted({c for v in members.values() for c in v}):
+    all_coins = sorted({c for v in members.values() for c in v})
+    closed = last_closed_day(today).isoformat()
+    # 一批读:哪些币已经有「最后已收盘日」那一行。读不到 ⇒ 一个都不跳过(照旧逐个看)。
+    fresh: set[str] = set()
+    for i in range(0, len(all_coins), 40):
+        rf = await _sb_get("cg_coin_mcap_daily", {"select": "coin_id", "d": f"eq.{closed}", "limit": "1000",
+                                                  "coin_id": "in.(" + ",".join(all_coins[i:i + 40]) + ")"})
+        if not rf.ok:
+            fresh = set()
+            break
+        fresh |= {r.get("coin_id") for r in rf.rows or []}
+    last_by: dict[str, Optional[str]] = {}
+    for coin in all_coins:
+        if coin in fresh:
+            last_by[coin] = closed
+            continue
         rd = await _sb_get("cg_coin_mcap_daily", {"select": "d", "coin_id": f"eq.{coin}",
                                                   "order": "d.desc", "limit": "1"})
         if not rd.ok:
             failed[coin] = f"读不到已有历史:{rd.reason}"
             continue
-        last = (rd.rows or [{}])[0].get("d")
+        last_by[coin] = (rd.rows or [{}])[0].get("d")
+    due = due_coins(last_by, today)
+    for coin in due:
+        last = last_by.get(coin)
         frm = (date.fromisoformat(last) - timedelta(days=10)) if last else date.fromisoformat(HISTORY_START)
         from_ts = int(datetime.combine(frm, datetime.min.time(), tzinfo=timezone.utc).timestamp())
         raw = await get_cg_market_chart_range(coin, from_ts, to_ts, interval="daily")
@@ -167,6 +228,8 @@ async def run_once() -> dict[str, Any]:
     n_coins = len(allc)
     ok = bool(series) and len(failed) <= max(5, n_coins // 10)
     return {"ok": ok, "categories": {k: len(v) for k, v in found.items()}, "coins": n_coins,
+            "asked": len(due), "up_to_date": len(fresh), "judged_through": closed,
             "mcap_rows": written, "failed": list(failed)[:10], "series_rows": len(series),
             "reason": (f"分类 {sum(len(v) for v in found.values())} 个({ {k: len(v) for k, v in found.items()} }),"
-                       f"币 {n_coins} 个,市值写 {written} 行,失败 {len(failed)};序列 {len(series)} 行")}
+                       f"币 {n_coins} 个(问了 {len(due)},已到 {closed} 的 {len(fresh)} 个没问),"
+                       f"市值写 {written} 行,失败 {len(failed)};序列 {len(series)} 行")}
