@@ -2,11 +2,21 @@
   "author": "lane-b",
   "entries": [
     {"id": "T-483-1", "scenario": "T-483 pillar_S 的构成没有结构性变化",
+     "statement": "state:taker_buy_share_30d(taker buy share 的 30 日滚动均值)在 2026-12-31 仍落在 0.40–0.60 之间",
+     "variable": "state:taker_buy_share_30d", "op": "between", "lo": 0.40, "hi": 0.60,
+     "prob": 0.70, "horizon_d": "2026-12-31"},
+
+    {"id": "T-483-2", "scenario": "T-483 市场宽度读数(pillar_M 的底层环境)",
+     "statement": "state:breadth_above_ma50(加密面板里站上 MA50 的名字占比)在 2026-12-31 仍大于 0",
+     "variable": "state:breadth_above_ma50", "op": "gt", "lo": 0,
+     "prob": 0.55, "horizon_d": "2026-12-31"},
+
+    {"id": "T-483-6", "scenario": "T-483 pillar_S 的构成没有结构性变化(收紧版,12-09 另立新条目)",
      "statement": "state:taker_buy_share_30d(taker buy share 的 30 日滚动均值)在 2026-12-31 仍落在 0.485–0.505 之间",
      "variable": "state:taker_buy_share_30d", "op": "between", "lo": 0.485, "hi": 0.505,
      "prob": 0.75, "horizon_d": "2026-12-31"},
 
-    {"id": "T-483-2", "scenario": "T-483 市场宽度读数(pillar_M 的底层环境):从全面破 MA50 的状态里回来",
+    {"id": "T-483-7", "scenario": "T-483 市场宽度读数(pillar_M 的底层环境):从全面破 MA50 的状态里回来(12-09 另立新条目)",
      "statement": "state:breadth_above_ma50(加密面板里站上 MA50 的名字占比)在 2026-12-31 超过 0.5",
      "variable": "state:breadth_above_ma50", "op": "gt", "lo": 0.5,
      "prob": 0.30, "horizon_d": "2026-12-31"},

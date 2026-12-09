@@ -796,14 +796,41 @@ def selftest():
 def cmd_run(force=False):
     os.makedirs(MAC_ROOT, exist_ok=True)
     outcomes, official, rebuild, regimes, symbols = load_raw(force=force)
-    day_regime = {}
-    for r in regimes:
-        day_regime[r["d"]] = normalize_regime(r.get("regime_db"))
-    reg_days = sorted(day_regime)
+
+    # ── regime 的三个来源 ────────────────────────────────────────────────────
+    # (a) 主口径:**打分表自带的 regime** —— 官方段 = cis_official_daily.regime;
+    #     重建段 = cis_rebuild_daily(v1.3).regime。2025-05-03 之前 regime_daily 没有标签,
+    #     主口径照样有(来自重建表)⇒ regime 分段覆盖整段,不是只有近端。
+    # (b) 探索性:**regime_daily.regime_db**(覆盖 2025-05-03 起)—— 只用来切
+    #     「有标签 / 无标签」两段,不参与主口径的 regime 分段。
+    def _by_day(rows, key):
+        out, conflicts = {}, 0
+        for r in rows:
+            v = normalize_regime(r.get(key))
+            d = r["d"]
+            if d in out and out[d] != v:
+                conflicts += 1
+            if d not in out:
+                out[d] = v
+        return out, conflicts
+
+    reg_official, c_official = _by_day(official, "regime")
+    reg_rebuild, c_rebuild = _by_day(rebuild, "regime")
+    reg_db, c_db = _by_day(regimes, "regime_db")
+
+    all_days = sorted({o["d"] for o in outcomes})
+    day_regime_pub = {d: (reg_official.get(d) or reg_db.get(d)) for d in all_days}
+    day_regime_reb = {d: (reg_rebuild.get(d) or reg_db.get(d)) for d in all_days}
+    seg_regime = {"published": day_regime_pub, "rebuilt": day_regime_reb}
+
+    # 一致性核对:regime_daily 与打分表自带的 regime 在重叠日是否一致(只报数,不改口径)
+    overlap = [d for d in reg_db if d in reg_rebuild]
+    agree = sum(1 for d in overlap if reg_db[d] == reg_rebuild[d])
+    reg_days = sorted(reg_db)
 
     seg_rows = {
-        "published": build_segment("published", outcomes, official, rebuild, day_regime),
-        "rebuilt": build_segment("rebuilt", outcomes, official, rebuild, day_regime),
+        "published": build_segment("published", outcomes, official, rebuild, day_regime_pub),
+        "rebuilt": build_segment("rebuilt", outcomes, official, rebuild, day_regime_reb),
     }
 
     out = {
@@ -819,7 +846,14 @@ def cmd_run(force=False):
             "regime_rows": len(regimes),
             "regime_first_day": reg_days[0] if reg_days else None,
             "regime_last_day": reg_days[-1] if reg_days else None,
-            "regime_labels": sorted({v for v in day_regime.values() if v}),
+            "regime_labels": sorted({v for v in reg_db.values() if v}),
+            "regime_source_conflicts": {
+                "cis_official_daily": c_official,
+                "cis_rebuild_daily": c_rebuild,
+                "regime_daily": c_db,
+            },
+            "regime_daily_vs_rebuild_overlap_days": len(overlap),
+            "regime_daily_vs_rebuild_agree": agree,
             "published_from": PUBLISHED_FROM,
             "rebuilt_to": REBUILT_TO,
         },
@@ -827,7 +861,7 @@ def cmd_run(force=False):
     }
     for i, (seg, rows) in enumerate(seg_rows.items()):
         print(f"[run] segment={seg} rows={len(rows)} ...", flush=True)
-        out["segments"][seg] = run_segment(seg, rows, day_regime, SEED + 1000 * i)
+        out["segments"][seg] = run_segment(seg, rows, seg_regime[seg], reg_db, SEED + 1000 * i)
         for arm, v in out["segments"][seg]["arms"].items():
             print(f"   {seg:9s} {arm:9s} full={v['full_mean_pct']} pct={v['null_percentile']} "
                   f"verdict={v['verdict_has_selection']} inv={v['verdict_has_selection_inverse']}",
