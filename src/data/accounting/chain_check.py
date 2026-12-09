@@ -75,6 +75,46 @@ def summarize(rows: Optional[list], since: str) -> dict[str, Any]:
             "why": f"账本断链 {len(bad)} 处,{len(by_table)} 本:{', '.join(sorted(by_table))};最近一处 {where}"}
 
 
+#: 证据面上「连续性」一段的查起点:所有账本都晚于这一天 ⇒ 等于全部历史。
+PUBLIC_SINCE = "2025-01-01"
+
+PUBLIC_RULE = ("nav(t) = nav(t-1) x (1 + return(t)) x (1 - cost(t)) on every row of every record; cost is recorded on the "
+               "rebalance days of one record whose stored return is before cost, and is 0 elsewhere. Records kept on a "
+               "daily calendar must also have no missing day.")
+PUBLIC_VERIFY = ("Each day's forward rows are anchored: GET /api/v1/proof/anchors/{d} returns the payload, its SHA-256 and an "
+                 "OpenTimestamps proof. Take two consecutive days' payloads and recompute the rule on any record yourself.")
+PUBLIC_NOTE = ("A check that could not run is reported as unavailable, never as zero findings. A multi_day_mark is a row whose "
+               "return covers more than one day (the record was marked late; the row says so) - disclosed, not a break.")
+
+
+def public_integrity(rows: Optional[list], now_iso: str) -> dict[str, Any]:
+    """纯函数。库函数对全部历史的结果 → 证据面上的一段(对外:不带台账编号、不下结论句)。
+
+    - 没查成(不是 list)⇒ `status = unavailable`,**不给任何计数** —— 读不到不是 0 处;
+    - `chain_breaks` 只数链断 / 字段不成立的行;隔日记账(day_gap)单列成 `multi_day_marks`,带上是哪一行 ——
+      那是如实记下的晚到,不是断链,但外人有权看到。
+    """
+    if not isinstance(rows, list):
+        return {"status": "unavailable", "why": "the continuity check could not be read - this is not a pass",
+                "rule": PUBLIC_RULE, "how_to_verify": PUBLIC_VERIFY}
+    bad = [r for r in rows if isinstance(r, dict)]
+    breaks = [r for r in bad if r.get("kind") != "day_gap"]
+    marks = [r for r in bad if r.get("kind") == "day_gap"]
+    pick = lambda r: {"record": r.get("tbl"), "key": r.get("key") or None, "d": r.get("d"), "prev_d": r.get("prev_d")}  # noqa: E731
+    return {"status": "ok", "records": len(CHAIN_TABLES), "checked_from": PUBLIC_SINCE, "checked_at": now_iso,
+            "chain_breaks": len(breaks),
+            "breaks": [{**pick(r), "kind": r.get("kind"), "gap_bp": r.get("gap_bp")}
+                       for r in sorted(breaks, key=lambda r: str(r.get("d")), reverse=True)[:MAX_LISTED]],
+            "multi_day_marks": [pick(r) for r in sorted(marks, key=lambda r: str(r.get("d")), reverse=True)[:MAX_LISTED]],
+            "rule": PUBLIC_RULE, "how_to_verify": PUBLIC_VERIFY, "note": PUBLIC_NOTE}
+
+
+async def load_public_integrity() -> dict[str, Any]:
+    from src.api.store import supabase_rpc
+    rows = await supabase_rpc(RPC, {"p_since": PUBLIC_SINCE})
+    return public_integrity(rows, datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
 async def run_once(today: Optional[str] = None) -> dict[str, Any]:
     from src.api.store import supabase_rpc
 
