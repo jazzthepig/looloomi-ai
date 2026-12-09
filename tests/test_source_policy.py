@@ -182,10 +182,12 @@ def test_no_new_module_fans_out_over_a_free_endpoint_uncounted():
             tree = ast.parse(src)
         except SyntaxError:
             continue
+        from tests._segments import Segments
+        segment_of = Segments(src)
         for fn in ast.walk(tree):
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
-            body = ast.get_source_segment(src, fn) or ""
+            body = segment_of(fn) or ""
             if not any(h in body for h in FREE_HOSTS):
                 continue
             # A FAN-OUT is a gather over a VARIABLE-LENGTH list — `gather(*[...])`

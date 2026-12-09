@@ -7,19 +7,29 @@
 from __future__ import annotations
 
 import ast
+import functools
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tests._segments import Segments  # noqa: E402
 MARKERS = ("_record_loop_attempt(", "_beat(", "_iteration_ok(", "_iteration_error(", "_iteration_result(")
 
 
+@functools.lru_cache(maxsize=1)
 def _loops():
+    """(循环名, 它的源码) —— 一个进程里读一遍(S-984:以前每个测试各切一遍 main.py)。"""
     src = (ROOT / "src/api/main.py").read_text(encoding="utf-8")
+    segment_of = Segments(src)
+    out = []
     for n in ast.walk(ast.parse(src)):
         if isinstance(n, ast.AsyncFunctionDef) and n.name.endswith("_loop"):
-            seg = ast.get_source_segment(src, n) or ""
             if any(isinstance(w, ast.While) for w in ast.walk(n)):
-                yield n.name, seg
+                out.append((n.name, segment_of(n) or ""))
+    return tuple(out)
 
 
 def test_every_while_loop_leaves_a_trace() -> None:
