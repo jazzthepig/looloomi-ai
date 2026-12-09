@@ -4167,6 +4167,8 @@ async def _beat(name: str, *, ok: bool, error: str | None = None,
 
 
 _TREASURY_INTERVAL_S = 24 * 3600
+#: 这一轮有没轮到的 ⇒ 多久之后接着来(S-979)。已经取过 / 问过的有记号,接着来的那一轮只做剩下的。
+_TREASURY_CATCHUP_S = 600
 
 
 async def _treasury_decisions_loop():
@@ -4178,6 +4180,7 @@ async def _treasury_decisions_loop():
     """
     await _asyncio.sleep(_boot_delay(300))
     while True:
+        _deferred = 0
         try:
             from src.api.store import supabase_rpc, supabase_upsert_table
             from src.data.entity.writer import _cg_headers, run_once
@@ -4202,6 +4205,9 @@ async def _treasury_decisions_loop():
                                      supabase_upsert=_up)
             print(f"[TREASURY] {res['reason'][:160]}")
             _ok = bool(res.get("ok"))
+            # S-979:这一轮的名额用完、还有没轮到的(实体的决策流 / 候选 id 的探测)⇒ 10 分钟后接着来。
+            # 没有这一步,一天一轮 + 每轮 60 个名额 = 每天都是同一批前 60 个,排在后面的永远轮不到。
+            _deferred = int(res.get("n_decisions_deferred") or 0) + int(res.get("n_probes_deferred") or 0)
             await _beat("_treasury_decisions_loop", ok=_ok,
                         error=None if _ok else str(res.get("errors"))[:180])
             # A-408-5: per-iteration record (success / error path).
@@ -4215,7 +4221,9 @@ async def _treasury_decisions_loop():
                 reason=str(res.get("reason") or "")[:400] or None,
                 detail={"ok":      _ok,
                         "errors":  (res.get("errors") or [])[:5],
-                        "reason":  str(res.get("reason") or "")[:200]},
+                        "reason":  str(res.get("reason") or "")[:200],
+                        **{k: res.get(k) for k in ("n_entities_fetched", "n_decisions_skipped", "n_decisions_deferred",
+                                                   "n_probes", "n_probes_skipped", "n_probes_deferred")}},
                 writer="src.api.main._treasury_decisions_loop")
         except Exception as _e:
             print(f"[TREASURY] ⚠️  run failed: {_e}")
@@ -4225,7 +4233,7 @@ async def _treasury_decisions_loop():
                 "_treasury_decisions_loop", "error",
                 reason=f"{type(_e).__name__}: {str(_e)[:300]}",
                 writer="src.api.main._treasury_decisions_loop")
-        await _asyncio.sleep(_TREASURY_INTERVAL_S)
+        await _asyncio.sleep(_TREASURY_CATCHUP_S if _deferred else _TREASURY_INTERVAL_S)
 
 
 #: 面板日线同步的间隔。6 小时 —— 日线一天一根,多跑几轮是为了**一次失败

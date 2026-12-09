@@ -306,6 +306,35 @@ def t_only_a_404_is_remembered_as_absent():
     _check("记号里没有它们", not [k for k in memo if "ghost-co" in k], str(list(memo)[:4]))
 
 
+def t_one_run_a_day_would_starve_the_tail_so_the_loop_catches_up():
+    """反例 + 修法 (S-979)。上限数的是这一轮发出去的请求;**如果一天只跑一轮**,第二天记号换了日期,
+    名单前 60 个又排在最前面 ⇒ 排在后面的照样永远轮不到。所以循环在「有没轮到的」时 10 分钟后接着来。"""
+    n = 95
+    known = [{"entity_id": f"res-co-{i}", "name": f"Res Co {i}"} for i in range(n)]
+    # ① 一天只跑一轮:5 天下来只有前 60 个取过
+    c, memo = _BigClient(n, 0), {}
+    for day in range(9, 14):
+        _run_big(c, memo, f"2026-12-{day:02d}", list(known))
+    got = {u.split("/public_treasury/")[1].split("/")[0] for u in c.calls if "transaction_history" in u}
+    _check("反例:一天一轮 ⇒ 5 天只取过 60 个", len(got) == MAX_ENTITIES_PER_RUN, str(len(got)))
+    # ② 循环的做法:有留到下一轮的就接着跑
+    c2, memo2 = _BigClient(n, 0), {}
+    for day in range(9, 14):
+        today = f"2026-12-{day:02d}"
+        before = len(c2.calls)
+        for _ in range(10):
+            r = _run_big(c2, memo2, today, list(known))
+            if not (r["n_decisions_deferred"] or r["n_probes_deferred"]):
+                break
+        day_got = [u.split("/public_treasury/")[1].split("/")[0] for u in c2.calls[before:] if "transaction_history" in u]
+        _check(f"{today}:每个实体恰好取一次", sorted(day_got) == sorted(f"res-co-{i}" for i in range(n)), f"{len(day_got)} / {n}")
+    main_py = (ROOT / "src" / "api" / "main.py").read_text(encoding="utf-8")
+    seg = main_py[main_py.index("async def _treasury_decisions_loop():"):]
+    seg = seg[:seg.index("#: 面板日线同步的间隔")]
+    _check("循环读 run_once 报的两个「留到下一轮」", "n_decisions_deferred" in seg and "n_probes_deferred" in seg)
+    _check("有没轮到的 ⇒ 短间隔接着来", "_asyncio.sleep(_TREASURY_CATCHUP_S if _deferred else _TREASURY_INTERVAL_S)" in seg)
+
+
 def main() -> int:
     for fn in [v for k, v in sorted(globals().items()) if k.startswith("t_")]:
         print(f"\n▸ {fn.__name__}")
