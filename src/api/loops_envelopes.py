@@ -95,16 +95,6 @@ def _resolve_path(env_var: Optional[str] = None) -> str:
     return os.environ.get(ENV_POSTMORTEM_PATH, DEFAULT_ENVELOPE_PATH)
 
 
-def _parse_iso(s: str) -> Optional[datetime]:
-    try:
-        # ISO8601 with optional trailing Z
-        if s.endswith("Z"):
-            s = s[:-1] + "+00:00"
-        return datetime.fromisoformat(s)
-    except Exception:                                          # noqa: BLE001
-        return None
-
-
 def _read_envelopes(path: str, *, max_lines: int = 5000) -> list[dict]:
     """流式读 JSONL,**最新在末尾**(postmortem 是 append-only)。
 

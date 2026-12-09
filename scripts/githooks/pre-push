@@ -17,6 +17,13 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     echo "  然后把任务卡状态改成 in_review,由 Seth 合并。"
     exit 1
   fi
+  # S-985(12-09):非快进被本地拒绝的推送,钩子读到过一行空行;空 rev 交给扫描器 ⇒ 扫描器崩 ⇒ 这里印「里有密钥」,
+  # lane-b 读成「钩子坏了」用 --no-verify 绕过。读不到要推的提交 ⇒ 仍然拒绝(扫不了就不放行),但把话说对。
+  if [[ -z "$local_sha" ]]; then
+    echo "✗ 钩子没有读到要推的提交(ref:${local_ref:-空})—— 不是命中密钥。常见于变基后的非快进推送:"
+    echo "  用 git push --force -u origin <你的 lane 分支>(钩子照常跑)。仍然这样 ⇒ SYNC 里 @seth。不要用 --no-verify 绕过。"
+    exit 1
+  fi
   [[ "$local_sha" == "$zero" ]] && continue
   # 2026-10-20:lane 把 service_role key 写进脚本推上了公开仓库。推送的那棵树里有密钥 ⇒ 拒绝,不分分支。
   # 用主工作目录那份扫描器(lane 的旧分支里可能还没有这个文件);对象库是共享的,SHA 在哪都能解析。

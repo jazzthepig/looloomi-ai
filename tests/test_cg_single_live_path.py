@@ -67,7 +67,6 @@ SINGLE_PATH_ENDPOINTS: set[str] = {
     "/search/trending",
     # ── 本来就只有一条的 ────────────────────────────────────────────────────
     "/coins/{id}/circulating_supply_chart",
-    "/coins/{id}/history",
     "/coins/{id}/market_chart",
     "/coins/{id}/market_chart/range",
     "/derivatives/exchanges/{id}",

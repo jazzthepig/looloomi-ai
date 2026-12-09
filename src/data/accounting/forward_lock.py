@@ -14,7 +14,10 @@
   晚到在锚里会显示为「锚后补进」,与「改过」分开报。
 - 截止日之后的前向行照写(当天收盘可能还在修订);它们的 NAV 从同一 key 前一行(表里的最终状态)接着乘本轮的 ret
   —— 前面的冻结行不变,后面的就不能按重算出来的新水位写。
-- 回放行(d < inception)照写,不锚。
+- 回放行(d < inception)照写,不锚 —— **但水位要接到已冻结的前向记录上**(12-09):回放每天重算、前向第一行不动,
+  两者之间的水位就会越拉越开(实测 12-09:meta_knn 63%、pl_v1cash_replay 7.7%、pl_v3_replay 5.3%、mult_v2_replay 2.0%),
+  读 `nav` 的人(L3 的回放证据、相似态概率)在起点那天读到一个不存在的单日涨幅。现在把本轮的回放整段乘一个系数,
+  使回放最后一天的 nav = 前向第一行的 nav ÷ (1 + 那一行的 ret);回放的每日 `ret` 一个不变,前向行一个不动。
 - 锚定「今天 − 2」那一天(anchor.py,= 刚冻结的那天)。
 """
 from __future__ import annotations
@@ -46,7 +49,7 @@ def lock_rows(rows: list[dict], stored: list[dict], key: Optional[str], today: d
     key_of = (lambda r: r.get(key)) if key else (lambda r: None)
     have_rows = {(str(r["d"]), key_of(r)) for r in stored}
     have_days = {str(r["d"]) for r in stored}
-    stats = {"replay": 0, "frozen_skipped": 0, "late_inserted": 0, "written_forward": 0, "rechained": 0}
+    stats = {"replay": 0, "frozen_skipped": 0, "late_inserted": 0, "written_forward": 0, "rechained": 0, "replay_rebased": 0}
     out: list[dict] = []
     fwd: dict[Any, list[dict]] = {}
     for r in rows:
@@ -64,6 +67,7 @@ def lock_rows(rows: list[dict], stored: list[dict], key: Optional[str], today: d
         stats["written_forward"] += 1
         fwd.setdefault(key_of(r), []).append(r)
     if nav and ret:
+        out = rebase_before_frozen(out, fwd, stored, key_of, nav, ret, stats)
         for k, todo in fwd.items():
             inc = str(todo[0].get("inception") or "")
             written = {str(r["d"]) for r in todo}
@@ -86,6 +90,53 @@ def lock_rows(rows: list[dict], stored: list[dict], key: Optional[str], today: d
     return out, stats
 
 
+def rebase_before_frozen(replay: list[dict], fwd: dict[Any, list[dict]], stored: list[dict], key_of, nav: str, ret: str,
+                         stats: dict[str, int]) -> list[dict]:
+    """纯函数(就地改 fwd,返回新的回放行)。每个 key:表里**最早的一行不会在本轮被改写的前向记录**(d1)是锚;
+    本轮算出来、排在 d1 之前的行(回放行,以及极少见的、晚到补写在 d1 之前的前向行)整段乘同一个系数 f,使
+
+        nav(d1 之前最后一行) × f × (1 + ret_表里(d1)) = nav_表里(d1)
+
+    **为什么成立(证明)**:段内每一行都乘同一个 f ⇒ 相邻两行的比值不变 ⇒ 段内 nav_t = nav_{t−1}(1 + ret_t) 仍成立;
+    接缝处由 f 的定义直接成立;d1 及之后的行不在这里(冻结的不动,新写的由下面的续乘接在表里的最终状态上)。
+    没有这样的锚 / 锚那行没有 ret / 段里没有 nav ⇒ 原样。"""
+    by_key: dict[Any, list[dict]] = {}
+    for s in stored:
+        by_key.setdefault(key_of(s), []).append(s)
+    rep_by: dict[Any, list[int]] = {}
+    for i, r in enumerate(replay):
+        rep_by.setdefault(key_of(r), []).append(i)
+    replay = list(replay)
+    for k in set(rep_by) | set(fwd):
+        todo = fwd.get(k, [])
+        mine = [replay[i] for i in rep_by.get(k, [])]
+        inc = next((str(r["inception"]) for r in mine + todo if r.get("inception")), "")
+        written = {str(r["d"]) for r in todo}
+        frozen = [s for s in by_key.get(k, []) if s.get(nav) is not None and str(s["d"]) not in written
+                  and (not inc or str(s["d"]) >= inc)]
+        if not frozen:
+            continue
+        anchor = min(frozen, key=lambda s: str(s["d"]))
+        d1 = str(anchor["d"])
+        before = [r for r in mine + todo if str(r["d"]) < d1 and r.get(nav) is not None]
+        if not before or anchor.get(ret) is None:
+            continue
+        last = max(before, key=lambda r: str(r["d"]))
+        denom = (1 + float(anchor[ret])) * float(last[nav])
+        if denom <= 0 or float(anchor[nav]) <= 0:
+            continue
+        f = float(anchor[nav]) / denom
+        if abs(f - 1) <= 1e-9:
+            continue
+        stats["replay_rebased"] += 1
+        for i in rep_by.get(k, []):
+            r = replay[i]
+            if str(r["d"]) < d1 and r.get(nav) is not None:
+                replay[i] = {**r, nav: round(float(r[nav]) * f, 10)}
+        fwd[k] = [({**r, nav: round(float(r[nav]) * f, 10)} if str(r["d"]) < d1 and r.get(nav) is not None else r) for r in todo]
+    return replay
+
+
 async def write_locked(table: str, rows: list[dict], *, key: Optional[str], on_conflict: str,
                        nav: Optional[str] = "nav", ret: Optional[str] = "ret", day_level: bool = False,
                        has_inception: bool = True, today: Optional[date] = None,
@@ -98,7 +149,8 @@ async def write_locked(table: str, rows: list[dict], *, key: Optional[str], on_c
     stored: list[dict] = []
     if fwd:
         start = min(str(r["d"]) for r in fwd)
-        cols = ["d"] + ([key] if key else []) + ([nav] if nav else []) + (["inception"] if has_inception else [])
+        cols = (["d"] + ([key] if key else []) + ([nav] if nav else []) + ([ret] if nav and ret else [])
+                + (["inception"] if has_inception else []))
         try:
             stored = await _read_all(table, {"select": ",".join(cols), "d": f"gte.{start}"})
         except Exception as e:  # noqa: BLE001 — 读不到已有行就不知道哪些冻结了:不写,报出来

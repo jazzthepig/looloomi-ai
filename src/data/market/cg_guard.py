@@ -107,6 +107,11 @@ _TRIED_KEY = "cg:quota:tripped"
 _UNBUDGETED_KEY_PREFIX = "cg:quota:unbudgeted:"
 _UNBUDGETED_EP_KEY_PREFIX = "cg:quota:unbudgeted_ep:"
 
+#: 闸门**内**消耗的明细:`端点|调用方` → 次数(S-979)。
+#: 之前只有一个日总数 ⇒ 「16,000 次是谁花的」没人答得上来:12-08 额度 14:20 用尽,
+#: 面板回填(唯一自报次数的大户)只占 1,856 次,**其余 14,000 次没有名字**。
+_SPENT_EP_KEY_PREFIX = "cg:quota:spent_ep:"
+
 _UPSTASH_URL = os.getenv("UPSTASH_REDIS_REST_URL", "")
 _UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
 
@@ -130,12 +135,19 @@ def _unbudgeted_ep_key(day: Optional[str] = None) -> str:
     return f"{_UNBUDGETED_EP_KEY_PREFIX}{day or _today_utc()}"
 
 
+def _spent_ep_key(day: Optional[str] = None) -> str:
+    return f"{_SPENT_EP_KEY_PREFIX}{day or _today_utc()}"
+
+
 # ── 进程内状态(Redis 不可用时的兜底,也是 Redis 之前的快速路径)───────────────
 
 _local_used: dict[str, int] = {}      # day → count
 _local_breaker_until: float = 0.0     # unix ts
 _local_breaker_reason: str = ""       # 为什么开的闸(见下)
 _local_tripped: int = 0
+
+#: 闸门内消耗的分项账(本进程那份)。day → {"端点|调用方" → count}
+_local_spent_ep: dict[str, dict[str, int]] = {}
 
 #: 闸门外消耗的本进程账。Redis 写失败时,它是唯一还看得见的真相。
 _local_unbudgeted: dict[str, int] = {}          # day → count
@@ -305,6 +317,59 @@ def endpoint_label(url: str) -> str:
     return s or "(unknown)"
 
 
+#: 这些路径段后面跟的是一个 **id**(值 = 不是 id 的集合子路径)。
+#: `endpoint_label` 只归一 `/coins/<id>`;分项账的键必须**有界**,
+#: 否则 `/exchanges/<每个交易所>/…`、`/tokens/<每个合约>/…` 会一个 id 一行。
+_ID_AFTER: dict[str, set] = {
+    "exchanges": {"list"}, "networks": set(), "tokens": set(), "pools": set(),
+    "public_treasury": set(), "nfts": {"list", "markets"}, "dexes": set(),
+}
+
+_SRC_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+    os.path.abspath(__file__)))).replace("\\", "/") + "/"
+
+
+def quota_label(url: str) -> str:
+    """分项账用的端点标签 —— `endpoint_label` 再把其余带 id 的段归一。**有界**。"""
+    parts = endpoint_label(url).split("/")
+    for i in range(1, len(parts) - 1):
+        nxt = parts[i + 1]
+        if parts[i] in _ID_AFTER and nxt and nxt != "{id}" \
+                and nxt not in _ID_AFTER[parts[i]]:
+            parts[i + 1] = "{id}"
+    return "/".join(parts)
+
+
+def caller_label() -> str:
+    """是谁发的这次请求 —— 调用栈上最近的一个**不是取数包装层**的 `src/` 帧。
+
+    返回 `模块.函数`(如 `cg_pro_backfill.backfill_symbol`)。`data_layer` 里的
+    `get_cg_*` 是包装层:栈上还有更外层的 `src/` 帧就用外层的(那才是「谁要的」),
+    没有才退回包装函数自己。协程的 await 链在运行时就是栈帧 ⇒ 能一路走到循环体。
+
+    只读 `f_code` 的两个字符串,每次请求走几十帧 —— 相对一次外网请求可以忽略。
+    **记账,不是闸门**:任何异常都退回 `(unknown)`,绝不影响请求本身。
+    """
+    try:
+        f = sys._getframe(1)
+        wrapper = ""
+        for _ in range(80):
+            if f is None:
+                break
+            fn = f.f_code.co_filename.replace("\\", "/")
+            if fn.startswith(_SRC_ROOT) and fn.endswith(".py"):
+                mod = fn.rsplit("/", 1)[-1][:-3]
+                if mod != "cg_guard":
+                    lab = f"{mod}.{f.f_code.co_name}"
+                    if mod != "data_layer":
+                        return lab
+                    wrapper = wrapper or lab
+            f = f.f_back
+        return wrapper or "(unknown)"
+    except Exception:                                   # noqa: BLE001
+        return "(unknown)"
+
+
 # ── 闸门本体 ─────────────────────────────────────────────────────────────────
 
 async def effective_budget() -> int:
@@ -343,12 +408,22 @@ async def used_today() -> int:
     return int(_local_used.get(day, 0))
 
 
-async def _bump_used() -> int:
-    """计数 +1。返回新的计数(Redis 成功时是权威值)。"""
+async def _bump_used(label: str = "") -> int:
+    """计数 +1。返回新的计数(Redis 成功时是权威值)。
+
+    `label`(`端点|调用方`)给了就**在同一个 pipeline 里**顺手记一笔分项账 ——
+    不多一次往返。总数仍是 `cmds[0]` 的那个 INCR,语义不变。
+    """
     day = _today_utc()
     _local_used[day] = _local_used.get(day, 0) + 1
-    res = await _r_pipeline([["INCR", _used_key(day)],
-                              ["EXPIRE", _used_key(day), "259200"]])   # 3 天
+    cmds: list[list] = [["INCR", _used_key(day)],
+                        ["EXPIRE", _used_key(day), "259200"]]   # 3 天
+    if label:
+        _eps = _local_spent_ep.setdefault(day, {})
+        _eps[label] = _eps.get(label, 0) + 1
+        cmds += [["HINCRBY", _spent_ep_key(day), label, "1"],
+                 ["EXPIRE", _spent_ep_key(day), "259200"]]
+    res = await _r_pipeline(cmds)
     if isinstance(res, list) and res:
         first = res[0]
         if isinstance(first, (int, float)):
@@ -437,9 +512,40 @@ async def admit() -> tuple[bool, str]:
     return True, ""
 
 
-async def spend() -> int:
-    """记一次调用。返回今日累计。"""
-    return await _bump_used()
+async def spend(label: str = "") -> int:
+    """记一次调用。返回今日累计。`label` = `端点|调用方`(分项账,可空)。"""
+    return await _bump_used(label)
+
+
+async def spent_breakdown(day: Optional[str] = None) -> dict:
+    """闸门内消耗的分项账:`{"端点|调用方": 次数}`,按次数降序。
+
+    Redis 那份是跨进程/跨重启的;本进程那份在 Redis 写失败时仍然是真的 ⇒ 取较大者。
+    """
+    day = day or _today_utc()
+    merged: dict[str, int] = {}
+    for k, v in (await _r_hgetall(_spent_ep_key(day))).items():
+        try:
+            merged[str(k)] = int(v)
+        except (TypeError, ValueError):
+            continue
+    for k, v in _local_spent_ep.get(day, {}).items():
+        merged[k] = max(merged.get(k, 0), int(v))
+    return dict(sorted(merged.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
+async def quota_brief(top: int = 16) -> dict:
+    """额度的一行摘要 + 花得最多的 `top` 项 —— 给循环写进自己的 `loop_attempt`。
+
+    为什么要落库:`/internal/cg-quota` 要内部令牌,而日常巡检只有库 ⇒
+    「今天是谁把额度花完的」必须在库里答得出来(S-979)。
+    """
+    used = await used_today()
+    budget = await effective_budget()
+    bd = await spent_breakdown()
+    return {"day": _today_utc(), "used": used, "budget": budget,
+            "labelled": sum(bd.values()),
+            "top": [[k, v] for k, v in list(bd.items())[:max(0, int(top))]]}
 
 
 # ── 闸门外的记账(S-895 阶段 0)──────────────────────────────────────────────
@@ -553,6 +659,8 @@ async def report() -> dict:
         "unbudgeted_endpoints": endpoints,
         "unbudgeted_total": sum(endpoints.values()),
         "total_calls_today": used + unbudgeted,
+        # 闸门内的分项账(S-979):`端点|调用方` → 次数,降序。
+        "spent_by_endpoint_caller": await spent_breakdown(),
         "note": ("计数走 Redis ⇒ 跨进程共享;没有 Redis 时每个进程各有一份预算"
                  "(仍然有界,但更松)。"
                  "`used_today` 只数闸门内的消耗;闸门外的在 `unbudgeted_today`"
@@ -594,7 +702,7 @@ class GuardedCGClient(httpx.AsyncClient):
             return denied_response(method, str(url), why)
         # 记账放在**发请求之前**:请求失败不代表 CoinGecko 没收到,而我们无法
         # 区分。宁可多记一次(预算早用完一点),不可漏记(超额扣费)。
-        await spend()
+        await spend(f"{quota_label(str(url))}|{caller_label()}")
         try:
             resp = await super().request(method, url, *args, **kwargs)
         except Exception:

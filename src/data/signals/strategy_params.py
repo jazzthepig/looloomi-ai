@@ -80,18 +80,6 @@ _DB = "db"
 _DB_REJECTED = "db_rejected_fallback"
 
 
-class InvariantViolation(Exception):
-    """A parameter payload that would misprice risk. Carries every failure,
-    not just the first — a config author fixing them one round-trip at a time
-    is a config author who will give up and paste the old values back."""
-
-    def __init__(self, namespace: str, problems: list[str]):
-        self.namespace = namespace
-        self.problems = problems
-        super().__init__(f"{namespace}: {len(problems)} invariant violation(s): "
-                         + "; ".join(problems))
-
-
 @dataclass(frozen=True)
 class ParamSet:
     """Parameters plus their provenance. `version` and `source` are NOT

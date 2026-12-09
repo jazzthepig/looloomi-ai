@@ -286,6 +286,12 @@ async def _fetch_tokenized_aum(ids: list[str]) -> dict | None:
             "aum_tokens": [r.get("symbol", "").upper() for r in rows or [] if isinstance(r, dict) and r.get("market_cap")]}
 
 
+def _get_json_blocking(url: str, timeout: float = 8) -> tuple[int, object]:
+    """在工作线程里跑:下载、解压、解析。返回 (状态码, JSON 或 None)。调用方用 `asyncio.to_thread`。"""
+    r = httpx.get(url, timeout=timeout)
+    return r.status_code, (r.json() if r.status_code == 200 else None)
+
+
 async def _fetch_defillama_tvl(slug: str) -> dict | None:
     """Fetch TVL + TVL changes from DeFiLlama for a single protocol."""
     cache_key = f"proto_tvl:{slug}"
@@ -294,65 +300,65 @@ async def _fetch_defillama_tvl(slug: str) -> dict | None:
         return cached
 
     try:
-        async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(f"https://api.llama.fi/protocol/{slug}")
-            if r.status_code != 200:
-                return _cset(cache_key, None)
-            data = r.json()
-            tvl_now = data.get("currentChainTvls", {}) or {}
-            tvl_history = data.get("tvl", []) or []
-            # 2026-10-28: the headline TVL and the 7d/30d baseline must be the SAME series. The old sum over
-            # currentChainTvls skipped "Ethereum-borrowed" but kept the bare aggregate "borrowed"/"staking"
-            # keys, so Maple showed $4.60B (DeFiLlama: $2.63B) and a "+67.9%" 7-day flow that was just the
-            # borrowed book added to today and not to last week. Use DeFiLlama's own series end-to-end.
-            if tvl_history:
-                total_tvl = tvl_history[-1].get("totalLiquidityUSD", 0) or 0
-            else:
-                total_tvl = sum(v for k, v in tvl_now.items()
-                                if isinstance(v, (int, float)) and k.split("-")[-1] not in _DL_SPECIAL_KEYS)
-            if not tvl_history and total_tvl <= 0:
-                # Parent pages (ondo-finance, centrifuge …) and RWA funds DeFiLlama no longer counts as TVL
-                # come back empty: that is "unknown", not "$0".
-                return _cset(cache_key, None)
-            tvl_7d_ago = None
-            tvl_30d_ago = None
-            now_ts = time.time()
-            for point in reversed(tvl_history):
-                ts = point.get("date", 0)
-                age_days = (now_ts - ts) / 86400
-                if tvl_7d_ago is None and age_days >= 6.5:
-                    tvl_7d_ago = point.get("totalLiquidityUSD", 0)
-                if tvl_30d_ago is None and age_days >= 29:
-                    tvl_30d_ago = point.get("totalLiquidityUSD", 0)
-                if tvl_7d_ago and tvl_30d_ago:
-                    break
+        # S-986:这个端点回的是协议的整段历史(大协议几 MB,压缩过)。解压与 JSON 解析是纯 CPU,以前在事件循环上做 ——
+        # 12-09 15:16:42 看门线程量到整个进程停了 9.1 秒(卡在响应体解压)。下载 + 解压 + 解析放进工作线程,换算不变。
+        status, data = await asyncio.to_thread(_get_json_blocking, f"https://api.llama.fi/protocol/{slug}", 8)
+        if status != 200 or not isinstance(data, dict):
+            return _cset(cache_key, None)
+        tvl_now = data.get("currentChainTvls", {}) or {}
+        tvl_history = data.get("tvl", []) or []
+        # 2026-10-28: the headline TVL and the 7d/30d baseline must be the SAME series. The old sum over
+        # currentChainTvls skipped "Ethereum-borrowed" but kept the bare aggregate "borrowed"/"staking"
+        # keys, so Maple showed $4.60B (DeFiLlama: $2.63B) and a "+67.9%" 7-day flow that was just the
+        # borrowed book added to today and not to last week. Use DeFiLlama's own series end-to-end.
+        if tvl_history:
+            total_tvl = tvl_history[-1].get("totalLiquidityUSD", 0) or 0
+        else:
+            total_tvl = sum(v for k, v in tvl_now.items()
+                            if isinstance(v, (int, float)) and k.split("-")[-1] not in _DL_SPECIAL_KEYS)
+        if not tvl_history and total_tvl <= 0:
+            # Parent pages (ondo-finance, centrifuge …) and RWA funds DeFiLlama no longer counts as TVL
+            # come back empty: that is "unknown", not "$0".
+            return _cset(cache_key, None)
+        tvl_7d_ago = None
+        tvl_30d_ago = None
+        now_ts = time.time()
+        for point in reversed(tvl_history):
+            ts = point.get("date", 0)
+            age_days = (now_ts - ts) / 86400
+            if tvl_7d_ago is None and age_days >= 6.5:
+                tvl_7d_ago = point.get("totalLiquidityUSD", 0)
+            if tvl_30d_ago is None and age_days >= 29:
+                tvl_30d_ago = point.get("totalLiquidityUSD", 0)
+            if tvl_7d_ago and tvl_30d_ago:
+                break
 
-            # Cap 7d/30d changes — tiny denominators produce astronomical % values
-            # (e.g. Credix going from $1K to $10M = 1,000,000%). Cap at ±9999%.
-            MIN_DENOM_TVL = 100_000  # $100K min denominator to produce a meaningful %
-            if tvl_7d_ago and tvl_7d_ago >= MIN_DENOM_TVL:
-                change_7d = (total_tvl - tvl_7d_ago) / tvl_7d_ago * 100
-                change_7d = max(-999.9, min(9999.9, change_7d))
-            else:
-                change_7d = 0  # not enough history to compute a meaningful 7d change
-            if tvl_30d_ago and tvl_30d_ago >= MIN_DENOM_TVL:
-                change_30d = (total_tvl - tvl_30d_ago) / tvl_30d_ago * 100
-                change_30d = max(-999.9, min(9999.9, change_30d))
-            else:
-                change_30d = 0
+        # Cap 7d/30d changes — tiny denominators produce astronomical % values
+        # (e.g. Credix going from $1K to $10M = 1,000,000%). Cap at ±9999%.
+        MIN_DENOM_TVL = 100_000  # $100K min denominator to produce a meaningful %
+        if tvl_7d_ago and tvl_7d_ago >= MIN_DENOM_TVL:
+            change_7d = (total_tvl - tvl_7d_ago) / tvl_7d_ago * 100
+            change_7d = max(-999.9, min(9999.9, change_7d))
+        else:
+            change_7d = 0  # not enough history to compute a meaningful 7d change
+        if tvl_30d_ago and tvl_30d_ago >= MIN_DENOM_TVL:
+            change_30d = (total_tvl - tvl_30d_ago) / tvl_30d_ago * 100
+            change_30d = max(-999.9, min(9999.9, change_30d))
+        else:
+            change_30d = 0
 
-            result = {
-                "tvl": total_tvl,
-                "tvl_basis": "defillama_tvl",
-                "tvl_7d_ago": tvl_7d_ago,
-                "tvl_30d_ago": tvl_30d_ago,
-                "change_7d": round(change_7d, 2),
-                "change_30d": round(change_30d, 2),
-                "chains": list(tvl_now.keys())[:5],
-                "mcap": data.get("mcap", 0),
-                "category": data.get("category", ""),
-            }
-            return _cset(cache_key, result)
+        result = {
+            "tvl": total_tvl,
+            "tvl_basis": "defillama_tvl",
+            "tvl_7d_ago": tvl_7d_ago,
+            "tvl_30d_ago": tvl_30d_ago,
+            "change_7d": round(change_7d, 2),
+            "change_30d": round(change_30d, 2),
+            "chains": list(tvl_now.keys())[:5],
+            "mcap": data.get("mcap", 0),
+            "category": data.get("category", ""),
+        }
+        return _cset(cache_key, result)
     except Exception:
         return _cset(cache_key, None)
 

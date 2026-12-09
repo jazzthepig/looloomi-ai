@@ -25,6 +25,13 @@ os.environ.setdefault("ENVIRONMENT", "ci")
 
 FAILURES = []
 
+# S-984. From 2026-11-03 to 12-09 one startup handler awaited a 120 s sleep directly.
+# Startup handlers run in sequence and the server accepts nothing until the last one
+# returns, so every boot waited two extra minutes: once per deploy, three times per
+# preflight (this probe, and twice more in the test that runs this probe). The boot
+# itself is about a second; 60 leaves room for a slow machine and none for a wait.
+STARTUP_BUDGET_S = 60
+
 
 def check(label, fn):
     try:
@@ -93,13 +100,21 @@ def _boot_and_probe():
     # _suppress_background_loops); the MCP session manager still starts,
     # because the startup path awaits it.
     import asyncio
+    import time
     restore = None
     if os.environ.get("DISABLE_BACKGROUND_LOOPS", "").lower() in ("1", "true", "yes"):
         restore, skipped = _suppress_background_loops()
     try:
         from fastapi.testclient import TestClient
         from src.api.main import app
+        t0 = time.monotonic()
         with TestClient(app) as client:
+            startup_s = time.monotonic() - t0
+            print(f"    · startup took {startup_s:.1f}s (budget {STARTUP_BUDGET_S}s)")
+            assert startup_s <= STARTUP_BUDGET_S, (
+                f"startup took {startup_s:.0f}s > {STARTUP_BUDGET_S}s — a startup handler is WAITING. "
+                f"Handlers run one after another and the app serves nothing until the last one returns; "
+                f"put the wait inside a task (S-984)")
             r = client.get("/internal/build-state")
             assert r.status_code == 200, f"/internal/build-state → {r.status_code}"
     finally:

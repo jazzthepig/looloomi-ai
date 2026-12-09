@@ -526,6 +526,25 @@ def t_the_beat_never_breaks_the_business_loop():
                f"{len(handlers)} 个 except,没有一个是纯 pass")
 
 
+def t_a_daily_mark_that_is_already_there_is_ok_not_refused():
+    """12-09:`_factor_tilt_loop` / `_pod_aggregator_loop` 每天第一轮写完之后,当天其余各轮(每次重启一轮)都记成 refused ——
+    「今天那行已经在了」用的是 `skipped`,而 `skipped` 在这个仓库里的意思是「等上游」(S-862)。指挥台上两条常年挂着的拒绝,
+    会把真的在等上游的那一次盖住。写法与其它日标账本一致:`already_marked`。"""
+    from pathlib import Path as _P
+    from src.api.loop_beat import classify
+    root = _P(__file__).resolve().parents[1]
+    for name in ("factor_tilt_paper.py", "pod_aggregator_paper.py"):
+        src = (root / "src" / "data" / "signals" / name).read_text(encoding="utf-8")
+        _check(f"{name}: 已标记那条出口不再说 skipped",
+               '"status": "skipped", "reason": "already_marked_today"' not in src)
+        _check(f"{name}: 说的是 already_marked", '"status": "already_marked", "reason": "already_marked_today"' in src)
+    _check("classify 把它读成 ok",
+           classify({"status": "already_marked", "reason": "already_marked_today"}) == (True, False, None))
+    _check("而真的在等上游的 skipped 仍是拒绝、带原因",
+           classify({"status": "skipped", "reason": "上游还没到"})[:2] == (False, True)
+           and "上游还没到" in classify({"status": "skipped", "reason": "上游还没到"})[2])
+
+
 def main() -> int:
     for fn in [v for k, v in sorted(globals().items()) if k.startswith("t_")]:
         print(f"\n▸ {fn.__name__}")

@@ -114,14 +114,23 @@ def flex_nav(px_crypto: "Any", equity: "Any", gold: "Any", start: "Any", reb: in
     return nav
 
 
-def append_rows(book: str, arm: str, nav: "Any", done_last: Optional[str], as_of: str, rule: str, cutoff: str) -> list[dict]:
-    """只追加 done_last 之后、≤ cutoff 的天;写过的不改。"""
+def append_rows(book: str, arm: str, nav: "Any", done_last: Optional[str], as_of: str, rule: str, cutoff: str,
+                stored_last: Optional[float] = None) -> list[dict]:
+    """只追加 done_last 之后、≤ cutoff 的天;写过的不改。
+
+    `stored_last` = 表里 done_last 那天的 nav。给了 ⇒ 第一条新行的 `ret` 对**表里的上一行**算(12-09):整段每轮重算,
+    传统资产的收盘常晚到一天 ⇒ 重算出来的昨天与表里记下的昨天不是同一个数,而新行的 nav 取的是重算的水位 ——
+    原来 `ret` 对重算的昨天算,于是表里 nav 的日变化 ≠ ret(实测 1,247 行里 158 行,最大 0.95 个点)。
+    nav 不变(读的人都读 nav);变的只是 ret 的含义:= 这条记录相邻两行之间实际走了多少。"""
     rows, prev = [], None
+    first = True
     for d, v in nav.items():
         ds = d.date().isoformat()
         if ds <= cutoff and not (done_last and ds <= done_last) and math.isfinite(float(v)):
-            rows.append({"book": book, "arm": arm, "d": ds, "nav": float(v), "ret": (float(v) / prev - 1) if prev else None,
+            base = stored_last if (first and stored_last and stored_last > 0) else prev
+            rows.append({"book": book, "arm": arm, "d": ds, "nav": float(v), "ret": (float(v) / base - 1) if base else None,
                          "as_of": as_of, "rule": rule})
+            first = False
         prev = float(v)
     return rows
 
@@ -167,6 +176,7 @@ async def run_extra(cutoff: str) -> dict[str, Any]:
     last = {}
     for r in have_rows:
         last[r["arm"]] = max(last.get(r["arm"], ""), r["d"])
+    last_nav = {r["arm"]: float(r["nav"]) for r in have_rows if r.get("nav") is not None and r["d"] == last.get(r["arm"])}
     px = {r["d"]: float(r["nav"]) for r in have_rows if r["arm"] == "PX_CORE_X1"}
     rows, holds, notes, out = [], [], [], {}
     # 1) 组合臂
@@ -179,7 +189,8 @@ async def run_extra(cutoff: str) -> dict[str, Any]:
         else:
             nav = flex_nav(pd.Series({pd.Timestamp(d): v for d, v in px.items()}), tf["equity"], tf["gold"],
                            pd.Timestamp(fb.PX_START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
-            rows += append_rows(fb.PX_BOOK, FLEX_ARM, nav, last.get(FLEX_ARM), fb.PX_START, RULE_PX_FLEX, cutoff)
+            rows += append_rows(fb.PX_BOOK, FLEX_ARM, nav, last.get(FLEX_ARM), fb.PX_START, RULE_PX_FLEX, cutoff,
+                                stored_last=last_nav.get(FLEX_ARM))
     # 2) ⓪ 票臂
     status = []
     paths = []
@@ -214,7 +225,8 @@ async def run_extra(cutoff: str) -> dict[str, Any]:
                           "note": "名义占进场前净值(收盘定)", "rule": RULE_PX_Z0})
     if any(paths):
         nav = z0_nav(paths, sorted(days), pd.Timestamp(fb.PX_START))
-        rows += append_rows(fb.PX_BOOK, Z0_ARM, nav, last.get(Z0_ARM), fb.PX_START, RULE_PX_Z0, cutoff)
+        rows += append_rows(fb.PX_BOOK, Z0_ARM, nav, last.get(Z0_ARM), fb.PX_START, RULE_PX_Z0, cutoff,
+                            stored_last=last_nav.get(Z0_ARM))
     for t, rr, oc in (("forward_book_nav", rows, "book,arm,d"), ("forward_book_holdings", holds, "book,arm,as_of,key")):
         if rr:
             w = await supabase_upsert_table(t, rr, on_conflict=oc)

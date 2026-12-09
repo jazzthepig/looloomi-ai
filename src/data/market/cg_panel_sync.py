@@ -38,10 +38,14 @@ Jazz 2026-09-05 问「Railway 还是 sandbox」时,答案就是这条推出来�
 **失败时 10 分钟一轮 ⇒ 144 轮 × 59 ≈ 8,500 次/天**。
 那正是「额度超支」的形状 —— 而超支的部分**全花在重复的数据上**。
 
-改之后的量级 ≈ **每个标的每天一次**(窗口右端是「今天」,今天那根还没写进去
-⇒ 有洞 ⇒ 打一次;写进去之后,当天剩下的几轮全跳过)⇒ **~230–290 次/天**,
-省 ~780 次/天。⚠️ 这个数**不是**「库里全都有 ⇒ 0 次」——
-见下面「窗口右端」那段:右端永远差着「今天」那根,除非厂商那根一直不给。
+改之后的量级 ≈ **每个标的每天一次**:判据的右端是**最后一个已收盘的 UTC 日**
+(今天 − 1,`last_closed_day`)。那根 bar 在 UTC 00:35 前后才有 ⇒ 当天第一轮它是洞
+⇒ 打一次;写进去之后,当天剩下的几轮全跳过 ⇒ **~230 次/天**。
+
+⚠️ **S-979:原来右端取「今天」,而今天那根在这个源里当天不可能存在**
+(厂商的日线 bar 标的是收盘时刻,D 日那根标 D+1 00:00,见 `bar_semantics`)
+⇒ 每个标的永远有一个洞 ⇒ **每一轮都全量重打**。实测 12-08:29 轮 × 227 对
+≈ 6,640 次,占日额度 41%,`n_pairs_skipped_up_to_date` 每一轮都是 0。
 """
 from __future__ import annotations
 
@@ -86,17 +90,36 @@ BACKFILL_LOOKBACK_DAYS = 60
 # 还不存在 ⇒ 上市前的日子不是洞(不必补)。
 # 读不到这个答案 ⇒ **不裁剪**(宁可多打一次,不可少补一天,S-180)。
 #
-# ⚠️ **窗口右端是「今天」,不是「库里最新的一天」—— 这个选择是有代价的。**
+# ⚠️ **判据右端是墙上时钟,不是「库里最新的一天」。**
 #
 # 「右端取库里最新的一天」听起来更省(库里全都有 ⇒ 全跳过),但那样**面板会冻结**:
 # 库里最新的一天不会自己往前走,而「没有洞 ⇒ 不打外网 ⇒ 库里不会前进」是闭环。
-# ⇒ 右端必须是**墙上时钟**(今天),厂商哪天给到哪天,窗口就跟着走。
+# ⇒ 右端必须跟着**墙上时钟**走。
 #
-# 代价:今天那根 bar 在**这一天的第一轮**还没写进库里 ⇒ 它是一个洞 ⇒ 打一次;
-# 写进去之后,当天剩下的几轮全跳过。⇒ **每个标的每天一次**,不是 0 次。
-# (实测 2026-11-20:库里 `coingecko_pro_ohlc` 最新到 11-18,而 `binance_hist`
-#  到 11-19 —— 面板那两天没写进去,所以那两天它一直在被重打。这是**现象**,
-#  不是判据的错;另外「右端取库里最新那天」的写法会让这个现象永久化。)
+# ⚠️ **但墙上时钟的哪一天?—— 最后一个已收盘的那天,不是今天** (S-979)。
+# 见 `last_closed_day`:今天那根在这个源里当天不可能存在,拿它当右端
+# ⇒ 判据永远为假 ⇒ 每一轮全量重打(实测 29 轮/天 × 227 对)。
+
+
+def last_closed_day(today: dt.date) -> dt.date:
+    """判据的右端:**最后一个已收盘的 UTC 日** = 今天 − 1。
+
+    **不变量**:在 UTC 日 T 之内,这个源里可能存在的最新一根 bar 是 T−1 的。
+
+    证明:厂商日线 bar 的时间戳是**收盘时刻**(`bar_semantics.STAMP
+    ["coingecko_ohlc_range"] == "close"`),覆盖日 = 时间戳所在日 − 1。
+    厂商不会给时间戳晚于「现在」的 bar,而「现在」在 T 日之内
+    ⇒ 时间戳所在日 ≤ T ⇒ 覆盖日 ≤ T−1。∎
+
+    推论:右端取 T ⇒ T 那天对**每个**标的、在 T 日的**每一轮**都是洞
+    ⇒ 一个标的都跳不过。这不是推测 —— 2026-12-08 生产上 29 轮,
+    `n_pairs_skipped_up_to_date` 全是 0 (S-979)。
+
+    右端取 T−1 **仍然是墙上时钟**:过了 UTC 零点它自己往前走一天,
+    面板不会冻结;T−1 那根在 00:35 前后才有 ⇒ 之前的轮次打了拿不到
+    ⇒ 仍是洞 ⇒ 下一轮再打(洞驱动,不会漏)。
+    """
+    return today - dt.timedelta(days=1)
 
 
 def missing_days(covered: set[str], start: dt.date, end: dt.date, *,
@@ -487,6 +510,10 @@ async def run_once(*, client, supabase_query, supabase_upsert,
     _end_d = dt.date.fromisoformat(today)
     _start_d = _end_d - dt.timedelta(days=BACKFILL_LOOKBACK_DAYS)
     out["window"] = f"{_start_d.isoformat()}..{_end_d.isoformat()}"
+    # 取数窗口到「今天」(厂商给到哪天拿到哪天);**判洞只判到最后一个已收盘日**
+    # —— 今天那根当天不可能存在,拿它判洞 ⇒ 永远全量重打 (S-979)。
+    _judge_end = last_closed_day(_end_d)
+    out["judged_through"] = _judge_end.isoformat()
 
     # ⚠️ **没有判据 ⇒ 全量回填**(旧形状)。见 `run_once` 的 docstring:
     # 默认去读库 ⇒ 函数的结果依赖线上库当时的内容,而既有测试因此变成
@@ -518,7 +545,7 @@ async def run_once(*, client, supabase_query, supabase_upsert,
         for _s, _cid in pairs:
             _have = set((_cov or {}).get(_s.upper()) or ())
             _known_first = (_union or {}).get(_s.upper())
-            if _have and not missing_days(_have, _start_d, _end_d,
+            if _have and not missing_days(_have, _start_d, _judge_end,
                                           known_first=_known_first):
                 _skipped.append(_s)
             else:

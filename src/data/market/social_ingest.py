@@ -10,6 +10,9 @@
 `select metric, count(*), max(d) from social_daily group by metric`(max(d) ≈ 今天 − 31 天);
 `select max(snap_d) from sharpe_mindshare_snap`(≈ 今天)。
 
+**Sharpe 12-09 起暂停**(`SHARPE_PAUSED`):供应方改成会员制,免费 key 从 11-21 03:59 UTC 起 401(expire),Jazz 12-09 定「先不用」。
+暂停 = 不再请求;`sharpe_mindshare_snap` 停在 2026-11-20(10-20 起 32 张日快照),S-629 的前向臂就到那一天为止 —— 不是数据缺口,是决定。
+
 映射规则在 S-628 里写死(读社交数值之前):binance_hist 名字去 1000000 / 1000 前缀,与 Santiment ticker 大写精确匹配;
 同一 ticker 多个项目取 marketcapUsd 最大的;匹配不上的也落一行(slug = null),免得每天重试。
 """
@@ -34,6 +37,10 @@ SKIP_IF_FETCHED_WITHIN_H = 20
 UPSERT_CHUNK = 2000
 SAN_SLEEP_S = 1.0
 SHARPE_SLEEP_S = 2.2                  # 免费档 30 次 / 分钟
+#: Sharpe 这条腿暂停的原因(非空 ⇒ 不请求)。恢复:改回 "" 并确认 `SHARPE_AI_KEY` 有效 —— 两件事都要有人拍板,不由循环自己试。
+#: 为什么不是「key 失效就一直报错」:11-21 → 12-09 这条腿报了 165 轮 401,循环连红 19 天,而 Santiment 那条腿一直是好的 ——
+#: 一个已经决定不修的故障挂在心跳上,会把同一个循环里真的坏了的那一次盖住。
+SHARPE_PAUSED = "Jazz 2026-12-09:Sharpe 改会员制,先不买 —— 暂停取数"
 
 _SLUG_OK = re.compile(r"^[a-z0-9][a-z0-9._-]{0,80}$")
 _PREFIXES = ("1000000", "1000")
@@ -404,12 +411,19 @@ async def run_once(now: Optional[datetime] = None) -> dict[str, Any]:
     if not isinstance(plan, dict):
         return {"status": "error", "reason": f"social_ingest_plan 返回 {type(plan).__name__}", "detail": {}}
     parts: dict[str, Any] = {}
-    for name, fn in (("santiment", lambda: run_santiment(plan, now, get_santiment_gql, supabase_upsert_table)),
-                     ("sharpe", lambda: run_sharpe(plan, now, get_sharpe_v1, supabase_upsert_table))):
+    legs = [("santiment", lambda: run_santiment(plan, now, get_santiment_gql, supabase_upsert_table))]
+    if SHARPE_PAUSED:
+        # 暂停是决定,不是故障:不请求、不记 error;最后一张快照是哪天照样说出来(读的人要知道这条序列停在哪)
+        parts["sharpe"] = {"status": "paused", "paused": True, "last_snap": str(plan.get("sharpe_last_snap") or "")[:10] or None,
+                           "reason": f"暂停({SHARPE_PAUSED});最后一张快照 {str(plan.get('sharpe_last_snap') or '无')[:10]}"}
+    else:
+        legs.append(("sharpe", lambda: run_sharpe(plan, now, get_sharpe_v1, supabase_upsert_table)))
+    for name, fn in legs:
         try:
             parts[name] = await fn()
         except Exception as e:                                     # noqa: BLE001 — 一家坏了不拖另一家
             parts[name] = {"status": "error", "reason": f"{type(e).__name__}: {str(e)[:240]}"}
+    parts = {k: parts[k] for k in ("santiment", "sharpe") if k in parts}
     status = "error" if any(v.get("status") == "error" for v in parts.values()) else "ok"
     reason = " | ".join(f"{k}: {v.get('reason', '')}" for k, v in parts.items())
     return {"status": status, "reason": reason[:400], "detail": {**parts, "quota": QUOTA_SEEN}}

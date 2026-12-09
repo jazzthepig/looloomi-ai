@@ -83,33 +83,6 @@ def directional_edge(signal: str, alpha: float | None) -> float | None:
     return None
 
 
-def enrich_rows(rows: list[dict], *, symbol_key: str = "symbol", a_key: str = "a_ret",
-                b_key: str = "b_ret", signal_key: str = "signal",
-                min_priors: int = MIN_PRIORS) -> list[dict]:
-    """Add `beta_pit`, `alpha_beta_adj`, `edge_beta_adj` to chronologically-ordered rows.
-
-    Rows MUST already be sorted oldest→newest; beta for each row is estimated only from that
-    symbol's earlier rows. Rows without enough history get None (not a guess) — expect roughly the
-    first `min_priors` observations per symbol to be unadjustable, which is correct and honest.
-    """
-    hist: dict[str, tuple[list, list]] = {}
-    out = []
-    for r in rows:
-        sym = r.get(symbol_key)
-        a, b = r.get(a_key), r.get(b_key)
-        pa, pb = hist.setdefault(sym, ([], []))
-        beta = estimate_beta_pit(pa, pb, min_priors)
-        adj = beta_adjusted_alpha(a, b, beta)
-        out.append({**r,
-                    "beta_pit": None if beta is None else round(beta, 4),
-                    "alpha_raw": None if (a is None or b is None) else round(float(a) - float(b), 6),
-                    "alpha_beta_adj": None if adj is None else round(adj, 6),
-                    "edge_beta_adj": directional_edge(r.get(signal_key), adj)})
-        if a is not None and b is not None:
-            pa.append(float(a)); pb.append(float(b))
-    return out
-
-
 def summarize(enriched: list[dict]) -> dict:
     """Per-signal {n, mean_edge, t_stat} on the β-adjusted directional edge — the honest scorecard."""
     buckets: dict[str, list[float]] = {}

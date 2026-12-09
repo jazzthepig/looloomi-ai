@@ -340,20 +340,25 @@ def _classify_alpha(alpha: float) -> str:
     return "EXPIRED"
 
 
-async def _bench_price(client, bench_sym: str, target, age_days: float, cache: dict):
-    """Benchmark close nearest `target` — OUR ohlcv_daily first, external fallback.
-    Cached by (symbol, date) within a run."""
-    key = (bench_sym, target.date().isoformat())
-    if key in cache:
+async def _bench_pair(client, bench_sym: str, t0, t1, age_days: float, cache: dict):
+    """基准的两条腿**成对**取自一个源(S-241 的规矩,12-09 属性测试找到的反例):库里两头都有 ⇒ 用库里的;
+    否则外部源两头都有 ⇒ 用外部的;否则 (None, None) —— 不许入口取库里、出口取外部(那样的「基准收益」是两个源的价差,
+    反例里是 +900%)。同一轮里同一个 (源, 基准, 日) 只取一次。"""
+    async def one(src: str, t):
+        key = (src, bench_sym, t.date().isoformat())
+        if key not in cache:
+            if src == "db":
+                cache[key] = await _ohlcv_close_at(client, bench_sym, t)      # our own data first
+            elif bench_sym == _TRADFI_BENCH:
+                cache[key] = await asyncio.to_thread(_tradfi_price_at_sync, bench_sym, t)
+            else:
+                cache[key] = await _crypto_price_at(bench_sym, t, age_days)
         return cache[key]
-    p = await _ohlcv_close_at(client, bench_sym, target)   # our own data first
-    if p is None:
-        if bench_sym == _TRADFI_BENCH:
-            p = await asyncio.to_thread(_tradfi_price_at_sync, bench_sym, target)
-        else:
-            p = await _crypto_price_at(bench_sym, target, age_days)
-    cache[key] = p
-    return p
+    a, b = await one("db", t0), await one("db", t1)
+    if a and b and a > 0:
+        return a, b
+    a, b = await one("ext", t0), await one("ext", t1)
+    return (a, b) if (a and b and a > 0) else (None, None)
 
 
 # ── Main entrypoint ──────────────────────────────────────────────────────────
@@ -479,12 +484,7 @@ async def run_outcome_tracker(dry_run: bool = False, limit: int = 500) -> dict:
             alpha = None
             bench_ret = None
             if bench_sym != sym:   # don't benchmark BTC against itself
-                if source == "ohlcv_daily":               # 12-08:基准的两条腿也同源(不在中途换到外部源)
-                    b_entry = await _ohlcv_close_at(client, bench_sym, sig_dt)
-                    b_exit = await _ohlcv_close_at(client, bench_sym, target)
-                else:
-                    b_entry = await _bench_price(client, bench_sym, sig_dt, age_days, bench_cache)
-                    b_exit  = await _bench_price(client, bench_sym, target, age_days, bench_cache)
+                b_entry, b_exit = await _bench_pair(client, bench_sym, sig_dt, target, age_days, bench_cache)
                 if b_entry and b_exit and b_entry > 0:
                     bench_ret = (b_exit - b_entry) / b_entry
                     alpha = ret - bench_ret

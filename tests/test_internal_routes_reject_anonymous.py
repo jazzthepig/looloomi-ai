@@ -65,6 +65,7 @@
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -195,35 +196,59 @@ HEALTH_503_BY_DESIGN: dict[str, str] = {
 }
 
 
+#: (方法, 路径) → (状态码, 响应文本, 字节数, 异常或 None)。一个进程里同一个无凭证请求只打一次。
+_ANON: dict[tuple[str, str], tuple] = {}
+
+
+def _anon(client, method: str, path: str) -> tuple:
+    """不带凭证的同一个请求只打一次(S-984)。
+
+    公开登记的路由不拒绝匿名调用者,所以探它 = 真的跑一遍处理函数:读库,有的还去读线上站点。主循环、
+    「名单里有没有已收口的」、厂商名检查各打一遍,12-09 在 Mac 上量到这个文件 58.6 秒、向外 80 多个请求。
+    三处检查看的是同一个请求的同一份响应 —— 打一次,三处读。
+    """
+    key = (method, path)
+    if key not in _ANON:
+        kwargs = {"json": VALID_BODIES[path]} if method == "POST" and path in VALID_BODIES else {}
+        try:
+            r = client.request(method, path, **kwargs)
+            _ANON[key] = (r.status_code, r.text, len(r.content), None)
+        except Exception as e:                                # noqa: BLE001
+            _ANON[key] = (None, "", 0, e)
+    return _ANON[key]
+
+
 def _probe(client, method: str, path: str) -> tuple[str, str]:
     """不带凭证打一次,返回四值裁决之一 —— **不是「2xx / 非 2xx」**。
 
     折叠成两值正是初版的错:404(方法不对)、422(body 先炸)、抛异常(=500)
     全都长得像「安全」,而三者一个都没证明这条路由会拒绝无凭证的调用者。
     """
-    kwargs = {"json": VALID_BODIES[path]} if method == "POST" and path in VALID_BODIES else {}
-    try:
-        r = client.request(method, path, **kwargs)
-    except Exception as e:                                    # noqa: BLE001
+    sc, text, n_bytes, exc = _anon(client, method, path)
+    if exc is not None:
         # 鉴权分支上抛异常 = 生产返回 500 而不是 401。四次实测都是这个形状。
-        return BROKEN, f"{type(e).__name__}: {str(e)[:70]}"
-    sc = r.status_code
+        return BROKEN, f"{type(exc).__name__}: {str(exc)[:70]}"
+    return _verdict(path, sc, text, n_bytes)
+
+
+def _verdict(path: str, sc: int, text: str, n_bytes: int) -> tuple[str, str]:
+    """纯函数:一份响应 → 四值裁决。"""
     if sc in (401, 403):
         return GATED, str(sc)
     if sc == 503 and path in FAIL_CLOSED_WHEN_UNCONFIGURED:
         return GATED, "503 未配置 → 拒绝(登记在 FAIL_CLOSED_WHEN_UNCONFIGURED)"
     if sc == 503 and path in HEALTH_503_BY_DESIGN:
         try:
-            body = r.json()
+            body = json.loads(text)
         except ValueError:
             body = None
         if isinstance(body, dict) and "stalled" in body:
-            return OPEN, f"503 停摆读数(登记在 HEALTH_503_BY_DESIGN):{r.text[:60]}"
+            return OPEN, f"503 停摆读数(登记在 HEALTH_503_BY_DESIGN):{text[:60]}"
     if 200 <= sc < 300:
-        return OPEN, f"{sc} ({len(r.content)}B)"
+        return OPEN, f"{sc} ({n_bytes}B)"
     if sc >= 500:
-        return BROKEN, f"{sc}: {r.text[:70]}"
-    return WRONG_SHAPE, f"{sc}: {r.text[:70]}"   # 404 / 422 / 400 —— 什么都没证明
+        return BROKEN, f"{sc}: {text[:70]}"
+    return WRONG_SHAPE, f"{sc}: {text[:70]}"   # 404 / 422 / 400 —— 什么都没证明
 
 
 def _internal_routes():
@@ -372,13 +397,10 @@ def test_no_hardware_names_in_public_internal_payloads():
     c = TestClient(app)
     hits, thawed = [], []
     for p in sorted(PUBLIC_BY_DESIGN):
-        try:
-            r = c.get(p)
-        except Exception:                                     # noqa: BLE001
+        sc, text, _n, exc = _anon(c, "GET", p)
+        if exc is not None or not (200 <= sc < 300):
             continue
-        if not (200 <= r.status_code < 300):
-            continue
-        body = r.text.lower()
+        body = text.lower()
         for b in banned:
             if b in body and (p, b) not in FROZEN:
                 hits.append(f"{p} 含 '{b}'")
@@ -394,6 +416,59 @@ def test_no_hardware_names_in_public_internal_payloads():
     _check("CONDITIONAL 条目都在 FROZEN 里且写明了复现方式",
            all(k in FROZEN and len(v) > 20 for k, v in CONDITIONAL.items()),
            str([k for k, v in CONDITIONAL.items() if k not in FROZEN or len(v) <= 20]))
+
+
+def test_property_the_verdict_is_a_function_of_the_response_alone():
+    """S-984:裁决只看 (路径, 状态码, 响应文本) —— 所以同一份响应读三次和打三次得到同一个裁决。
+    性质:① 401 / 403 永远是 GATED,任何登记都改不了;② 2xx 永远是 OPEN;③ 5xx 只有登记过的两类 503 不是 BROKEN,
+    而且停摆 503 必须真带 `stalled` 才算读数;④ 其余(404 / 422 / 400)什么都没证明。"""
+    import random
+    rng = random.Random(984)
+    paths = (list(FAIL_CLOSED_WHEN_UNCONFIGURED)[:3] + list(HEALTH_503_BY_DESIGN) + list(PUBLIC_BY_DESIGN)[:3]
+             + ["/internal/never-registered"])
+    texts = ['{"stalled": true, "days": 3}', '{"detail": "x"}', "not json", "", '["stalled"]', '{"ok": true}']
+    bad = []
+    for _ in range(3000):
+        p, sc, text = rng.choice(paths), rng.choice([200, 201, 204, 301, 400, 401, 403, 404, 422, 500, 502, 503]), rng.choice(texts)
+        v, _note = _verdict(p, sc, text, len(text))
+        if sc in (401, 403):
+            want = GATED
+        elif 200 <= sc < 300:
+            want = OPEN
+        elif sc == 503 and p in FAIL_CLOSED_WHEN_UNCONFIGURED:
+            want = GATED
+        elif sc == 503 and p in HEALTH_503_BY_DESIGN and text.startswith('{"stalled"'):
+            want = OPEN
+        elif sc >= 500:
+            want = BROKEN
+        else:
+            want = WRONG_SHAPE
+        if v != want:
+            bad.append((p, sc, text, v, want))
+    _check("裁决是响应的纯函数,四类一个不串(3000 例)", not bad, str(bad[:3]))
+
+    calls = []
+
+    class _Once:
+        def request(self, method, path, **kw):
+            calls.append((method, path))
+
+            class R:
+                status_code, text, content = 401, "", b""
+            return R()
+
+    saved = dict(_ANON)
+    _ANON.clear()
+    try:
+        c = _Once()
+        first = _probe(c, "GET", "/internal/x")
+        again = [_probe(c, "GET", "/internal/x") for _ in range(5)]
+        _anon(c, "POST", "/internal/x")
+        _check("同一个无凭证请求一个进程里只打一次;方法不同算另一个请求",
+               calls == [("GET", "/internal/x"), ("POST", "/internal/x")] and all(a == first for a in again), str(calls))
+    finally:
+        _ANON.clear()
+        _ANON.update(saved)
 
 
 if __name__ == "__main__":

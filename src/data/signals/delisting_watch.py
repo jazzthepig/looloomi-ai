@@ -198,11 +198,6 @@ async def excluded_with_reasons(now: Optional[dt.datetime] = None) -> dict[str, 
     return out
 
 
-async def excluded_symbols(now: Optional[dt.datetime] = None) -> set[str]:
-    """硬规则名单(集合)。**读不到就抛** —— 调用方 fail closed(不开新票),不能把「读不到」当成「名单是空的」。"""
-    return set(await excluded_with_reasons(now))
-
-
 def panel_conflicts(excl: set[str]) -> dict[str, list[str]]:
     """多头账本面板里出现了名单上的名字 ⇒ {账本: [名字]}(硬规则要求剔除;面板是静态的,出现就要人改)。"""
     import importlib

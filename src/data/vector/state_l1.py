@@ -232,20 +232,3 @@ def record_build(con: sqlite3.Connection, start: str, end: str,
     )
     con.commit()
     return build_id
-
-
-def panel_from_db(con: sqlite3.Connection, start: str = START_DATE
-                  ) -> dict[str, dict[str, Optional[float]]]:
-    """{date: {series: value|None}} — the ragged panel L2 consumes.
-
-    Missing pairs are returned as explicit None rather than omitted, so a
-    consumer iterating series sees the hole instead of silently shortening its
-    own feature list.
-    """
-    keys = [s.key for s in REGISTRY]
-    out: dict[str, dict[str, Optional[float]]] = {}
-    for d, series, value in con.execute(
-        "select d, series, value from l1_observations where d >= ? order by d", (start,)
-    ):
-        out.setdefault(d, {k: None for k in keys})[series] = value
-    return out

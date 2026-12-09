@@ -234,3 +234,93 @@ def test_the_app_starts_the_watch_and_reports_both_stalls_and_quiet():
     assert "create_task(_loop_stall_loop())" in handler
     assert "start()" not in handler, (
         "启动钩子里只许起那条 *_loop 任务:启动探针按名字跳过 *_loop(S-161),钩子里直接起线程的话,探针里也会跑")
+
+
+def test_the_allocation_day_loop_is_off_the_event_loop():
+    """12-09:`allocator.run_once` 里「每天 × 每本账」的证据窗口与 pod 状态是纯 CPU(pandas),两次启动各把进程停了 7–10 秒
+    (看门线程点名 allocator.py forward_window ← _allocation_loop)。它必须在线程里跑。"""
+    import ast
+    tree = ast.parse((ROOT / "src/data/allocation/allocator.py").read_text(encoding="utf-8"))
+    run = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "run_once")
+    src = ast.unparse(run)
+    assert "await asyncio.to_thread(_decide_all)" in src and "await asyncio.to_thread(nav_path" in src
+    inner = next(n for n in ast.walk(run) if isinstance(n, ast.FunctionDef) and n.name == "_decide_all")
+    assert "forward_window(" in ast.unparse(inner) and "pod_state(" in ast.unparse(inner), "重的那段在线程函数里"
+    outside = [n for n in run.body if not (isinstance(n, ast.FunctionDef) and n.name == "_decide_all")]
+    assert not any("pod_state(" in ast.unparse(n) for n in outside), "事件循环上不再直接算 pod 状态"
+
+
+def test_the_standard_outcome_rows_are_computed_off_the_event_loop():
+    """12-09 11:41:分配循环那一处修掉之后,看门线程点到下一个 —— `standard_outcomes.py` 的 `_ret` ← `_standard_outcomes_loop`
+    (5.2 秒)。`outcome_rows` 是纯函数(逐名字 × 逐日取值),必须在线程里算;放进线程前后结果逐行相同。"""
+    import ast
+    import asyncio
+    import pandas as pd
+    from src.data.cis import standard_outcomes as so
+    tree = ast.parse((ROOT / "src/data/cis/standard_outcomes.py").read_text(encoding="utf-8"))
+    run = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "run_once")
+    src = ast.unparse(run)
+    assert "await asyncio.to_thread(outcome_rows," in src
+    assert src.count("outcome_rows(") == 0, "事件循环上不再直接调用"
+    idx = pd.date_range("2026-01-01", periods=120, freq="D")
+    closes = {f"C{i}": pd.Series([100.0 + i + 0.5 * k for k in range(120)], index=idx) for i in range(12)}
+    closes["BTC"] = pd.Series([50000.0 + 10 * k for k in range(120)], index=idx)
+    classes = {k: "Crypto" for k in closes}
+    points = {f"C{i}": [{"d": "2026-02-10", "signal": "NEUTRAL", "grade": "B", "provenance": "published"}] for i in range(12)}
+    direct = so.outcome_rows(points, closes, classes, frozenset({"Equity"}), idx[-1])
+
+    async def threaded():
+        return await asyncio.to_thread(so.outcome_rows, points, closes, classes, frozenset({"Equity"}), idx[-1])
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "computed_at"} for r in rows]
+    assert len(direct) == 12 and strip(asyncio.run(threaded())) == strip(direct)
+
+
+def test_the_protocol_history_download_is_parsed_off_the_event_loop(monkeypatch):
+    """S-986:12-09 15:16:42 整个进程停了 9.1 秒 —— `_fetch_defillama_tvl` 在事件循环上解压、解析一个协议的整段历史。
+    行为判据,不看写法:取数那一步阻塞 0.4 秒的时候,循环上的另一个协程照常在走;换算结果与原来一致。"""
+    import asyncio
+    import time
+
+    from src.data.market import protocol_engine as pe
+    now = time.time()
+    payload = {"tvl": [{"date": now - 40 * 86400, "totalLiquidityUSD": 1_000_000.0},
+                       {"date": now - 7 * 86400, "totalLiquidityUSD": 2_000_000.0},
+                       {"date": now - 3600, "totalLiquidityUSD": 3_000_000.0}],
+               "currentChainTvls": {"Ethereum": 3_000_000.0, "borrowed": 9e9}, "mcap": 5, "category": "Lending"}
+    seen = []
+
+    def blocking(url, timeout=8):
+        seen.append(url)
+        time.sleep(0.4)                       # 同步阻塞:如果它跑在事件循环上,下面的计数器这 0.4 秒一下都走不了
+        return 200, payload
+
+    monkeypatch.setattr(pe, "_get_json_blocking", blocking)
+
+    async def go():
+        ticks = 0
+        done = asyncio.Event()
+
+        async def ticker():
+            nonlocal ticks
+            while not done.is_set():
+                await asyncio.sleep(0.01)
+                ticks += 1
+
+        tk = asyncio.create_task(ticker())
+        out = await pe._fetch_defillama_tvl("s986-test-slug")
+        done.set()
+        await tk
+        return out, ticks
+
+    out, ticks = asyncio.run(go())
+    assert seen == ["https://api.llama.fi/protocol/s986-test-slug"]
+    assert ticks >= 15, f"取数的 0.4 秒里循环只走了 {ticks} 下 —— 阻塞的那一步还在事件循环上"
+    assert out["tvl"] == 3_000_000.0 and out["tvl_basis"] == "defillama_tvl"
+    assert out["tvl_7d_ago"] == 2_000_000.0 and out["change_7d"] == 50.0
+    assert out["tvl_30d_ago"] == 1_000_000.0 and out["change_30d"] == 200.0
+    assert out["chains"] == ["Ethereum", "borrowed"] and out["mcap"] == 5 and out["category"] == "Lending"
+
+    monkeypatch.setattr(pe, "_get_json_blocking", lambda url, timeout=8: (404, None))
+    assert asyncio.run(pe._fetch_defillama_tvl("s986-missing")) is None          # 读不到 = 不知道,不是 0
+    monkeypatch.setattr(pe, "_get_json_blocking", lambda url, timeout=8: (200, ["not", "a", "dict"]))
+    assert asyncio.run(pe._fetch_defillama_tvl("s986-odd")) is None

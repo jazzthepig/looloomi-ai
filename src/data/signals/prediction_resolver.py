@@ -40,7 +40,7 @@ import httpx
 # Reuse the battle-tested resolution engine — no duplication.
 from src.data.signals.outcome_tracker import (
     _parse_dt, _crypto_price_at, _ohlcv_close_at, _tradfi_price_at_sync,
-    _bench_price, _benchmark_for, _sb_headers, _TRADFI_CLASSES,
+    _benchmark_for, _sb_headers, _TRADFI_CLASSES,
     _SB_URL, _SB_KEY, GRACE_DAYS,
 )
 

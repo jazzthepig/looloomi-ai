@@ -42,6 +42,7 @@ def _no_redis(monkeypatch):
     # S-895 阶段 0:闸门外的账也要清 —— 否则上一条用例的记账会漏进下一条。
     monkeypatch.setattr(cg_guard, "_local_unbudgeted", {})
     monkeypatch.setattr(cg_guard, "_local_unbudgeted_ep", {})
+    monkeypatch.setattr(cg_guard, "_local_spent_ep", {})
     monkeypatch.setenv("CG_DAILY_BUDGET", "5")
     monkeypatch.setenv("CG_BREAKER_COOLDOWN_S", "300")
     yield
@@ -367,7 +368,7 @@ def test_闸门外的调用进账_并按端点分组():
 
 
 def test_同步调用点也进账():
-    """两个 `requests` 调用点(`exchange_data.py` / `mmi_index_v3.py`)没有事件
+    """同步 `requests` 调用点(`mmi_index_v3.py`)没有事件
     循环 ⇒ 记账必须**同步**落,不能因为「没有 loop」就静默丢掉。"""
     cg_guard.note_unbudgeted_call("coingecko", "/simple/price")
 
@@ -471,3 +472,94 @@ def test_端点标签把coin_id归一():
         "https://pro-api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd"
     ) == "/simple/price"
     assert cg_guard.endpoint_label("") == "(unknown)"
+
+
+# ── S-979:闸门内的分项账 ──────────────────────────────────────────────
+
+def test_分项账的端点标签是有界的():
+    """带 id 的段一律归一 —— 否则一个交易所 / 一个合约就是一行,读数没法用。"""
+    L = cg_guard.quota_label
+    assert L("https://pro-api.coingecko.com/api/v3/coins/bitcoin/ohlc/range?x=1") \
+        == "/coins/{id}/ohlc/range"
+    assert L("https://pro-api.coingecko.com/api/v3/coins/markets") == "/coins/markets"
+    assert L("https://pro-api.coingecko.com/api/v3/exchanges/binance/volume_chart/range") \
+        == "/exchanges/{id}/volume_chart/range"
+    assert L("https://pro-api.coingecko.com/api/v3/derivatives/exchanges/binance_futures") \
+        == "/derivatives/exchanges/{id}"
+    assert L("https://pro-api.coingecko.com/api/v3/derivatives/exchanges/list") \
+        == "/derivatives/exchanges/list"
+    assert L("https://pro-api.coingecko.com/api/v3/onchain/networks/eth/tokens/0xabc/top_holders") \
+        == "/onchain/networks/{id}/tokens/{id}/top_holders"
+    assert L("https://pro-api.coingecko.com/api/v3/companies/public_treasury/bitcoin") \
+        == "/companies/public_treasury/{id}"
+    # 性质:随便多少个不同的 id,标签集合的大小不随 id 数增长。
+    _labels = {L(f"https://pro-api.coingecko.com/api/v3/coins/c{i}/market_chart/range")
+               for i in range(500)}
+    _labels |= {L(f"https://x/api/v3/exchanges/e{i}/volume_chart/range") for i in range(500)}
+    _labels |= {L(f"https://x/api/v3/onchain/networks/n{i}/tokens/t{i}/top_holders")
+                for i in range(500)}
+    assert len(_labels) == 3, _labels
+
+
+def test_分项账_每一次计数都有名字_且加起来等于总数():
+    """**性质** (S-979):闸门内每花一次,分项账里恰好多一笔;分项之和 == 日总数。
+
+    起因:12-08 额度 14:20 用尽,唯一自报次数的大户只占 1,856 / 16,000 ——
+    其余没有名字 ⇒ 没法修。总数对而分项缺,等于只有账单没有明细。
+    """
+    import random
+    monkeypatch_budget = 10_000
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={})
+
+    async def _some_loop_body(c, url):          # 调用方 = 这个测试文件里的函数
+        return await c.get(url)
+
+    async def go():
+        import os
+        os.environ["CG_DAILY_BUDGET"] = str(monkeypatch_budget)
+        _rng = random.Random(979)
+        _urls = ["https://pro-api.coingecko.com/api/v3/coins/markets",
+                 "https://pro-api.coingecko.com/api/v3/coins/{}/ohlc/range",
+                 "https://pro-api.coingecko.com/api/v3/global",
+                 "https://pro-api.coingecko.com/api/v3/exchanges/{}/volume_chart/range"]
+        _n = 0
+        async with _client(handler) as c:
+            for _ in range(60):
+                u = _rng.choice(_urls).format(f"id{_rng.randint(0, 99)}")
+                await _some_loop_body(c, u)
+                _n += 1
+        bd = await cg_guard.spent_breakdown()
+        brief = await cg_guard.quota_brief(top=3)
+        return _n, bd, brief, await cg_guard.used_today()
+
+    n, bd, brief, used = asyncio.run(go())
+    assert used == n
+    assert sum(bd.values()) == n, (bd, n)
+    assert len(bd) <= 4, bd                                  # 有界:4 个端点 × 1 个调用方
+    assert list(bd.values()) == sorted(bd.values(), reverse=True)
+    assert brief["used"] == n and brief["labelled"] == n and len(brief["top"]) == 3
+    # 调用方是**栈上最近的 src/ 帧**;测试文件不在 src/ 下 ⇒ 这里没有 ⇒ (unknown)。
+    assert all(k.split("|", 1)[1] == "(unknown)" for k in bd), bd
+
+
+def test_调用方标签_跳过取数包装层_指到真正要数据的那一层():
+    """`data_layer.get_cg_*` 是包装层 —— 栈上有更外层的 src/ 帧时,记外层的。"""
+    import types
+    root = cg_guard._SRC_ROOT
+
+    def _mk(filename, name, inner):
+        # 造一个「文件名在 src/ 下」的函数帧,在里面调 inner()
+        code = compile(f"def {name}(inner):\n    return inner()\n", filename, "exec")
+        ns: dict = {}
+        exec(code, ns)
+        return lambda: ns[name](inner)
+
+    leaf = cg_guard.caller_label
+    via_wrapper = _mk(root + "data/market/data_layer.py", "get_cg_ohlc_range", leaf)
+    assert via_wrapper() == "data_layer.get_cg_ohlc_range"      # 只有包装层 ⇒ 退回它
+    via_loop = _mk(root + "data/market/cg_pro_backfill.py", "backfill_symbol", via_wrapper)
+    assert via_loop() == "cg_pro_backfill.backfill_symbol"      # 有外层 ⇒ 记外层
+    assert leaf() == "(unknown)"                                 # 栈上没有 src/ 帧
+

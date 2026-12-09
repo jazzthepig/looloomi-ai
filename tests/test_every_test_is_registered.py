@@ -86,6 +86,13 @@ VALIDATION_TESTS = ROOT / "src" / "research" / "validation" / "tests"
 #: 这一行必须删掉,否则名单会变成永久特赦(和 test_no_investor_facing_internals
 #: 里 `KNOWN_CODE_ONLY` 同一个设计)。
 EXEMPT = {
+    "_segments":
+        "不是测试文件,是取 AST 节点源码的小工具(S-984:行表每份源码只切一次)。由已注册的 test_cg_call_sites / "
+        "test_cg_global_single_path / test_loops_record_attempts / test_source_policy import;"
+        "它和标准库的逐字符对拍在 test_cg_call_sites::test_快的切片和标准库的逐个相等。",
+    "_prop":
+        "不是测试文件,是属性测试的小工具(forall / patched / close,12-09)。由已注册的 tests/test_properties_*.py import;"
+        "它自己没有断言可跑。",
     "rr_matrix_cases":
         "不是测试文件,是 lane B 的 T-045 用例库(每个函数返回 (ok, msg))。由已注册的 tests/test_rr_matrix.py "
         "逐个 import 并断言;单独跑它只会打印,不会让任何东西变红(S-496)。",

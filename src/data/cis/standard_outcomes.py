@@ -17,6 +17,7 @@ S-539 之后,页面上的分数、等级、档位都是正式日终序列;但「
 """
 from __future__ import annotations
 
+import asyncio
 import math
 from datetime import datetime, timezone
 from typing import Any, Mapping, Optional
@@ -110,7 +111,9 @@ async def run_once() -> dict[str, Any]:
     classes = {k: v["class"] for k, v in assets.items()}
     points = {s: [{"d": p["d"], "signal": p.get("signal"), "grade": p.get("grade"), "provenance": p.get("provenance")}
                   for p in pts] for s, pts in hist.items()}
-    rows = outcome_rows(points, closes, classes, TRADFI, last_close)
+    # 纯 CPU(逐名字 × 逐日的 pandas 取值):12-09 11:41 看门线程点名 `_ret` ← `_standard_outcomes_loop`,事件循环停了 5.2 秒。
+    # 纯函数、只读内存里的东西 ⇒ 放到线程里算,结果一样。
+    rows = await asyncio.to_thread(outcome_rows, points, closes, classes, TRADFI, last_close)
     for i in range(0, len(rows), 1000):
         res = await supabase_upsert_table(TABLE, rows[i:i + 1000], on_conflict="symbol,d")
         if not res.ok:

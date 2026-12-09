@@ -4,6 +4,8 @@
    在留出段复现;但那是后视镜。供给拆分给的是**还没放出来的**:非流通量、锁仓钱包各自多少、哪一个异常。
    非流通 ÷ 总量 = 悬在头上的供给;它逐日变小 = 正在解锁 —— 这是被迫的供给(原因层),不是价格倒影。
    **没有历史 ⇒ 前向积累。** 宇宙 = 时点宇宙里最近 3 天还有市值的币,按市值取前 `MAX_COINS`;没有拆分的币(404)本进程内记住、不再问。
+   **一个币一天一张快照,先到的那张算数**(S-979):这一天已经有行的币不再问。此前每一轮都把 300 个币重问一遍并覆盖当天那行,
+   而循环每次重启都会再跑一轮 ⇒ 12-08 成功 6 轮 ≈ 1,800 次调用换 301 行,且「这一天记下的是哪一刻」取决于当天重启了几次。
 2. **新上的币(`/coins/list/new`,最近 200 个)。** 每天新上多少个 = 注意力与流动性被摊薄的速度。首个快照自带几天历史,此后前向。
 
 判活:`select d, count(*) from coin_supply_daily group by 1 order by 1 desc limit 3` 与 `select count(*), max(activated_at) from cg_new_coins`。
@@ -71,6 +73,11 @@ def pick(universe: list[dict], today: dt.date) -> list[str]:
     return [u["coin_id"] for u in live if u["coin_id"] not in _NO_BREAKDOWN][:MAX_COINS]
 
 
+def due(picked: list[str], have_today: set) -> list[str]:
+    """纯函数。这一轮要问的币 = 选中的里面今天还没有快照的,保持原顺序。"""
+    return [c for c in picked if c not in have_today]
+
+
 async def run_once(now: Optional[dt.datetime] = None, fetch=None, read=None, upsert=None) -> dict[str, Any]:
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     real = fetch is None
@@ -97,7 +104,13 @@ async def run_once(now: Optional[dt.datetime] = None, fetch=None, read=None, ups
         have = {r["coin_id"] for r in await read(NEW_TABLE, {"select": "coin_id", "coin_id": f"in.({','.join(r['coin_id'] for r in new_rows)})"})}
         fresh = [r for r in new_rows if r["coin_id"] not in have]
         new_ok = (not fresh) or bool(await upsert(NEW_TABLE, fresh, on_conflict="coin_id"))
-    coins = pick(await read(UNIVERSE_VIEW, {"select": "coin_id,last_d,last_mcap"}), now.date())
+    picked = pick(await read(UNIVERSE_VIEW, {"select": "coin_id,last_d,last_mcap"}), now.date())
+    have_today = {r.get("coin_id") for r in await read(SUPPLY_TABLE, {"select": "coin_id", "d": f"eq.{d}"})}
+    coins = due(picked, have_today)
+    if picked and not coins:
+        return {"ok": new_ok, "status": "already_done", "supply_rows": 0, "already": len(picked), "no_breakdown": 0, "errors": 0,
+                "new_coins_seen": len(new_rows),
+                "why": f"{d} 的拆分 {len(picked)} 个币都已在库里,没有再问 · 新币快照 {len(new_rows)} 个" + ("" if new_ok else " · 新币写入失败")}
     rows, missing, errors = [], 0, 0
     for c in coins:
         failed = False
@@ -116,6 +129,9 @@ async def run_once(now: Optional[dt.datetime] = None, fetch=None, read=None, ups
             await asyncio.sleep(PAUSE_S)
     if rows and not await upsert(SUPPLY_TABLE, rows, on_conflict="d,coin_id"):
         return {"ok": False, "why": f"写 {SUPPLY_TABLE} 失败"}
-    return {"ok": bool(rows) and new_ok, "supply_rows": len(rows), "no_breakdown": missing, "errors": errors, "new_coins_seen": len(new_rows),
-            "why": f"拆分 {len(rows)} / 问了 {len(coins)} 个币(没有拆分 {missing},错 {errors})· 新币快照 {len(new_rows)} 个"
+    already = len(picked) - len(coins)
+    # 今天已有快照的币不算缺:只有「一个都没有」(这一轮没拿到、库里今天也没有)才是没干成
+    return {"ok": (bool(rows) or already > 0) and new_ok, "supply_rows": len(rows), "already": already, "no_breakdown": missing,
+            "errors": errors, "new_coins_seen": len(new_rows),
+            "why": f"拆分 {len(rows)} / 问了 {len(coins)} 个币(今天已有 {already} 个没问,没有拆分 {missing},错 {errors})· 新币快照 {len(new_rows)} 个"
                    + ("" if new_ok else " · 新币写入失败")}

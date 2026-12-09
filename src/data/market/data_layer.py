@@ -243,60 +243,6 @@ async def get_ohlcv(symbol: str, interval: str = "1h", limit: int = 100) -> list
         return [{"error": str(e)}]
 
 
-async def get_orderbook_imbalance(symbol: str, limit: int = 20) -> dict:
-    """
-    Compute orderbook depth imbalance for a symbol.
-    bid_imbalance = (bid_vol - ask_vol) / (bid_vol + ask_vol)
-    Range: -1.0 (all asks) to +1.0 (all bids).
-
-    Data source: Binance Vision /api/v3/depth
-    Cache TTL: 300s (5 minutes)
-    """
-    key = f"ob_imbalance:{symbol.upper()}:{limit}"
-    cached = _cache_get(key, ttl=300)
-    if cached:
-        return cached
-
-    ticker = SYMBOL_MAP.get(symbol.upper(), f"{symbol.upper()}USDT")
-    try:
-        client = _get_binance_client()
-        r = await client.get(
-            f"{BINANCE_BASE}/depth",
-            params={"symbol": ticker, "limit": limit},
-        )
-        r.raise_for_status()
-        data = r.json()
-
-        bids = data.get("bids", [])
-        asks = data.get("asks", [])
-
-        bid_vol = sum(float(b[1]) for b in bids)
-        ask_vol = sum(float(a[1]) for a in asks)
-        total   = bid_vol + ask_vol
-
-        if total == 0:
-            imbalance = 0.0
-        else:
-            imbalance = (bid_vol - ask_vol) / total
-
-        result = {
-            "symbol":       symbol.upper(),
-            "bid_imbalance": round(imbalance, 4),
-            "bid_vol":      round(bid_vol, 2),
-            "ask_vol":      round(ask_vol, 2),
-            "total_vol":    round(total, 2),
-            "best_bid":     float(bids[0][0]) if bids else None,
-            "best_ask":     float(asks[0][0]) if asks else None,
-            "spread":       round(float(asks[0][0]) - float(bids[0][0]), 8) if (bids and asks) else None,
-            "n_levels":     limit,
-            "timestamp":    datetime.now(timezone.utc).isoformat(),
-        }
-        return _cache_set(key, result)
-
-    except Exception as e:
-        return {"symbol": symbol.upper(), "error": str(e)}
-
-
 async def get_top_gainers_losers() -> dict:
     """Get top 5 gainers and losers from Binance USDT pairs."""
     key = "gainers_losers"
@@ -596,22 +542,6 @@ async def get_protocol(protocol_slug: str) -> dict:
         return _cache_set(key, result)
     except Exception as e:
         return {"error": str(e)}
-
-
-async def get_token_price_llama(coin_id: str) -> Optional[float]:
-    """
-    Get token price from DeFiLlama coins API.
-    coin_id format: 'coingecko:bitcoin' or 'ethereum:0x...' (contract address)
-    """
-    try:
-        client = _get_llama_client()
-        r = await client.get(f"{LLAMA_COINS}/prices/current/{coin_id}")
-        coins = r.json().get("coins", {})
-        if coins:
-            return list(coins.values())[0].get("price")
-    except Exception:
-        pass
-    return None
 
 
 async def get_stablecoin_overview() -> dict:
@@ -2809,12 +2739,6 @@ async def get_token_transfers(address: str, limit: int = 20) -> dict:
     )
 
 
-async def get_top_token_holders(token_address: str) -> dict:
-    """Top 10 holders of an ERC-20 token (good for whale tracking)."""
-    return await etherscan_request("token", "tokenholderlist",
-                                    contractaddress=token_address, page=1, offset=10)
-
-
 async def get_eth_gas() -> dict:
     """Current ETH gas prices."""
     key = "gas"
@@ -3261,71 +3185,6 @@ def _derive_macro_regime(cpi: float, gdp: float, rate: float, rate_trend: str) -
     if gdp < 1 or (rate > 5 and cpi > 3):
         return "RISK_OFF"
     return "RISK_ON"
-
-
-def derive_regime_unified(
-    vix: Optional[float] = None,
-    fng_value: Optional[int] = None,
-    btc_30d: float = 0.0,
-    btc_dom: float = 52.0,
-    cpi: float = 0.0,
-    gdp: float = 0.0,
-    rate: float = 0.0,
-    rate_trend: str = "",
-) -> str:
-    """
-    Weighted regime classifier combining crypto sentiment (VIX/FNG/BTC) and
-    real-economy signals (CPI/GDP/rates). Returns a unified regime string.
-
-    Weights:
-      Crypto sentiment (VIX/FNG/BTC momentum): 40%
-      Real-economy (CPI/GDP/rates):          60%
-
-    Each signal normalized 0-100:
-      vix_sentiment:   100-vix  (VIX 10→90, 30→70 is bearish)
-      fng_sentiment:   fng      (FNG 0-100 direct)
-      btc_momentum:    BTC 30d change mapped to 0-100
-      econ_sentiment:  derived from _derive_macro_regime on macro inputs
-
-    All regimes: Goldilocks / Risk-On / Easing / Neutral / Tightening / Risk-Off / Stagflation
-    """
-    # ── Crypto sentiment score (0-100) ───────────────────────────────────────
-    vix_s  = max(0.0, min(100.0, 100.0 - (vix or 20.0)))       # low VIX = bullish
-    fng_s  = max(0.0, min(100.0, float(fng_value or 50)))
-    btc_s  = max(0.0, min(100.0, (btc_30d + 20) * 2.5))        # -20%→0, +20%→100
-
-    crypto_score = vix_s * 0.35 + fng_s * 0.40 + btc_s * 0.25   # 0-100
-
-    # ── Real-economy score (0-100) ─────────────────────────────────────────────
-    # Use the same threshold logic as _derive_macro_regime but emit a 0-100 score
-    _MACRO_WEIGHTS = {
-        "STAGFLATION": 10,
-        "TIGHTENING":  25,
-        "RISK_OFF":    20,
-        "NEUTRAL":     45,
-        "EASING":      60,
-        "RISK_ON":     70,
-        "GOLDILOCKS":  85,
-    }
-    macro_regime = _derive_macro_regime(cpi=cpi, gdp=gdp, rate=rate, rate_trend=rate_trend)
-    macro_score = _MACRO_WEIGHTS.get(macro_regime, 45)
-
-    # ── Weighted combined score ─────────────────────────────────────────────────
-    combined = crypto_score * 0.40 + macro_score * 0.60          # 0-100
-
-    if combined >= 80:
-        return "GOLDILOCKS"
-    if combined >= 70:
-        return "RISK_ON"
-    if combined >= 60:
-        return "EASING"
-    if combined >= 45:
-        return "NEUTRAL"
-    if combined >= 30:
-        return "TIGHTENING"
-    if combined < 20:
-        return "RISK_OFF"
-    return "STAGFLATION"
 
 
 # ── World Bank Fallback — Free macro data for HK / CN / USA ───────────────────
@@ -4702,53 +4561,6 @@ async def get_cg_market_chart_range(coin_id: str, from_ts: int, to_ts: int, inte
         return _cache_set(key, result)
     except Exception as e:
         return {"coin_id": coin_id, "available": False, "error": str(e)}
-
-
-async def get_cg_coin_history(coin_id: str, date_str: str) -> dict:
-    """
-    CoinGecko /coins/{id}/history — snapshot price, market cap, volume at a specific date.
-    date_str format: 'DD-MM-YYYY' (CoinGecko format)
-
-    Returns: {price, market_cap, volume_24h, date_str, source}
-    TTL: 24h (historical snapshots are immutable)
-
-    Key use cases:
-      - Regime fitness: exact price at CIS score timestamp
-      - Backtest: reconstruct entry/exit prices for any historical date
-    """
-    key = f"cg_hist_{coin_id}_{date_str}"
-    cached = _cache_get(key, ttl=86400)
-    if cached:
-        return cached
-    r_cached = await _redis_get(key)
-    if r_cached:
-        return _cache_set(key, r_cached)
-
-    base = CG_PRO_BASE if CG_API_KEY else "https://api.coingecko.com/api/v3"
-    client = _get_cg_client()
-    try:
-        r = await client.get(
-            f"{base}/coins/{coin_id}/history",
-            headers=_cg_headers(),
-            params={"date": date_str, "localization": "false"},
-            timeout=15,
-        )
-        r.raise_for_status()
-        data = r.json()
-        md = data.get("market_data", {})
-        result = {
-            "coin_id":    coin_id,
-            "date_str":   date_str,
-            "available":  True,
-            "price":      md.get("current_price", {}).get("usd"),
-            "market_cap": md.get("market_cap", {}).get("usd"),
-            "volume_24h": md.get("total_volume", {}).get("usd"),
-            "source":     "coingecko_pro" if CG_API_KEY else "coingecko_free",
-        }
-        await _redis_set(key, result, ttl=86400)
-        return _cache_set(key, result)
-    except Exception as e:
-        return {"coin_id": coin_id, "date_str": date_str, "available": False, "error": str(e)}
 
 
 async def get_cg_circulating_supply_chart(coin_id: str, days: int = 30) -> dict:
