@@ -373,7 +373,7 @@ async def mark_and_rebalance(dry_run: bool = False, force: bool = False,
         # 读不到(None)时**不跳过** —— 读不到 ≠ 已经写过,重跑是幂等的。
         _has = await _row_exists_for(NAV_TABLE, str(today))
         if _has:
-            return {"status": "skipped", "reason": "already_marked_today",
+            return {"status": "already_marked", "reason": "already_marked_today",   # 今天那行已在 = ok,不是拒绝(S-862)
                 "date": str(today), "nav": state.get("nav", 1.0)}
 
     universe = FULL_UNIVERSE
