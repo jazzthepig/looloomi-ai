@@ -2,8 +2,8 @@
   "id": "T-486",
   "title": "preflight 一轮 20 多分钟,时间花在哪一步?—— 在 Mac 上用写好的计时脚本跑两遍,交最慢的 40 步与「哪些步彼此独立」的清单(只量,不改门)",
   "lane": "lane-b",
-  "owner": "lane-b",
-  "status": "open",
+  "owner": "seth",
+  "status": "claimed",
   "created": "2026-12-09",
   "source": "seth 12-09(Jazz「提升项目速度 x100」;台账 S-980)。12-09 一天 8 批提交,每批从入队到推上去 25 分 14 秒 – 25 分 48 秒,其中 preflight 占 20 分钟以上。scripts/preflight.sh 2,285 行:约 140 次 `python3 -m tests.X`、64 次 pytest(其中一次 225 个文件)、启动冒烟,全部顺序跑。没有人量过每一步。Seth 的沙箱是 FUSE + Python 3.10,量出来的不代表 Mac。",
   "assigned_by": "seth",
@@ -38,6 +38,6 @@
     "docs/research/T-486_preflight_profile.md",
     "docs/research/scenarios/lane-b-T-486.json"
   ],
-  "notes": "Seth 派活备注:`git fetch origin && git switch -c lane-b/T-486 origin/main`。计时脚本已在 main(scripts/preflight_profile.py),只跑不改;它把 preflight.sh 原样交给 bash 并给每一行输出打时刻,一行之前的空白 = 打出这一行的那一步花的时间。一遍约 20–25 分钟,用 nohup 后台跑、轮询 TSV 的行数,不要在前台等。两遍之间不要改任何文件。报告里的每个秒数都来自 TSV,不估。T-483 的 CHANGES 若还开着,先交这张(这张半小时机器时间、你的步数很少)。",
+  "notes": "Seth 派活备注:`git fetch origin && git switch -c lane-b/T-486 origin/main`。计时脚本已在 main(scripts/preflight_profile.py),只跑不改;它把 preflight.sh 原样交给 bash 并给每一行输出打时刻,一行之前的空白 = 打出这一行的那一步花的时间。一遍约 20–25 分钟,用 nohup 后台跑、轮询 TSV 的行数,不要在前台等。两遍之间不要改任何文件。报告里的每个秒数都来自 TSV,不估。T-483 的 CHANGES 若还开着,先交这张(这张半小时机器时间、你的步数很少)。\n\n【Seth 12-09 16:05 UTC 接手】lane-b 跑出一份(`_reports/preflight_profile_20261209T134800Z.tsv`,1,285.6 秒),第二份没跑成,5 小时额度用完。读数与处置在台账 S-984:最大的 6 个间隔 = 74%。已修并上线:启动处理函数直接等 120 秒(开机三次 396.6 秒 → 几秒;4654fb75)、三个 CoinGecko 守卫反复扫仓库(115 秒;63b53bc2)、/internal/ 鉴权守卫同一请求打三遍(58.6 秒;0fd7c5c2)、随机组合模拟(95.6 秒;994b0547)。批次从入队到提交:26 分 52 秒 → 16 分 15 秒 → 14 分 20 秒(后一批带 5 个提交)。**还开着的一项:**大 pytest 行 `[71%]→[75%]` 的 352.3 秒 —— 同一批文件在沙盒里 8 秒、没有 socket 调用,只在 Mac 上慢;门现在自己把每个测试的耗时落到 `_reports/preflight_big_pytest.xml`(`python3 scripts/preflight_profile.py --junit` 读),下一批跑完即可点名。原卡要求的「哪些步彼此独立」清单没做:在 352 秒解开之前,并行的上限就是它,先不做。",
   "verified": null
 }
