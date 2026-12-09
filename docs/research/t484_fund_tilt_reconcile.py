@@ -92,6 +92,16 @@ SEED = 484
 MIN_NAMES = 9                                       # 与 selection_board.MIN_NAMES 同
 K_TILT = 0.5                                        # 生产 S-640 的 K
 PINNED = ("BTC", "ETH")
+# 12-09 Seth 判语第 1/2 条:截面起点是一个偏移参数,不是写死的 01-01 ——
+#   「−3.35」只是 30 个起点偏移里的一次抽签。P30 的 30 个偏移 = 起点 REPLAY_START + k 天(k=0..29);
+#   P7 的 7 个偏移 = 7 个星期几。这把尺的读数 = 全偏移均值,不是一个偏移的读数。
+N_OFFSET_P30 = 30
+N_OFFSET_P7 = 7
+#: 12-09 Seth 第 10 条:cis25 独有的 4 个名字在 canonical 里各有一段 coingecko 源,
+#: 它的收盘与 asset_mcap_daily.price 差一天(晚一天戳)⇒ cis25 四格各加两行敏感性:
+#: (i) 那 4 名的非 binance_hist 段改读 asset_mcap_daily.price(同日戳、单一来源,与 T-482 同口径),
+#: (ii) 直接剔除那 4 名。lane 不改戳、不自己拼(数据层归 Seth)。
+COINGECKO4 = ("HYPE", "ONDO", "PENDLE", "POL")
 
 #: cap_a1_u 的名单(生产 core_cap.panel_universe 背后的那份)
 CAP_UNIVERSE = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK",
@@ -101,7 +111,16 @@ CAP_UNIVERSE = ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK"
 CIS25 = ["AAVE", "ADA", "APT", "ARB", "AVAX", "BNB", "BTC", "DOT", "ETH", "HYPE", "INJ", "LDO",
          "LINK", "NEAR", "ONDO", "OP", "PENDLE", "POL", "SKY", "SOL", "STRK", "SUI", "TIA", "UNI", "XRP"]
 
+#: 剔除那 4 名之后的 cis25(敏感性 ②)
+CIS25_DROP4 = [s for s in CIS25 if s not in COINGECKO4]
+
 GRID = [(P, U, W) for P in (7, 30) for U in ("cap_a1_u", "cis25") for W in ("tilt", "tercile")]
+
+#: 一格要跑的价格 / 宇宙变体(12-09 第 10 条:只有 cis25 四格有这两行敏感性)
+#:   base      = 原样(canonical 收盘 / 25 名)
+#:   mcap_price= 那 4 名的非 binance_hist 段改读 asset_mcap_daily.price
+#:   drop4     = 剔除 HYPE/ONDO/PENDLE/POL(21 名),价格仍用 canonical
+VARIANTS = ("base", "mcap_price", "drop4")
 
 
 def grid_name(P: int, U: str, W: str) -> str:
@@ -109,32 +128,48 @@ def grid_name(P: int, U: str, W: str) -> str:
 
 
 # ── 纯函数(自检用)─────────────────────────────────────────────────────────────
-def section_days(P: int, start: pd.Timestamp, end: pd.Timestamp, px_days: set) -> list[pd.Timestamp]:
-    """P=7:起点那天(若不在周一)+ 之后每个周一;P=30:每 30 天一个不重叠的截面(起点 2023-01-01)。只在有价的日子上取。"""
-    if P == 7:
-        d = start
-        out = []
+def offset_sections(P: int, start: pd.Timestamp, end: pd.Timestamp, px_days: set, k: int) -> list[pd.Timestamp]:
+    """第 k 个起点偏移上的截面日(12-09 改:起点是偏移参数,不是写死的 01-01)。
+
+    P=30:起点 = start + k 天,之后每 30 天一个不重叠的截面;
+    P=7 :起点 = start + k 天所在的星期几,取窗口内该星期几的每一个有价日(每 7 天一个)。
+    只在有价的日子上取。"""
+    if P == 30:
+        out, d = [], start + pd.Timedelta(days=k)
         while d <= end:
-            if (d == start or d.weekday() == 0) and d in px_days:
+            if d in px_days:
                 out.append(d)
-            d += pd.Timedelta(days=1)
+            d += pd.Timedelta(days=30)
         return out
-    out, d = [], start
-    while d <= end:
-        if d in px_days:
-            out.append(d)
-        d += pd.Timedelta(days=P)
-    return out
+    wd = (start + pd.Timedelta(days=k)).weekday()
+    return sorted(d for d in px_days if start <= d <= end and d.weekday() == wd)
+
+
+def section_days(P: int, start: pd.Timestamp, end: pd.Timestamp, px_days: set) -> list[pd.Timestamp]:
+    """旧口径(只留作对照:第 0 个偏移)。P=7:起点那天 + 之后每个周一;P=30:每 30 天一个截面。"""
+    if P == 7:
+        return offset_sections(7, start, end, px_days, 0)
+    return offset_sections(30, start, end, px_days, 0)
+
+
+#: 前向收益缓存(12-09 加):30 个偏移 × 200 次置换会把同一段价格重算几千遍。
+#: 换价格变体时必须 clear(键里没有价格来源)。
+_FWD_CACHE: dict[tuple[str, str, int], float | None] = {}
 
 
 def fwd_ret(closes: dict[str, dict[str, float]], syms: list[str], d: pd.Timestamp, h: int) -> dict[str, float]:
     """d → d+h 的收益(用 d+h 当天的收盘;缺 ⇒ 不在结果里)。"""
     out = {}
     for s in syms:
-        a = closes.get(s, {}).get(d.date().isoformat())
-        b = closes.get(s, {}).get((d + pd.Timedelta(days=h)).date().isoformat())
-        if a and b and a > 0 and b > 0:
-            out[s] = b / a - 1.0
+        k = (s, d.date().isoformat(), h)
+        v = _FWD_CACHE.get(k, "MISS")
+        if v == "MISS":
+            a = closes.get(s, {}).get(k[1])
+            b = closes.get(s, {}).get((d + pd.Timedelta(days=h)).date().isoformat())
+            v = (b / a - 1.0) if (a and b and a > 0 and b > 0) else None
+            _FWD_CACHE[k] = v
+        if v is not None:
+            out[s] = v
     return out
 
 
@@ -194,9 +229,9 @@ def cap_base(mcap_row: dict[str, float], syms: list[str]) -> dict[str, float]:
 
 def cell_series(P: int, U: str, W: str, closes: dict[str, dict[str, float]],
                 mcap: pd.DataFrame, fm: dict[pd.Timestamp, dict[str, float]],
-                days: list[pd.Timestamp]) -> list[tuple[pd.Timestamp, float]]:
+                days: list[pd.Timestamp], uni: list[str] | None = None) -> list[tuple[pd.Timestamp, float]]:
     """一格:每个截面日一个超额(比例)。tilt = Δw · 前向收益;tercile = 顶 − 底的前向收益差。"""
-    uni = CAP_UNIVERSE if U == "cap_a1_u" else CIS25
+    uni = uni if uni is not None else (CAP_UNIVERSE if U == "cap_a1_u" else CIS25)
     out: list[tuple[pd.Timestamp, float]] = []
     for d in days:
         rets = fwd_ret(closes, uni, d, P)
@@ -230,9 +265,9 @@ def cell_series(P: int, U: str, W: str, closes: dict[str, dict[str, float]],
 
 def permuted_cell(P: int, U: str, W: str, closes: dict[str, dict[str, float]], mcap: pd.DataFrame,
                   fm: dict[pd.Timestamp, dict[str, float]], days: list[pd.Timestamp],
-                  keys: dict[str, float]) -> list[tuple[pd.Timestamp, float]]:
+                  keys: dict[str, float], uni: list[str] | None = None) -> list[tuple[pd.Timestamp, float]]:
     """固定置换的一次抽样:同一组随机键用在所有截面日上(保留信号的持续性,只切断「信号 ↔ 自己的收益」)。"""
-    uni = CAP_UNIVERSE if U == "cap_a1_u" else CIS25
+    uni = uni if uni is not None else (CAP_UNIVERSE if U == "cap_a1_u" else CIS25)
     out: list[tuple[pd.Timestamp, float]] = []
     for d in days:
         rets = fwd_ret(closes, uni, d, P)
@@ -291,6 +326,83 @@ def summarize(series: list[tuple[pd.Timestamp, float]], null_means: list[float])
     }
 
 
+def cell_offsets(P: int, U: str, W: str, closes: dict[str, dict[str, float]], mcap: pd.DataFrame,
+                 fm: dict[pd.Timestamp, dict[str, float]], sec_by: list[list[pd.Timestamp]],
+                 uni: list[str], rng: random.Random, regime: dict | None = None,
+                 n_null: int = N_NULL) -> dict:
+    """一格(全偏移口径,12-09 第 2 条)。
+
+    每个起点偏移 k 给一个读数(该偏移上的超额均值 / 正的占比 / 窗数);
+    **格子的统计量 = 全偏移均值**(Seth:「−3.35 是 30 个起点里的一次抽签,尺的读数是全偏移均值」)。
+    置换本底分位对「全偏移均值」这个统计量算 —— 每次置换用同一组键,用在所有偏移上。
+    """
+    from src.data.evaluation.apparatus import percentile_of
+
+    per_off, obs_means, pooled = [], [], []
+    for k, days in enumerate(sec_by):
+        ser = cell_series(P, U, W, closes, mcap, fm, days, uni)
+        if not ser:
+            per_off.append({"k": k, "n_windows": 0, "mean_pct": None, "pos_share": None})
+            continue
+        vals = [v for _, v in ser]
+        m = sum(vals) / len(vals)
+        obs_means.append(m)
+        pooled.extend(ser)
+        per_off.append({"k": k, "n_windows": len(vals), "mean_pct": round(m * 100, 4),
+                        "pos_share": round(sum(1 for v in vals if v > 0) / len(vals), 4),
+                        "first_d": ser[0][0].date().isoformat(), "last_d": ser[-1][0].date().isoformat()})
+
+    if not obs_means:
+        return {"n_offsets": 0, "n_windows": 0, "excess_mean_pct": None}
+
+    mean_all = sum(obs_means) / len(obs_means)
+
+    null_stats: list[float] = []
+    for _ in range(n_null):
+        keys = {s: rng.random() for s in uni}
+        ms = []
+        for days in sec_by:
+            ns = permuted_cell(P, U, W, closes, mcap, fm, days, keys, uni)
+            if ns:
+                ms.append(sum(v for _, v in ns) / len(ns))
+        if ms:
+            null_stats.append(sum(ms) / len(ms))
+
+    row = {
+        "n_offsets": len(obs_means),
+        "n_offsets_scanned": len(sec_by),
+        "n_windows": len(pooled),
+        "excess_mean_pct": round(mean_all * 100, 4),
+        "offset_mean_min_pct": round(min(obs_means) * 100, 4),
+        "offset_mean_max_pct": round(max(obs_means) * 100, 4),
+        "n_offsets_negative": sum(1 for m in obs_means if m < 0),
+        "pos_share_pooled": round(sum(1 for _, v in pooled if v > 0) / len(pooled), 4),
+        "pos_share_by_offset_mean": round(
+            sum(o["pos_share"] for o in per_off if o["pos_share"] is not None)
+            / max(1, sum(1 for o in per_off if o["pos_share"] is not None)), 4),
+        "null_mean_pct": None if not null_stats else round(sum(null_stats) / len(null_stats) * 100, 4),
+        "null_pct": None if not null_stats else round(float(percentile_of(mean_all, null_stats)), 4),
+        "null_draws": len(null_stats),
+        "by_offset": per_off,
+    }
+    if regime is not None:
+        # regime 档按**不同日期**统计,不按 pooled 窗口:30 个偏移互相重叠,
+        # pooled 会把靠后的日期重复计入(最多 30 次)⇒ 档内均值被后段加权。
+        # 每个日期取一次(同一日期在各偏移上的格值相同 —— 偏移只决定取哪些日期)。
+        by_day: dict[pd.Timestamp, float] = {}
+        for d, v in pooled:
+            by_day.setdefault(d, v)
+        byreg: dict = {}
+        for d, v in by_day.items():
+            rg = regime_at(d, regime["pre"], regime["post"]) or "UNKNOWN"
+            byreg.setdefault(rg, []).append(v)
+        row["n_distinct_days"] = len(by_day)
+        row["by_regime"] = {k: {"n": len(v), "mean_pct": round(sum(v) / len(v) * 100, 4),
+                                "pos_share": round(sum(1 for x in v if x > 0) / len(v), 4)}
+                            for k, v in sorted(byreg.items())}
+    return row
+
+
 # ── 读库 ───────────────────────────────────────────────────────────────────────
 async def read_inputs() -> dict:
     from src.data.style.header import _read_all
@@ -301,14 +413,48 @@ async def read_inputs() -> dict:
     t0 = time.time()
 
     px_rows = await _read_all("ohlcv_daily_canonical", {
-        "select": "symbol,trade_date,close", "symbol": sym_in, "trade_date": "gte.2022-11-01",
+        "select": "symbol,trade_date,close,source", "symbol": sym_in, "trade_date": "gte.2022-11-01",
         "order": "trade_date.asc,symbol.asc"})
     closes: dict[str, dict[str, float]] = {}
+    src_of: dict[str, dict[str, str]] = {}
     for r in px_rows:
         c = r.get("close")
         if c is not None and float(c) > 0:
-            closes.setdefault(str(r["symbol"]).upper(), {})[str(r["trade_date"])[:10]] = float(c)
+            s = str(r["symbol"]).upper()
+            d = str(r["trade_date"])[:10]
+            closes.setdefault(s, {})[d] = float(c)
+            src_of.setdefault(s, {})[d] = str(r.get("source") or "")
     print(f"[read] ohlcv_daily_canonical {len(px_rows)} 行 / {len(closes)} 名  ({time.time()-t0:.1f}s)", flush=True)
+
+    # 12-09 第 10 条:那 4 名的非 binance_hist 段(晚一天戳)改读 asset_mcap_daily.price
+    t0 = time.time()
+    mp_rows = await _read_all("asset_mcap_daily", {
+        "select": "symbol,d,price", "symbol": "in.(" + ",".join(COINGECKO4) + ")",
+        "d": "gte.2022-11-01", "order": "d.asc,symbol.asc"})
+    mcap_px: dict[str, dict[str, float]] = {}
+    for r in mp_rows:
+        p = r.get("price")
+        if p is not None and float(p) > 0:
+            mcap_px.setdefault(str(r["symbol"]).upper(), {})[str(r["d"])[:10]] = float(p)
+    closes_mcap4: dict[str, dict[str, float]] = {s: dict(v) for s, v in closes.items()}
+    n_rep = n_drop = 0
+    for s in COINGECKO4:
+        if s not in closes:
+            continue
+        newv = {}
+        for d, px in closes[s].items():
+            if src_of[s].get(d, "") == "binance_hist":
+                newv[d] = px
+                continue
+            alt = mcap_px.get(s, {}).get(d)
+            if alt is not None:
+                newv[d] = alt
+                n_rep += 1
+            else:
+                n_drop += 1
+        closes_mcap4[s] = newv
+    print(f"[read] asset_mcap_daily(4 名) {len(mp_rows)} 行;替换 {n_rep} 行、丢掉 {n_drop} 行"
+          f"  ({time.time()-t0:.1f}s)", flush=True)
 
     t0 = time.time()
     fund_rows = await _read_all("v_funding_daily", {
@@ -334,15 +480,27 @@ async def read_inputs() -> dict:
                                                "d": "gte.2023-01-01", "order": "d.asc"})
     regime_pre = {}
     for r in rb:
-        v = r.get("regime")
+        v = norm_regime(r.get("regime"))
         if v:
-            regime_pre.setdefault(str(r["d"])[:10], str(v).upper())
+            regime_pre.setdefault(str(r["d"])[:10], v)
     rd = await _read_all("regime_daily", {"select": "d,regime_db", "d": "gte.2023-01-01", "order": "d.asc"})
-    regime_post = {str(r["d"])[:10]: str(r["regime_db"]).upper() for r in rd if r.get("regime_db")}
+    regime_post = {}
+    for r in rd:
+        v = norm_regime(r.get("regime_db"))
+        if v:
+            regime_post[str(r["d"])[:10]] = v
     print(f"[read] regime 重建 {len(regime_pre)} 天 / regime_daily {len(regime_post)} 天  ({time.time()-t0:.1f}s)", flush=True)
 
-    return {"closes": closes, "fund_rows": fund_rows, "out_rows": out_rows, "mcap": mc,
-            "regime_pre": regime_pre, "regime_post": regime_post}
+    return {"closes": closes, "closes_mcap4": closes_mcap4, "fund_rows": fund_rows, "out_rows": out_rows,
+            "mcap": mc, "regime_pre": regime_pre, "regime_post": regime_post}
+
+
+def norm_regime(v) -> str | None:
+    """regime 标签统一(12-09 第 3/7 条):'RISK-OFF' / 'Risk-Off' / 'Tightening' 一律 → RISK_OFF / TIGHTENING。"""
+    if v is None:
+        return None
+    s = str(v).strip().upper().replace("-", "_").replace(" ", "_")
+    return s or None
 
 
 def regime_at(d: pd.Timestamp, pre: dict, post: dict) -> str | None:
@@ -394,91 +552,139 @@ async def endpoint_a() -> dict:
 
 
 # ── 端点 B:S-977 补注 3 的量法(selection_board 口径)───────────────────────────
-def endpoint_b(out_rows: list[dict], fm: dict[pd.Timestamp, dict[str, float]],
-               sec_days: list[pd.Timestamp]) -> dict:
-    """S-977 那把尺:每 30 天一个截面,分 = −7 日均资金费(连续),x = a_ret − panel_fwd_30d,
-    读数 = 三分位顶 − 底。截面日沿用八格的 30 天那一组(有价日),只留有结果的。"""
+def endpoint_b_scan(out_rows: list[dict], fm: dict[pd.Timestamp, dict[str, float]],
+                    sec_by30: list[list[pd.Timestamp]], n_null: int = N_NULL,
+                    seed: int = 977) -> dict:
+    """S-777 那把尺的 30 个起点偏移扫描(12-09 第 1 条:「-3.35 是一次抽签」,自己出数)。
+
+    每 30 天一个截面,分 = -7 日均资金费(连续),x = a_ret - panel_fwd_30d,读数 = 三分位顶 - 底。
+    偏移 k 的起点 = REPLAY_START + k 天;格子的统计量 = 全偏移均值;置换本底对全偏移均值算
+    (每次置换同一组键用在所有偏移上)。
+    """
+    from src.data.evaluation.apparatus import percentile_of
     ob = sb_outcomes_by_day(out_rows)
-    per_day = []
-    for ds in sec_days:
-        key = ds.date().isoformat()
-        if key not in ob:
+    per_off, obs_means, data_by_off = [], [], []
+    for k, days in enumerate(sec_by30):
+        per_day = []
+        for ds in days:
+            key = ds.date().isoformat()
+            if key not in ob:
+                continue
+            sc = {s: -float(v) for s, v in (fm.get(ds) or {}).items() if s in ob[key]}
+            if len(sc) < MIN_NAMES:
+                continue
+            if tercile_spread(sc, ob[key]) is None:
+                continue
+            per_day.append((key, sc, ob[key]))
+        vals = [v for v in (tercile_spread(s, x) for _, s, x in per_day) if v is not None]
+        if not vals:
+            per_off.append({"k": k, "n_windows": 0, "mean_pct": None, "pos_share": None})
             continue
-        sc = {s: -float(v) for s, v in (fm.get(ds) or {}).items() if s in ob[key]}
-        if len(sc) < MIN_NAMES:
-            continue
-        sp = tercile_spread(sc, ob[key])
-        if sp is None:
-            continue
-        per_day.append((key, sc, ob[key]))
-    st = sb_window_stats(per_day, n_null=N_NULL, seed=977)
-    st2 = sb_window_stats(per_day, n_null=0, seed=977)
-    return {"n_sections": len(per_day), "stats_pct": st, "stats_no_null": st2,
-            "first_d": per_day[0][0] if per_day else None, "last_d": per_day[-1][0] if per_day else None,
-            "n_names": len({n for _, sc, _ in per_day for n in sc}),
-            "names": sorted({n for _, sc, _ in per_day for n in sc}),
-            "per_day": [(d, round(v * 100, 4)) for d, v in
-                        [(d, tercile_spread(s, x)) for d, s, x in per_day]]}
+        m = sum(vals) / len(vals)
+        obs_means.append(m)
+        data_by_off.append(per_day)
+        per_off.append({"k": k, "n_windows": len(vals), "mean_pct": round(m * 100, 4),
+                        "pos_share": round(sum(1 for v in vals if v > 0) / len(vals), 4),
+                        "first_d": per_day[0][0], "last_d": per_day[-1][0]})
 
+    mean_all = (sum(obs_means) / len(obs_means)) if obs_means else None
 
+    names = sorted({n for per_day in data_by_off for _, sc, _ in per_day for n in sc})
+    rng = random.Random(seed)
+    null: list[float] = []
+    for _ in range(n_null):
+        keys = {n: rng.random() for n in names}
+        ms = []
+        for per_day in data_by_off:
+            vals = [v for v in (tercile_spread(sb_permuted(sc, keys), x) for _, sc, x in per_day)
+                    if v is not None]
+            if vals:
+                ms.append(sum(vals) / len(vals))
+        if ms:
+            null.append(sum(ms) / len(ms))
+
+    pct = None if (not null or mean_all is None) else float(percentile_of(mean_all, null))
+    k0 = sb_window_stats(data_by_off[0], n_null=0, seed=seed) if data_by_off else None
+    k0_null = sb_window_stats(data_by_off[0], n_null=n_null, seed=seed) if data_by_off else None
+    return {"n_offsets": len(obs_means), "n_offsets_scanned": len(sec_by30),
+            "excess_mean_pct": None if mean_all is None else round(mean_all * 100, 4),
+            "offset_mean_min_pct": None if not obs_means else round(min(obs_means) * 100, 4),
+            "offset_mean_max_pct": None if not obs_means else round(max(obs_means) * 100, 4),
+            "n_offsets_negative": sum(1 for m in obs_means if m < 0),
+            "null_mean_pct": None if not null else round(sum(null) / len(null) * 100, 4),
+            "null_pct": None if pct is None else round(pct, 4),
+            "null_draws": len(null),
+            "offset_k0_stats_no_null": k0, "offset_k0_stats_with_null": k0_null,
+            "n_names": len(names), "names": names, "by_offset": per_off}
 # ── 主流程 ─────────────────────────────────────────────────────────────────────
 async def run() -> dict:
     from src.data.signals.cis_tilt import fund_means
     t_all = time.time()
     inp = await read_inputs()
-    closes, mcap = inp["closes"], inp["mcap"]
+    closes, closes_mcap4, mcap = inp["closes"], inp["closes_mcap4"], inp["mcap"]
 
-    # 信号:每个可能的截面日上的 7 日均资金费(生产函数)
+    # 截面日:起点是一个偏移参数(12-09 第 1/2 条)—— P30 = 30 个起点偏移、P7 = 7 个星期几
     px_days = {pd.Timestamp(d) for s in closes for d in closes[s]}
-    d7 = section_days(7, S975_START, REPLAY_END, px_days)
-    d30 = section_days(30, REPLAY_START, REPLAY_END, px_days)
-    all_days = sorted(set(d7) | set(d30))
+    sec7 = [offset_sections(7, S975_START, REPLAY_END, px_days, k) for k in range(N_OFFSET_P7)]
+    sec30 = [offset_sections(30, REPLAY_START, REPLAY_END, px_days, k) for k in range(N_OFFSET_P30)]
+    all_days = sorted({d for g in (sec7, sec30) for g2 in g for d in g2})
     fm = await asyncio.to_thread(fund_means, inp["fund_rows"], all_days)
-    print(f"[sig] 截面日 {len(all_days)} 个(7 天 {len(d7)} / 30 天 {len(d30)}),有资金费 {len(fm)}", flush=True)
+    print(f"[sig] 截面日(全偏移){len(all_days)} 个;7 天格 {sum(len(g) for g in sec7)} / "
+          f"30 天格 {sum(len(g) for g in sec30)};有资金费 {len(fm)}", flush=True)
 
     # 端点
     ep_a = await endpoint_a()
-    ep_b = endpoint_b(inp["out_rows"], fm, d30)
+    ep_b = endpoint_b_scan(inp["out_rows"], fm, sec30)
+    print(f"[B] 端点 B 全偏移均值 {ep_b.get('excess_mean_pct')} 点;偏移 "
+          f"{ep_b.get('offset_mean_min_pct')}~{ep_b.get('offset_mean_max_pct')};负偏移 "
+          f"{ep_b.get('n_offsets_negative')}/{ep_b.get('n_offsets')};置换分位 {ep_b.get('null_pct')}", flush=True)
 
-    # 八格
+    # 八格 + cis25 四格的两行敏感性(12-09 第 10 条)
     grid: dict = {}
+    price_id = None
     for (P, U, W) in GRID:
-        name = grid_name(P, U, W)
-        days = d7 if P == 7 else d30
-        t0 = time.time()
-        ser = cell_series(P, U, W, closes, mcap, fm, days)
-        rng = random.Random(SEED + P + (0 if U == "cap_a1_u" else 1000) + (0 if W == "tilt" else 10000))
-        uni = CAP_UNIVERSE if U == "cap_a1_u" else CIS25
-        null_means = []
-        for _ in range(N_NULL):
-            keys = {s: rng.random() for s in uni}
-            ns = permuted_cell(P, U, W, closes, mcap, fm, days, keys)
-            if ns:
-                null_means.append(sum(v for _, v in ns) / len(ns))
-        row = summarize(ser, null_means)
-        row["seconds"] = round(time.time() - t0, 1)
-        row["null_draws"] = len(null_means)
-        # 分 regime
-        byreg: dict = {}
-        for d, v in ser:
-            rg = regime_at(d, inp["regime_pre"], inp["regime_post"]) or "UNKNOWN"
-            byreg.setdefault(rg, []).append(v)
-        row["by_regime"] = {k: {"n": len(v), "mean_pct": round(sum(v) / len(v) * 100, 4),
-                                "pos_share": round(sum(1 for x in v if x > 0) / len(v), 4)}
-                            for k, v in sorted(byreg.items())}
-        grid[name] = row
-        print(f"[grid] {name}: {row}", flush=True)
+        sec_by = sec7 if P == 7 else sec30
+        for variant in VARIANTS:
+            if variant != "base" and U != "cis25":
+                continue
+            uni = CAP_UNIVERSE if U == "cap_a1_u" else CIS25
+            px = closes
+            if variant == "mcap_price":
+                px = closes_mcap4
+            elif variant == "drop4":
+                uni = CIS25_DROP4
+            pid = "mcap4" if px is closes_mcap4 else "main"
+            if pid != price_id:
+                _FWD_CACHE.clear()
+                price_id = pid
+            name = grid_name(P, U, W) if variant == "base" else f"{grid_name(P, U, W)}__{variant}"
+            seed = (SEED + P + (0 if U == "cap_a1_u" else 1000) + (0 if W == "tilt" else 10000)
+                    + (0 if variant == "base" else 50000))
+            rng = random.Random(seed)
+            t0 = time.time()
+            row = cell_offsets(P, U, W, px, mcap, fm, sec_by, uni, rng,
+                               regime={"pre": inp["regime_pre"], "post": inp["regime_post"]})
+            row["variant"] = variant
+            row["n_universe"] = len(uni)
+            row["seconds"] = round(time.time() - t0, 1)
+            grid[name] = row
+            print(f"[grid] {name}: 全偏移均值 {row.get('excess_mean_pct')} 点 / 偏移 "
+                  f"{row.get('offset_mean_min_pct')}~{row.get('offset_mean_max_pct')} / 负偏移 "
+                  f"{row.get('n_offsets_negative')}/{row.get('n_offsets')} / 正的占比 "
+                  f"{row.get('pos_share_pooled')} / 置换分位 {row.get('null_pct')} "
+                  f"({row.get('seconds')}s)", flush=True)
 
     res = {"generated_at": datetime.now(timezone.utc).isoformat(),
            "constants": {"REPLAY_START": str(REPLAY_START.date()), "REPLAY_END": str(REPLAY_END.date()),
                          "S975_START": str(S975_START.date()), "S975_END": str(S975_END.date()),
-                         "N_NULL": N_NULL, "SEED": SEED, "MIN_NAMES": MIN_NAMES, "K_TILT": K_TILT},
-           "universe": {"cap_a1_u": CAP_UNIVERSE, "cis25": CIS25},
+                         "N_NULL": N_NULL, "SEED": SEED, "MIN_NAMES": MIN_NAMES, "K_TILT": K_TILT,
+                         "N_OFFSET_P30": N_OFFSET_P30, "N_OFFSET_P7": N_OFFSET_P7,
+                         "regime_labels_normalized": True},
+           "universe": {"cap_a1_u": CAP_UNIVERSE, "cis25": CIS25, "cis25_drop4": CIS25_DROP4,
+                        "coingecko4": list(COINGECKO4)},
            "endpoint_a_s975": ep_a, "endpoint_b_s977": ep_b, "grid": grid,
            "elapsed_s": round(time.time() - t_all, 1)}
     return res
-
-
 def selftest() -> dict:
     from src.data.evaluation.apparatus import percentile_of
     from src.data.signals.cis_tilt import funding_z, pinned_tilt
@@ -547,6 +753,43 @@ def selftest() -> dict:
                    {f"s{j}": float(j) for j in range(12)},
                    {f"s{j}": 0.001 * j for j in range(12)}) * 100) < 1e-6))
 
+    # ⑪ 起点偏移(12-09 第 1/2 条):P30 第 k 个偏移 = 起点 + k 天、格内每 30 天一个截面
+    px_all = {pd.Timestamp("2023-01-01") + pd.Timedelta(days=i) for i in range(0, 90)}
+    o0 = offset_sections(30, pd.Timestamp("2023-01-01"), pd.Timestamp("2023-03-31"), px_all, 0)
+    o1 = offset_sections(30, pd.Timestamp("2023-01-01"), pd.Timestamp("2023-03-31"), px_all, 1)
+    o7 = offset_sections(30, pd.Timestamp("2023-01-01"), pd.Timestamp("2023-03-31"), px_all, 7)
+    ok.append(("offset_sections P30 = 起点 + k 天、格内每 30 天",
+               o0[0] == pd.Timestamp("2023-01-01") and o1[0] == pd.Timestamp("2023-01-02")
+               and o7[0] == pd.Timestamp("2023-01-08")
+               and all((o1[i + 1] - o1[i]).days == 30 for i in range(len(o1) - 1))))
+    # ⑫ P7 的 7 个偏移 = 7 个星期几,并集 = 窗口内全部有价日
+    s7 = [offset_sections(7, pd.Timestamp("2023-01-02"), pd.Timestamp("2023-03-31"), px_all, k)
+          for k in range(7)]
+    ok.append(("offset_sections P7 = 7 个星期几、并集覆盖全部有价日",
+               len({d.weekday() for g in s7 for d in g}) == 7
+               and set().union(*[set(g) for g in s7]) == {d for d in px_all
+                                                          if pd.Timestamp("2023-01-02") <= d <= pd.Timestamp("2023-03-31")}))
+    # ⑬ regime 标签统一(12-09 第 3/7 条)
+    ok.append(("norm_regime 统一 RISK-OFF / RISK_OFF / risk off",
+               norm_regime("RISK-OFF") == "RISK_OFF" and norm_regime("RISK_OFF") == "RISK_OFF"
+               and norm_regime("risk off") == "RISK_OFF" and norm_regime("Tightening") == "TIGHTENING"
+               and norm_regime(None) is None))
+    # ⑭ 全偏移统计量 = 各偏移均值的均值;单偏移时 = 旧口径 summarize 的读数
+    cl2 = {s: {"2023-01-01": 100.0, "2023-01-31": 100.0 + i, "2023-02-01": 100.0 + i,
+                "2023-03-03": 100.0 + 2 * i} for i, s in enumerate(CIS25)}
+    fm2 = {pd.Timestamp("2023-01-01"): {s: 0.01 * (i + 1) for i, s in enumerate(CIS25)},
+           pd.Timestamp("2023-02-01"): {s: 0.01 * (i + 1) for i, s in enumerate(CIS25)}}
+    d1 = [pd.Timestamp("2023-01-01")]
+    d2 = [pd.Timestamp("2023-02-01")]
+    c_off = cell_offsets(30, "cis25", "tercile", cl2, pd.DataFrame(), fm2, [d1, d2], CIS25,
+                          random.Random(1), n_null=0)
+    one = summarize(cell_series(30, "cis25", "tercile", cl2, pd.DataFrame(), fm2, d1), [])
+    ok.append(("cell_offsets 全偏移均值 = 各偏移均值的均值",
+               abs(c_off["excess_mean_pct"] - (one["excess_mean_pct"]
+                                               + summarize(cell_series(30, "cis25", "tercile", cl2,
+                                                                         pd.DataFrame(), fm2, d2),
+                                                           [])["excess_mean_pct"]) / 2) < 1e-6))
+
     bad = [name for name, good in ok if not good]
     for name, good in ok:
         print(("  ✓ " if good else "  ✗ ") + name)
@@ -554,11 +797,30 @@ def selftest() -> dict:
     return {"passed": len(ok) - len(bad), "total": len(ok), "failed": bad}
 
 
+def print_summary(res: dict) -> None:
+    """把产物压成几行(不进上下文):每格一行 + 端点两行。"""
+    a = res.get("endpoint_a_s975") or {}
+    r = (a.get("result") or {})
+    print(f"A(S-975) ok={a.get('ok')} pct_vs_random={r.get('pct_vs_random')} "
+          f"actual_excess={r.get('actual_excess')} n_rebal={a.get('n_rebal')} err={a.get('error')}")
+    b = res.get("endpoint_b_s977") or {}
+    print(f"B(S-977) 全偏移均值={b.get('excess_mean_pct')} 偏移 {b.get('offset_mean_min_pct')}~"
+          f"{b.get('offset_mean_max_pct')} 负偏移 {b.get('n_offsets_negative')}/{b.get('n_offsets')} "
+          f"置换分位={b.get('null_pct')} k0={((b.get('offset_k0_stats_no_null') or {}).get('spread_mean'))} "
+          f"k0null={((b.get('offset_k0_stats_with_null') or {}).get('null_pct'))}")
+    for k, v in (res.get("grid") or {}).items():
+        reg = " ".join(f"{rk}:{rv['mean_pct']}({rv['n']})" for rk, rv in (v.get("by_regime") or {}).items())
+        print(f"{k}: 均值={v.get('excess_mean_pct')} 偏移={v.get('offset_mean_min_pct')}~"
+              f"{v.get('offset_mean_max_pct')} 负={v.get('n_offsets_negative')}/{v.get('n_offsets')} "
+              f"正占={v.get('pos_share_pooled')} 分位={v.get('null_pct')} 秒={v.get('seconds')} | {reg}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--merge", action="store_true")
+    ap.add_argument("--summary", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         r = selftest()
@@ -568,7 +830,7 @@ def main() -> None:
         res = asyncio.run(run())
         p = OUT_DIR / "t484_run.json"
         p.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-        print(f"[done] → {p}  ({res['elapsed_s']}s)", flush=True)
+        print(f"[done] -> {p}  ({res['elapsed_s']}s)", flush=True)
         return
     if a.merge:
         src = OUT_DIR / "t484_run.json"
@@ -578,7 +840,15 @@ def main() -> None:
         res = json.loads(src.read_text(encoding="utf-8"))
         out = HERE / "T-484_fund_tilt_reconcile_results.json"
         out.write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-        print(f"[merge] → {out}")
+        print(f"[merge] -> {out}")
+        return
+    if a.summary:
+        src = OUT_DIR / "t484_run.json"
+        if not src.exists():
+            print(f"缺 {src}", file=sys.stderr)
+            sys.exit(2)
+        res = json.loads(src.read_text(encoding="utf-8"))
+        print_summary(res)
         return
     ap.print_help()
 
