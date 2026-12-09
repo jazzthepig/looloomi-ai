@@ -3375,6 +3375,35 @@ async def _start_nav_chain_loop():
     print("[NAV-CHAIN] ✅ book continuity check (S-979) scheduled (6-hourly)")
 
 
+async def _read_posture_loop():
+    """读权限姿态的常设检查(`src/data/ops/read_posture.py`,S-983):公开 schema 里没有不开 RLS 的表;匿名实际读得到的对象
+    都在 `/lane` 清单或登记的例外里(库函数 `read_posture`,一次调用)。不一致 ⇒ 这一轮记故障并点名;只读,不改任何权限。
+    每 24 小时一轮。判活:`select at, outcome, reason from loop_attempt where loop_name = '_read_posture_loop' order by at desc limit 3`。"""
+    await _asyncio.sleep(_boot_delay(11280))
+    while True:
+        try:
+            from src.data.ops.read_posture import run_once as _rp_run
+            r = await _rp_run()
+            print(f"[READ-POSTURE] {str(r.get('why'))[:200]}")
+            await _record_loop_attempt("_read_posture_loop", "ok" if r.get("ok") else "error", reason=str(r.get("why"))[:400],
+                                       detail={k: r.get(k) for k in ("n_relations", "n_anon_readable", "n_allowlist", "no_rls",
+                                                                     "readable_not_in_allowlist", "stale_exceptions",
+                                                                     "allowlist_only", "named_reads_7d")},
+                                       writer="src.api.main._read_posture_loop")
+            await _beat("_read_posture_loop", **_beat_of(r), detail={"n_anon_readable": r.get("n_anon_readable")})
+        except Exception as _e:
+            print(f"[READ-POSTURE] ⚠️  pass FAILED: {_e}")
+            await _beat("_read_posture_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_read_posture_loop", _e)
+        await _asyncio.sleep(24 * 3600)
+
+
+@app.on_event("startup")
+async def _start_read_posture_loop():
+    _asyncio.create_task(_read_posture_loop())
+    print("[READ-POSTURE] ✅ read-posture check (S-983) scheduled (daily)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))
