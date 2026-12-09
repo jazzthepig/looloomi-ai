@@ -949,8 +949,12 @@ async def _start_hyperliquid_loop():
 # Resolves 30-day directional outcomes (WIN/LOSS/EXPIRED) for matured signals.
 # Runs ~once/day in-process so the LP track-record metrics stay current without
 # depending on the Mac Mini OHLCV pipeline. Idempotent (only touches NULL rows).
-import asyncio as _asyncio
-import datetime as _dt
+from src.api.loop_timing import TimedAsyncio as _TimedAsyncio
+
+#: 这个文件里的 `_asyncio` = asyncio 的薄代理:`sleep()` 醒来时给当前任务记一个时刻,好让每一轮循环的用时进
+#: `loop_attempt.elapsed_ms`(S-981;那一列建表起就在,而 144 条循环没有一个调用点传过)。其余属性原样转给 asyncio。
+_asyncio = _TimedAsyncio()
+import datetime as _dt  # noqa: E402
 
 _OUTCOME_INTERVAL_S = 24 * 3600   # daily
 
@@ -4056,7 +4060,20 @@ async def _start_interpret_loop():
 
 # 心跳只记录,不重试不终止 —— 一个顺手改行为的记录器,下一个人就不敢用。
 from src.api.loop_beat import classify as _classify  # noqa: E402  (S-299)
-from src.api.rpc_diagnostics import _record_loop_attempt  # S-408-2 (A-408-2) per-iteration record
+from src.api.rpc_diagnostics import _record_loop_attempt as _record_loop_attempt_raw  # S-408-2 (A-408-2) per-iteration record
+from src.api.loop_timing import elapsed_ms as _loop_elapsed_ms  # noqa: E402
+
+
+async def _record_attempt_timed(loop_name, outcome, reason=None, *, elapsed_ms=None, detail=None, writer=None):
+    """`rpc_diagnostics._record_loop_attempt`,多一件事:调用点没给 `elapsed_ms` 时,填「这条循环任务上一次从 sleep
+    醒来到现在」(S-981,`loop_timing`)。158 个调用点一个都不用改;量不到就照旧是空。"""
+    if elapsed_ms is None:
+        elapsed_ms = _loop_elapsed_ms()
+    return await _record_loop_attempt_raw(loop_name, outcome, reason, elapsed_ms=elapsed_ms, detail=detail, writer=writer)
+
+
+#: 调用点照旧写 `_record_loop_attempt(...)`。(def 的名字里不带 loop:心跳覆盖的清点按 `async def _…loop…(` 数循环。)
+_record_loop_attempt = _record_attempt_timed
 
 #: S-408-2 follow-up PR 候选 —— 16 个 `_beat()`-using 循环待 wire `_record_loop_attempt`:
 #: _forward_record_loop · _deep_panel_loop · _hyperliquid_loop
