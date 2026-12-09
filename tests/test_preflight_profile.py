@@ -61,3 +61,44 @@ def test_property_the_child_environment_differs_only_in_the_three_keys():
             assert env["PYTEST_ADDOPTS"].startswith(base.get("PYTEST_ADDOPTS", "").strip())
         if online:
             assert env["PREFLIGHT_ONLINE"] == "1"
+
+
+def test_the_gate_writes_per_test_time_and_the_profiler_reads_that_file():
+    """S-984:门里最大的一行 pytest 自己把每个测试的耗时落文件 —— 不靠事后找人再跑一遍。仪表不能悄悄消失。"""
+    from scripts.preflight_profile import JUNIT
+    gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+    big = [ln for ln in gate.splitlines() if ln.startswith("python3 -m pytest tests/test_dossier_context.py ")]
+    assert len(big) == 1
+    assert f"--junitxml={JUNIT} || {{" in big[0], "大 pytest 行不再落 junit —— 每个测试花了多久又没人知道了"
+    assert JUNIT.startswith("_reports/"), "落在不进仓的目录里"
+
+
+def test_property_junit_totals_add_up_and_the_order_is_by_time():
+    """随机生成一份 junit:① 每个测试都被数到,合计 = 各测试之和;② 两张表都按秒降序;③ 文件合计 = 该文件各测试之和;
+    ④ 最慢的那个测试排第一,它所在的文件合计不小于它自己。"""
+    import random
+    from xml.sax.saxutils import quoteattr
+
+    from scripts.preflight_profile import slowest_from_junit
+    rng = random.Random(984)
+    for _ in range(200):
+        cases, truth = [], {}
+        for i in range(rng.randint(1, 40)):
+            f = f"tests.test_{rng.choice('abcdef')}"
+            sec = round(rng.choice([0.0, 0.01, rng.random(), rng.random() * 400]), 3)
+            name = f"test_{i}[{rng.choice(['x', 'a<b', '中文'])}]"
+            cases.append(f"<testcase classname={quoteattr(f)} name={quoteattr(name)} time=\"{sec}\"/>")
+            truth.setdefault(f.replace(".", "/") + ".py", []).append(sec)
+        xml = "<testsuites><testsuite>" + "".join(cases) + "</testsuite></testsuites>"
+        r = slowest_from_junit(xml, top=1000)
+        assert r["n"] == len(cases)
+        assert abs(r["total_s"] - sum(sum(v) for v in truth.values())) < 0.05
+        secs = [s for s, _ in r["tests"]]
+        assert secs == sorted(secs, reverse=True)
+        fsecs = [s for s, _, _ in r["files"]]
+        assert fsecs == sorted(fsecs, reverse=True)
+        for s, f, n in r["files"]:
+            assert n == len(truth[f]) and abs(s - sum(truth[f])) < 0.02
+        top_s, top_name = r["tests"][0]
+        assert abs(top_s - max(max(v) for v in truth.values())) < 0.006
+        assert dict((f, s) for s, f, _ in r["files"])[top_name.split("::")[0]] >= top_s - 0.02

@@ -12,6 +12,7 @@
     python3 scripts/preflight_profile.py --online         # 带 PREFLIGHT_ONLINE=1(seth_bot 那道门的口径)
     python3 scripts/preflight_profile.py --durations 25   # 每次 pytest 调用另外报它最慢的 25 个测试(环境变量,不改门)
     python3 scripts/preflight_profile.py --parse x.tsv    # 只重读一份已有的 TSV
+    python3 scripts/preflight_profile.py --junit          # 读门自己落的 _reports/preflight_big_pytest.xml:最慢的测试、按文件合计
 
 只读、不推送。preflight 自己会改的生成物(棘轮基线等)它照样会改 —— 在自己的 worktree 里跑。
 """
@@ -50,6 +51,30 @@ def summarize(stamped: list[tuple[float, str]], top: int = 40) -> str:
     return "\n".join(lines)
 
 
+JUNIT = "_reports/preflight_big_pytest.xml"
+
+
+def slowest_from_junit(xml_text: str, top: int = 25) -> dict:
+    """纯函数。pytest 的 junit XML → {"total_s", "n", "tests": [(秒, 文件::测试)], "files": [(秒, 文件, 测试数)]},都按秒降序。
+    一个测试的时间 = call + setup + teardown(pytest 写进同一个 `time`)。"""
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(xml_text)
+    tests, per_file = [], {}
+    for case in root.iter("testcase"):
+        sec = float(case.get("time") or 0.0)
+        parts = (case.get("classname") or "").split(".")
+        cut = next((i for i, x in enumerate(parts) if x.startswith("test_")), len(parts) - 1)   # 测试类跟在模块名后面
+        cls = "/".join(parts[:cut + 1])
+        name = "::".join(parts[cut + 1:] + [case.get("name") or ""])
+        tests.append((sec, f"{cls}.py::{name}"))
+        tot, n = per_file.get(cls, (0.0, 0))
+        per_file[cls] = (tot + sec, n + 1)
+    tests.sort(key=lambda r: -r[0])
+    files = sorted(((round(t, 2), f"{k}.py", n) for k, (t, n) in per_file.items()), key=lambda r: -r[0])
+    return {"total_s": round(sum(t for t, _ in tests), 2), "n": len(tests),
+            "tests": [(round(t, 2), k) for t, k in tests[:top]], "files": files[:top]}
+
+
 def child_env(base: dict, online: bool, durations: int = 0) -> dict:
     """纯函数。交给 preflight 的环境:和调用者的只差三个键。
     `durations` > 0 ⇒ `PYTEST_ADDOPTS` 加 `--durations=N`:每次 pytest 调用在自己的输出末尾报最慢的 N 个测试。
@@ -85,7 +110,19 @@ def main(argv=None) -> int:
     ap.add_argument("--parse")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--durations", type=int, default=0)
+    ap.add_argument("--junit", nargs="?", const=JUNIT)
     a = ap.parse_args(argv)
+    if a.junit:
+        f = Path(a.junit) if Path(a.junit).is_absolute() else ROOT / a.junit
+        r = slowest_from_junit(f.read_text(encoding="utf-8"), a.top)
+        print(f"{f.name}(写于 {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(f.stat().st_mtime))} UTC):{r['n']} 个测试合计 {r['total_s']:.0f} 秒")
+        print("最慢的测试:")
+        for sec, name in r["tests"]:
+            print(f"  {sec:8.2f}  {name}")
+        print("按文件合计:")
+        for sec, name, n in r["files"]:
+            print(f"  {sec:8.2f}  {name}({n} 个)")
+        return 0
     if a.parse:
         stamped = []
         for row in Path(a.parse).read_text(encoding="utf-8").splitlines():
