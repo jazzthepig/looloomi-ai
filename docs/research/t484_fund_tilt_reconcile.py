@@ -138,63 +138,32 @@ def fwd_ret(closes: dict[str, dict[str, float]], syms: list[str], d: pd.Timestam
     return out
 
 
-# ── S-977 那把尺(抄 Seth 本地未入库的 src/data/evaluation/selection_board.py,12-08)────
-# 那份文件还在 Seth 的工作目录里(未进 main),本分支 import 不到 ⇒ 这里复刻同一口径:
-# 常数一致(MIN_NAMES=9、N_NULL=200、SEED=977),函数逐行同义。它进 main 后应改成 import。
+# ── S-977 那把尺 = 生产的 src/data/evaluation/selection_board.py(12-08 进 main)────
+# 12-09 起不再复刻:selection_board 已进 main(e51be3f5),下面四个薄壳只做参数改名,
+# 逻辑(MIN_NAMES=9 / N_NULL=200 / SEED=977 / 固定置换 / 三分位顶 − 底)全在生产里。
 def sb_outcomes_by_day(rows: list[dict]) -> dict[str, dict[str, float]]:
     """cis_standard_outcomes 行 → {d: {名字: a_ret − panel_fwd_30d}}。"""
-    out: dict[str, dict[str, float]] = {}
-    for r in rows:
-        a, p = r.get("a_ret"), r.get("panel_fwd_30d")
-        if a is None or p is None or not r.get("symbol") or not r.get("d"):
-            continue
-        out.setdefault(str(r["d"])[:10], {})[str(r["symbol"]).upper()] = float(a) - float(p)
-    return out
+    from src.data.evaluation.selection_board import outcomes_by_day
+    return outcomes_by_day(rows)
 
 
 def sb_day_spread(scores: dict[str, float], x: dict[str, float], min_names: int = MIN_NAMES) -> float | None:
     """连续分:按分排序的三分位,顶 − 底的 x 均值。名字不够 ⇒ None。"""
-    names = sorted((n for n in scores if n in x), key=lambda n: (scores[n], n))
-    if len(names) < min_names:
-        return None
-    k = len(names) // 3
-    lo, hi = names[:k], names[-k:]
-    return sum(x[n] for n in hi) / k - sum(x[n] for n in lo) / k
+    from src.data.evaluation.selection_board import day_spread
+    return day_spread(scores, x, "continuous")
 
 
 def sb_permuted(scores: dict[str, float], keys: dict[str, float]) -> dict[str, float]:
     """固定置换的一天:在场的名字按随机键重排,第 i 个名字拿到排序后第 i 个名字的分。同一组键用于所有天。"""
-    present = sorted(scores)
-    shuffled = sorted(present, key=lambda n: keys.get(n, 0.0))
-    return {a: scores[b] for a, b in zip(present, shuffled)}
+    from src.data.evaluation.selection_board import _permuted
+    return _permuted(scores, keys)
 
 
 def sb_window_stats(days: list[tuple[str, dict[str, float], dict[str, float]]],
                     n_null: int = N_NULL, seed: int = 977) -> dict | None:
     """S-977 口径的窗口读数:均值(百分点)、正的占比、固定置换本底分位。"""
-    obs = [(d, s) for d, sc, x in days if (s := sb_day_spread(sc, x)) is not None]
-    if not obs:
-        return None
-    mean = sum(s for _, s in obs) / len(obs)
-    used = {d for d, _ in obs}
-    names = sorted({n for d, sc, _ in days if d in used for n in sc})
-    rng = random.Random(seed)
-    null: list[float] = []
-    for _ in range(n_null):
-        keys = {n: rng.random() for n in names}
-        vals = [s for d, sc, x in days if d in used
-                if (s := sb_day_spread(sb_permuted(sc, keys), x)) is not None]
-        if vals:
-            null.append(sum(vals) / len(vals))
-    null.sort()
-    pct = (sum(1 for v in null if v <= mean) / len(null)) if null else None
-    q = (lambda p: null[min(len(null) - 1, int(p * len(null)))]) if null else (lambda p: None)
-    return {"n_days": len(obs), "spread_mean": round(mean * 100, 4),
-            "pos_share": round(sum(1 for _, s in obs if s > 0) / len(obs), 4),
-            "null_pct": None if pct is None else round(pct, 4),
-            "null_p50": None if not null else round(q(0.5) * 100, 4),
-            "null_p95": None if not null else round(q(0.95) * 100, 4),
-            "first_d": min(used), "last_d": max(used)}
+    from src.data.evaluation.selection_board import window_stats
+    return window_stats(days, "continuous", n_null=n_null, seed=seed)
 
 
 def tercile_spread(scores: dict[str, float], x: dict[str, float], min_names: int = MIN_NAMES) -> float | None:
@@ -358,8 +327,11 @@ async def read_inputs() -> dict:
     print(f"[read] asset_mcap_daily → {mc.shape}  ({time.time()-t0:.1f}s)", flush=True)
 
     t0 = time.time()
-    rb = await _read_all("cis_rebuild_daily", {"select": "d,regime", "d": "gte.2023-01-01",
-                                               "order": "d.asc"})
+    # regime 只取 cis-standard-v1.3 那一版、BTC 那一行(不取过滤会拉到 31 万行 / 四个版本,
+    # dict 留到的是最早那一版的 regime —— 读到的不是 v1.3 的口径)
+    rb = await _read_all("cis_rebuild_daily", {"select": "d,regime,code_ref,symbol",
+                                               "code_ref": "eq.cis-standard-v1.3", "symbol": "eq.BTC",
+                                               "d": "gte.2023-01-01", "order": "d.asc"})
     regime_pre = {}
     for r in rb:
         v = r.get("regime")
@@ -422,12 +394,13 @@ async def endpoint_a() -> dict:
 
 
 # ── 端点 B:S-977 补注 3 的量法(selection_board 口径)───────────────────────────
-def endpoint_b(out_rows: list[dict], fm: dict[pd.Timestamp, dict[str, float]]) -> dict:
+def endpoint_b(out_rows: list[dict], fm: dict[pd.Timestamp, dict[str, float]],
+               sec_days: list[pd.Timestamp]) -> dict:
+    """S-977 那把尺:每 30 天一个截面,分 = −7 日均资金费(连续),x = a_ret − panel_fwd_30d,
+    读数 = 三分位顶 − 底。截面日沿用八格的 30 天那一组(有价日),只留有结果的。"""
     ob = sb_outcomes_by_day(out_rows)
-    days = sorted(d for d in ob if d >= REPLAY_START.date().isoformat() and d <= REPLAY_END.date().isoformat())
-    sec = section_days(30, REPLAY_START, REPLAY_END, set(days))
     per_day = []
-    for ds in sec:
+    for ds in sec_days:
         key = ds.date().isoformat()
         if key not in ob:
             continue
@@ -442,6 +415,8 @@ def endpoint_b(out_rows: list[dict], fm: dict[pd.Timestamp, dict[str, float]]) -
     st2 = sb_window_stats(per_day, n_null=0, seed=977)
     return {"n_sections": len(per_day), "stats_pct": st, "stats_no_null": st2,
             "first_d": per_day[0][0] if per_day else None, "last_d": per_day[-1][0] if per_day else None,
+            "n_names": len({n for _, sc, _ in per_day for n in sc}),
+            "names": sorted({n for _, sc, _ in per_day for n in sc}),
             "per_day": [(d, round(v * 100, 4)) for d, v in
                         [(d, tercile_spread(s, x)) for d, s, x in per_day]]}
 
@@ -463,7 +438,7 @@ async def run() -> dict:
 
     # 端点
     ep_a = await endpoint_a()
-    ep_b = endpoint_b(inp["out_rows"], fm)
+    ep_b = endpoint_b(inp["out_rows"], fm, d30)
 
     # 八格
     grid: dict = {}
@@ -520,6 +495,10 @@ def selftest() -> dict:
                ["2023-01-01", "2023-01-31", "2023-03-02", "2023-04-01"]))
     ok.append(("section_days 只在有价的日子上取", section_days(7, pd.Timestamp("2023-01-02"),
                pd.Timestamp("2023-01-31"), {pd.Timestamp("2023-01-09")}) == [pd.Timestamp("2023-01-09")]))
+    ok.append(("section_days 拿到的是 Timestamp 不是字符串(12-09 修的坑)",
+               all(isinstance(x, pd.Timestamp) for x in section_days(
+                   30, pd.Timestamp("2023-01-01"), pd.Timestamp("2023-04-01"),
+                   {pd.Timestamp("2023-01-01"), pd.Timestamp("2023-01-31")}))))
 
     # ② tercile_spread = 三分位顶 − 底(手算)
     sc = {f"s{i}": float(i) for i in range(12)}
@@ -555,6 +534,18 @@ def selftest() -> dict:
     # ⑧ 置换:同一组键 ⇒ 置换后的分是原来那组分的一个重排(多重集合相同)
     p = sb_permuted({"a": 1.0, "b": 2.0, "c": 3.0}, {"a": 0.1, "b": 0.9, "c": 0.5})
     ok.append(("sb_permuted 保持多重集合", sorted(p.values()) == [1.0, 2.0, 3.0]))
+    # ⑨ 生产的 selection_board 常数与本卡写死的一致(薄壳不改变口径)
+    from src.data.evaluation import selection_board as sb
+    ok.append(("生产 selection_board 常数一致",
+               sb.MIN_NAMES == MIN_NAMES and sb.N_NULL == N_NULL and sb.SEED == 977))
+    # ⑩ 生产的 window_stats(continuous)与手算均值一致
+    days = [(f"2023-01-{i:02d}", {f"s{j}": float(j) for j in range(12)},
+             {f"s{j}": 0.001 * j for j in range(12)}) for i in range(1, 6)]
+    w = sb.window_stats(days, "continuous", n_null=0, seed=977)
+    ok.append(("生产 window_stats = 手算均值",
+               w is not None and abs(w["spread_mean"] - sb_day_spread(
+                   {f"s{j}": float(j) for j in range(12)},
+                   {f"s{j}": 0.001 * j for j in range(12)}) * 100) < 1e-6))
 
     bad = [name for name, good in ok if not good]
     for name, good in ok:

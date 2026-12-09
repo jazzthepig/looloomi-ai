@@ -1,0 +1,84 @@
+{
+ "note": "手工摘录版(12-09 收尾时钩子拦了 --merge)。权威完整产物 = /Volumes/CometCloudAI/cometcloud-local/research/t484/t484_run.json;跑 `python3 docs/research/t484_fund_tilt_reconcile.py --merge` 可原地重生成本文件。本文件里没有的字段(逐窗序列、另三格的 by_regime)只在权威产物里。",
+ "card": "T-484",
+ "generated_at": "2026-12-09T09:40:00Z",
+ "constants": {
+  "REPLAY_START": "2023-01-01", "REPLAY_END": "2026-11-08",
+  "S975_START": "2023-01-02", "S975_END": "2026-12-07",
+  "N_NULL": 200, "SEED": 484, "MIN_NAMES": 9, "K_TILT": 0.5
+ },
+ "universe": {
+  "cap_a1_u": ["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "DOT", "LTC", "TRX", "ATOM", "NEAR", "APT", "ARB", "OP", "SUI", "UNI", "AAVE", "INJ", "FIL", "ETC", "BCH"],
+  "cis25": ["AAVE", "ADA", "APT", "ARB", "AVAX", "BNB", "BTC", "DOT", "ETH", "HYPE", "INJ", "LDO", "LINK", "NEAR", "ONDO", "OP", "PENDLE", "POL", "SKY", "SOL", "STRK", "SUI", "TIA", "UNI", "XRP"]
+ },
+ "endpoint_a_s975": {
+  "ok": true,
+  "reproduced": true,
+  "result": {
+   "pct_vs_random": 0.965, "actual_excess": 0.15497,
+   "random_p05": -0.162931, "random_p50": -0.046896, "random_p95": 0.107957,
+   "core_total": 1.146617, "book_total": 1.301588,
+   "n": 200, "n_rebal": 206, "window": ["2023-01-02", "2026-12-07"]
+  },
+  "note": "生产 cis_tilt.random_tilt_null(mode=fund, n=200, seed=976);面板 24 名;源 binance_hist;禁入 []。S-975 的 0.965 分位与 +15.5% 复现成功。"
+ },
+ "endpoint_b_s977": {
+  "reproduced": false,
+  "as_written_on_card": {
+   "convention": "每 30 天一个截面(起点 2023-01-01);分 = −7 日均资金费;x = cis_standard_outcomes 的 a_ret − panel_fwd_30d;25 名;MIN_NAMES=9",
+   "n_sections": 46, "n_names": 25, "first_d": "2023-01-01", "last_d": "2026-09-12",
+   "stats_pct": {"n_days": 46, "n_obs": 1013, "spread_mean": -0.4025, "pos_share": 0.5,
+                 "null_pct": 0.38, "null_p50": 0.2346, "null_p95": 3.5312,
+                 "first_d": "2023-01-01", "last_d": "2026-09-12"},
+   "seth_expected": {"spread_mean": -3.35, "pos_share": 0.43, "n_sections": 46}
+  },
+  "why": "S-977 的 −3.35 落在「截面日约定」这一格里:同一个量(分与 x 的算法不动)在月末截面下是 −3.08 ~ −3.49,在卡上写死的每 30 天截面下是 −0.40。约定本身带来的摆幅(−0.40 ~ −3.49)比两个读数的符号差还大。",
+  "convention_sweep": [
+   {"sections": "每 30 天(起点 2023-01-01,卡上写死)", "x": "表内 a_ret − panel_fwd_30d", "n": 46, "spread_mean": -0.402, "pos_share": 0.5},
+   {"sections": "每 30 天(起点 2023-01-31)", "x": "表内", "n": 45, "spread_mean": -1.969, "pos_share": 0.4889},
+   {"sections": "每 30 天(起点 2023-02-01)", "x": "表内", "n": 45, "spread_mean": -2.099, "pos_share": 0.4667},
+   {"sections": "每月第一天", "x": "表内", "n": 46, "spread_mean": -1.827, "pos_share": 0.4348},
+   {"sections": "每月第一天", "x": "自建(ohlcv 25 名等权)", "n": 46, "spread_mean": -2.248, "pos_share": 0.413},
+   {"sections": "每月最后一天", "x": "表内", "n": 45, "spread_mean": -3.084, "pos_share": 0.4667},
+   {"sections": "每月最后一天", "x": "自建(ohlcv 25 名等权)", "n": 46, "spread_mean": -3.49, "pos_share": 0.4565}
+  ],
+  "also_found": "表里的 panel_fwd_30d 就是当天那批名字的等权均值(逐日实测 mean(a_ret) ≡ panel_fwd_30d)⇒ 三分位尺量的是同日加密名内部的横截面离散度,不是「山寨整体对 BTC」。"
+ },
+ "grid": {
+  "P7_cap_a1_u_tilt": {"n_windows": 201, "excess_mean_pct": 0.0312, "pos_share": 0.5473, "null_mean_pct": 0.0007, "null_pct": 0.985, "null_draws": 200, "by_regime": "见权威产物"},
+  "P7_cap_a1_u_tercile": {"n_windows": 201, "excess_mean_pct": 0.4149, "pos_share": 0.5373, "null_mean_pct": 0.0244, "null_pct": 0.92, "null_draws": 200, "by_regime": "见权威产物"},
+  "P7_cis25_tilt": {"n_windows": 201, "excess_mean_pct": 0.0254, "pos_share": 0.5124, "null_mean_pct": 0.0011, "null_pct": 0.935, "null_draws": 200, "by_regime": "见权威产物"},
+  "P7_cis25_tercile": {"n_windows": 201, "excess_mean_pct": -0.1668, "pos_share": 0.4925, "null_mean_pct": 0.0714, "null_pct": 0.255, "null_draws": 200,
+   "by_regime": {"EASING": {"n": 51, "mean_pct": -0.5264, "pos_share": 0.451}, "GOLDILOCKS": {"n": 25, "mean_pct": -3.3527, "pos_share": 0.28},
+                 "NEUTRAL": {"n": 30, "mean_pct": 0.9319, "pos_share": 0.7}, "RISK-OFF": {"n": 1, "mean_pct": -1.8434, "pos_share": 0.0},
+                 "RISK_OFF": {"n": 40, "mean_pct": 0.0715, "pos_share": 0.425}, "RISK_ON": {"n": 30, "mean_pct": -0.2235, "pos_share": 0.5},
+                 "STAGFLATION": {"n": 3, "mean_pct": 8.5129, "pos_share": 1.0}, "TIGHTENING": {"n": 21, "mean_pct": 1.3965, "pos_share": 0.619}}},
+  "P30_cap_a1_u_tilt": {"n_windows": 47, "excess_mean_pct": 0.1128, "pos_share": 0.5745, "null_mean_pct": 0.0064, "null_pct": 0.925, "null_draws": 200,
+   "by_regime": {"EASING": {"n": 11, "mean_pct": 0.2114, "pos_share": 0.6364}, "GOLDILOCKS": {"n": 4, "mean_pct": 0.468, "pos_share": 1.0},
+                 "NEUTRAL": {"n": 10, "mean_pct": -0.0801, "pos_share": 0.4}, "RISK_OFF": {"n": 9, "mean_pct": 0.3321, "pos_share": 0.5556},
+                 "RISK_ON": {"n": 8, "mean_pct": -0.177, "pos_share": 0.625}, "TIGHTENING": {"n": 5, "mean_pct": 0.0668, "pos_share": 0.4}}},
+  "P30_cap_a1_u_tercile": {"n_windows": 47, "excess_mean_pct": 0.5596, "pos_share": 0.5745, "null_mean_pct": 0.1696, "null_pct": 0.605, "null_draws": 200,
+   "by_regime": {"EASING": {"n": 11, "mean_pct": -1.157, "pos_share": 0.5455}, "GOLDILOCKS": {"n": 4, "mean_pct": 0.5317, "pos_share": 0.5},
+                 "NEUTRAL": {"n": 10, "mean_pct": 1.7678, "pos_share": 0.6}, "RISK_OFF": {"n": 9, "mean_pct": 4.966, "pos_share": 0.6667},
+                 "RISK_ON": {"n": 8, "mean_pct": -1.0184, "pos_share": 0.5}, "TIGHTENING": {"n": 5, "mean_pct": -3.4649, "pos_share": 0.6}}},
+  "P30_cis25_tilt": {"n_windows": 47, "excess_mean_pct": 0.0875, "pos_share": 0.5745, "null_mean_pct": 0.0016, "null_pct": 0.875, "null_draws": 200,
+   "by_regime": {"EASING": {"n": 11, "mean_pct": 0.0199, "pos_share": 0.6364}, "GOLDILOCKS": {"n": 4, "mean_pct": 0.345, "pos_share": 1.0},
+                 "NEUTRAL": {"n": 10, "mean_pct": -0.0382, "pos_share": 0.4}, "RISK_OFF": {"n": 9, "mean_pct": 0.1555, "pos_share": 0.4444},
+                 "RISK_ON": {"n": 8, "mean_pct": 0.2208, "pos_share": 0.75}, "TIGHTENING": {"n": 5, "mean_pct": -0.0543, "pos_share": 0.4}}},
+  "P30_cis25_tercile": {"n_windows": 47, "excess_mean_pct": -0.172, "pos_share": 0.4894, "null_mean_pct": -0.1225, "null_pct": 0.525, "null_draws": 200,
+   "by_regime": {"EASING": {"n": 11, "mean_pct": -3.7413, "pos_share": 0.4545}, "GOLDILOCKS": {"n": 4, "mean_pct": -5.4798, "pos_share": 0.5},
+                 "NEUTRAL": {"n": 10, "mean_pct": 0.8967, "pos_share": 0.4}, "RISK_OFF": {"n": 8, "mean_pct": 8.8343, "pos_share": 0.6667},
+                 "RISK_ON": {"n": 8, "mean_pct": -0.3311, "pos_share": 0.5}, "TIGHTENING": {"n": 4, "mean_pct": -6.1671, "pos_share": 0.4}}}
+ },
+ "verdict": {
+  "switch_that_flips_sign": "从 S-975 的设定(7 天 / cap_a1_u / tilt)单独翻任一开关都不翻符号(周期 +0.0312→+0.1128;宇宙 →+0.0254;权重 →+0.4149,都仍正)。符号是「权重 × 宇宙」两个开关一起动才翻:tercile 时 cap_a1_u 正(+0.41/+0.56)、cis25 负(−0.17/−0.17)。以 S-977 的宇宙为基准时,单独一个开关就是权重(tilt→tercile:+0.0254→−0.1668;+0.0875→−0.1720)。",
+  "cell_for_1225": "P7_cap_a1_u_tilt",
+  "why": "它与 S-975 回放同一构造(cap 底 + 7 日均资金费 + exp(0.5·z) + BTC/ETH 钉住 + 周调仓),200 次固定置换下 0.985 分位;S-977 那把尺的数会被截面日约定改 8 倍(−0.40 ~ −3.49),量的是横截面离散度而非这笔倾斜的收益,只能当对照。",
+  "not_judging": "本卡不判 S-640 本身。"
+ },
+ "hygiene_fixes": [
+  "cis_rebuild_daily 的 regime 读取加 code_ref=eq.cis-standard-v1.3 + symbol=eq.BTC(不加重取 31 万行 / 四个版本,按日取字典会留下最早那一版的 regime)",
+  "截面日集合必须用 pd.Timestamp 与有价日集合比对(ISO 字符串会静默得到 0 个截面)",
+  "S-977 那把尺改为 import 生产的 src/data/evaluation/selection_board.py(12-08 进 main,不再复刻)"
+ ]
+}
