@@ -549,29 +549,82 @@ def test_the_production_loop_must_pass_both_judgement_readers():
 
 # ── ⑦ 右端是墙上时钟,不是库里的前沿 ────────────────────────────────────────
 
-def test_the_window_right_edge_is_today_not_the_db_frontier():
-    """⚠️ **右端取「今天」,不取「库里最新的那天」** —— 后者会让面板**冻结**。
+def test_the_judged_right_edge_is_the_last_closed_day():
+    """⚠️ 判洞的右端 = **最后一个已收盘的 UTC 日**(今天 − 1)。两个方向都钉住。
 
-    「库里最新的一天」不会自己往前走;而「没有洞 ⇒ 不打外网 ⇒ 库里不前进」
-    是个闭环 ⇒ 面板永远停在那天,一天都不会再前进。
+    **不取「库里最新的那天」** —— 那样面板会**冻结**:库里最新的一天不会自己
+    往前走,而「没有洞 ⇒ 不打外网 ⇒ 库里不前进」是个闭环。
 
-    ⇒ 判据的右端必须是**墙上时钟**:厂商哪天给到哪天,窗口就跟着走。
-    代价是今天那根在当天第一轮还没写进去 ⇒ 它是洞 ⇒ 打一次(每天一次),
-    而不是「库里全都有 ⇒ 0 次」。
+    **也不取「今天」** (S-979) —— 这个源的日线 bar 标的是收盘时刻,今天那根
+    当天不可能存在 ⇒ 每个标的永远有一个洞 ⇒ 每一轮都全量重打。
+    原来的测试把这个行为钉成了「正确」(库里齐到昨天 ⇒ 仍然回填),
+    而生产上 12-08 一天 29 轮 × 227 对 ≈ 6,640 次,`skipped` 每一轮都是 0。
     """
     _w = _window_days()
-    _yesterday = _w[-2]
     _res, _calls, _urls = asyncio.run(
-        _run(["BTC"], {"BTC": set(_w[:-1])}))          # 库里齐到昨天
-    _check("库里齐到昨天 ⇒ 今天仍是洞 ⇒ 仍然回填(不是冻结)",
-           len(_calls) == 1, str(_calls))
-    _check("而窗口右端确实是今天",
+        _run(["BTC"], {"BTC": set(_w[:-1])}))          # 库里齐到昨天(最后已收盘日)
+    _check("库里齐到昨天 ⇒ 跳过(今天那根当天不可能存在,不是洞)",
+           len(_calls) == 0, str(_calls))
+    _check("判到哪天写在结果里 = 今天 − 1",
+           _res.get("judged_through") == _w[-2], str(_res.get("judged_through")))
+    _check("取数窗口右端仍是今天(厂商给到哪天拿到哪天)",
            _res.get("window", "").endswith(TODAY), str(_res.get("window")))
 
     _res2, _calls2, _u2 = asyncio.run(
-        _run(["BTC"], {"BTC": set(_w)}))                # 库里连今天都有
-    _check("库里连今天都有 ⇒ 才跳过(0 次回填)",
-           len(_calls2) == 0, str(_calls2))
+        _run(["BTC"], {"BTC": set(_w[:-2])}))          # 库里只齐到前天
+    _check("库里只齐到前天 ⇒ 昨天是洞 ⇒ 回填(不是冻结)",
+           len(_calls2) == 1, str(_calls2))
+
+
+def test_property_a_run_makes_the_rest_of_the_day_free():
+    """**性质** (S-979):一轮写完之后,**同一天**的下一轮不再打任何
+    「没有更早的洞」的标的 —— 额度是「每个标的每天一次」,不是「每轮一次」。
+
+    厂商在 T 日能给的最新一根是 T−1(`last_closed_day` 的证明)。所以模拟
+    「一轮写完」= 库里补齐到 T−1。对随机面板、随机的洞:
+      · 第二轮打的集合 == 厂商也补不上的那些标的(这里:无)⇒ 0 次调用;
+      · 跨过零点(today + 1)之后,**每个**标的都重新有且只有一个洞 ⇒ 全打一次。
+    后一条防的是相反的错:把右端改成一个不随墙上时钟走的量 ⇒ 面板冻结。
+    """
+    import random
+    from src.data.market.cg_panel_sync import last_closed_day
+    _rng = random.Random(979)
+    _syms_all = ["BTC", "ETH"]
+    _w = _window_days()
+    _closed = set(_w[:-1])                               # 厂商在 TODAY 能给的全部
+    for _case in range(40):
+        # 第一轮之前:随机缺若干天(含/不含昨天)
+        _before = {s: set(_closed) - set(_rng.sample(sorted(_closed),
+                                                     _rng.randint(0, 5)))
+                   for s in _syms_all}
+        _holey = sorted(s for s in _syms_all if _before[s] != _closed)
+        _r1, _c1, _ = asyncio.run(_run(_syms_all, _before, known=_KNOWN_BTC_ETH))
+        _fetched1 = sorted(s for grp in _c1 for s, _cid in grp)
+        _check(f"[{_case}] 第一轮只打有洞的", _fetched1 == _holey,
+               f"{_fetched1} vs {_holey}")
+        # 第一轮写完 ⇒ 库里 = 厂商能给的全部
+        _after = {s: set(_closed) for s in _syms_all}
+        _r2, _c2, _ = asyncio.run(_run(_syms_all, _after, known=_KNOWN_BTC_ETH))
+        _check(f"[{_case}] 同一天第二轮 0 次调用", _c2 == [], str(_c2))
+        _check(f"[{_case}] 第二轮全部记为已是最新",
+               _r2["n_pairs_skipped_up_to_date"] == len(_syms_all),
+               str(_r2.get("n_pairs_skipped_up_to_date")))
+
+    # 跨过零点:判据右端自己往前走一天 ⇒ 每个标的重新有一个洞(不冻结)
+    _t = dt.date.fromisoformat(TODAY)
+    _check("last_closed_day 随墙上时钟走,每天前进一天",
+           all(last_closed_day(_t + dt.timedelta(days=i + 1))
+               - last_closed_day(_t + dt.timedelta(days=i)) == dt.timedelta(days=1)
+               for i in range(400)))
+    _check("且永远严格早于今天(今天那根当天不可能存在)",
+           all(last_closed_day(_t + dt.timedelta(days=i)) < _t + dt.timedelta(days=i)
+               for i in range(400)))
+    _tomorrow_missing = missing_days(set(_closed),
+                                     _t + dt.timedelta(days=1 - BACKFILL_LOOKBACK_DAYS),
+                                     last_closed_day(_t + dt.timedelta(days=1)),
+                                     known_first=OLD)
+    _check("明天第一轮:恰好缺今天这一根",
+           _tomorrow_missing == [TODAY], str(_tomorrow_missing))
 
 
 if __name__ == "__main__":
