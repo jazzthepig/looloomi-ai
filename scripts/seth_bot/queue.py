@@ -58,12 +58,26 @@ def cmd_commit(a) -> int:
         print("要给明确的路径,不能 -A / .")
         return 1
     missing = [p for p in paths if not (ROOT / p).exists()]
+    # 12-09:磁盘上没有、但 HEAD 里有 = 一次删除(执行器的 `git add -- 路径` 会把删除 stage 进去)。
+    # 既不在磁盘上、也不在 HEAD 里 = 打错了路径,照旧拒绝。只读地问 git(--no-optional-locks,不碰索引 —— 硬规则 4)。
+    deleted = [p for p in missing if _tracked_at_head(p)]
+    missing = [p for p in missing if p not in deleted]
     if missing:
         print(f"主目录里没有:{missing}")
         return 1
     p = _write({"id": _id("commit"), "by": "seth", "op": "commit", "paths": paths, "message": a.message})
-    print(f"排了提交 {len(paths)} 个路径 → {p.name}")
+    print(f"排了提交 {len(paths)} 个路径" + (f"(其中删除 {len(deleted)} 个)" if deleted else "") + f" → {p.name}")
     return 0
+
+
+def _tracked_at_head(path: str) -> bool:
+    import subprocess
+    try:
+        r = subprocess.run(["git", "--no-optional-locks", "cat-file", "-e", f"HEAD:{path}"], cwd=ROOT,
+                           capture_output=True, timeout=20)
+    except Exception:                                  # noqa: BLE001 —— 问不到就当不是删除(拒绝比误放安全)
+        return False
+    return r.returncode == 0
 
 
 def cmd_wake(a) -> int:
