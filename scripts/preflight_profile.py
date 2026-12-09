@@ -15,6 +15,7 @@
     python3 scripts/preflight_profile.py --junit          # 读门自己落的 _reports/preflight_big_pytest.xml:最慢的测试、按文件合计
     python3 scripts/preflight_profile.py --network        # 读 _reports/preflight_network_attempts.jsonl:门里哪个测试在往外打
     python3 scripts/preflight_profile.py --steps          # 读门自己记的 _reports/preflight_steps.tsv:每条命令花了多久
+    python3 scripts/preflight_profile.py --network-check  # 门的最后一步:这一轮有没有名单之外的测试往外连(有 ⇒ 退出码 1)
 
 只读、不推送。preflight 自己会改的生成物(棘轮基线等)它照样会改 —— 在自己的 worktree 里跑。
 """
@@ -129,6 +130,30 @@ def network_attempts(text: str) -> dict:
             "by_host": [(c, h) for h, c in by_host.most_common()]}
 
 
+def network_verdict(text: str, online, known) -> dict:
+    """纯函数。记录器的 jsonl + 两张名单 → 这一轮的裁决。
+
+    `new` = 往外连了、却不在任何一张名单上的测试(⇒ 红);`leaked` = 没被拦下、却不在 ONLINE_BY_DESIGN 上的(闸漏了 ⇒ 红);
+    `quiet_known` = 在 KNOWN_REACHERS 上、这一轮没往外连的(只提示:凭证不全的机器上本来就连不出去,不能据此判它已经修好)。"""
+    import json
+    online, known = set(online), set(known)
+    seen, unblocked = set(), set()
+    for line in text.splitlines():
+        try:
+            row = json.loads(line)
+            who = str(row["who"]).split(" (")[0]
+        except (ValueError, KeyError, TypeError):
+            continue
+        seen.add(who)
+        if row.get("blocked") is False:
+            unblocked.add(who)
+    new = sorted(seen - online - known)
+    leaked = sorted(unblocked - online)
+    return {"ok": not new and not leaked, "new": new, "leaked": leaked, "n_reaching": len(seen),
+            "online": sorted(seen & online), "blocked_known": sorted(seen & known - online),
+            "quiet_known": sorted(known - seen)}
+
+
 def child_env(base: dict, online: bool, durations: int = 0) -> dict:
     """纯函数。交给 preflight 的环境:和调用者的只差三个键。
     `durations` > 0 ⇒ `PYTEST_ADDOPTS` 加 `--durations=N`:每次 pytest 调用在自己的输出末尾报最慢的 N 个测试。
@@ -167,7 +192,21 @@ def main(argv=None) -> int:
     ap.add_argument("--junit", nargs="?", const=JUNIT)
     ap.add_argument("--network", nargs="?", const=NETWORK)
     ap.add_argument("--steps", nargs="?", const=STEPS)
+    ap.add_argument("--network-check", action="store_true")
     a = ap.parse_args(argv)
+    if a.network_check:
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from tests import KNOWN_REACHERS, ONLINE_BY_DESIGN
+        f = ROOT / NETWORK
+        v = network_verdict(f.read_text(encoding="utf-8") if f.exists() else "", ONLINE_BY_DESIGN, KNOWN_REACHERS)
+        print(f"  {'✓' if v['ok'] else '✗'} 门里往外连的测试 {v['n_reaching']} 个:名单上照连的 {len(v['online'])},已知并被拦下的 {len(v['blocked_known'])}"
+              f"(名单 {len(KNOWN_REACHERS)} 个,只减不增)")
+        for w in v["new"]:
+            print(f"      新的:{w} —— 给它接假的边界;确实要用真数据就写进 tests.ONLINE_BY_DESIGN 并说明理由")
+        for w in v["leaked"]:
+            print(f"      没被拦下:{w} —— 它不在 ONLINE_BY_DESIGN 上,闸却放它出去了")
+        return 0 if v["ok"] else 1
     if a.steps:
         f = Path(a.steps) if Path(a.steps).is_absolute() else ROOT / a.steps
         r = steps_from_trace(f.read_text(encoding="utf-8"), a.top)

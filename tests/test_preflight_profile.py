@@ -1,3 +1,4 @@
+import os
 """preflight 计时(T-486 / S-980):空白归给打出下一行的那一步;加起来等于总时长;计时脚本不碰门本身。"""
 import random
 from pathlib import Path
@@ -130,19 +131,136 @@ def test_property_the_network_record_groups_every_line_once():
             assert c == sum(hosts.values())
 
 
-def test_the_recorder_ignores_this_machine_and_names_everything_else():
-    """本机地址(测试自己起的假服务、TestClient)不算往外打;其余一律记。记录器只在门模式下装,而且只记不拦。"""
-    from tests import _net_note_target
+def test_this_machine_is_local_and_everything_else_is_named():
+    from tests import _net_note_target, net_who
     for local in (("127.0.0.1", 8080), ("127.9.9.9", 1), "localhost", "LOCALHOST", "testserver", "::1", ("::1", 80, 0, 0), None, "", b"localhost", "0.0.0.0"):
         assert _net_note_target(local) == "", local
     assert _net_note_target(("10.0.0.5", 443)) == "10.0.0.5"
     assert _net_note_target("Example.Supabase.co") == "example.supabase.co"
     assert _net_note_target(b"api.example.com") == "api.example.com"
-    init = (ROOT / "tests" / "__init__.py").read_text(encoding="utf-8")
-    tail = init.split("门里谁在往外打", 1)[1]
-    assert "return _real_getaddrinfo(host, *args, **kwargs)" in tail and "return _real_connect(self, address)" in tail, "只记不拦"
-    gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
-    assert "rm -f _reports/preflight_network_attempts.jsonl" in gate, "每次开跑先清空,否则读到的是上一轮的"
+    assert _net_note_target("test") == "test", "一个字的假主机名也算往外连 —— 12-09 那台机器的 DNS 把它解析到了公网地址"
+    assert net_who("tests/test_a.py::test_b (call)", ["x"]) == "tests/test_a.py::test_b"
+    assert net_who("tests/test_a.py::test_b[p (q)] (teardown)", ["x"]) == "tests/test_a.py::test_b[p"   # 名字里带括号的只影响它自己,且仍不在名单上
+    assert net_who(None, ["/Users/x/Projects/looloomi-ai/tests/test_z.py"]) == "tests/test_z.py"
+    assert net_who("", ["/usr/lib/python3/site-packages/pytest/__main__.py", "tests/a.py"]).endswith("pytest/__main__.py")
+    assert net_who(None, []) == "(unknown)"
+
+
+def test_the_two_lists_are_disjoint_written_and_point_at_real_tests():
+    """名单是写下来的决定:① 两张不重叠;② ONLINE_BY_DESIGN 每一项都有成句的理由;③ 每一项指向的文件与测试函数真的存在
+    (改名 / 删掉之后名单不许悄悄留着一个什么都不指的条目)。"""
+    import re
+
+    from tests import KNOWN_REACHERS, ONLINE_BY_DESIGN
+    assert not set(ONLINE_BY_DESIGN) & set(KNOWN_REACHERS)
+    assert len(set(KNOWN_REACHERS)) == len(KNOWN_REACHERS)
+    assert all(len(why) >= 20 for why in ONLINE_BY_DESIGN.values())
+    for who in list(ONLINE_BY_DESIGN) + list(KNOWN_REACHERS):
+        path, _, fn = who.partition("::")
+        f = ROOT / path
+        assert f.exists(), who
+        if fn:
+            assert re.search(rf"^(async )?def {re.escape(fn)}\(", f.read_text(encoding="utf-8"), re.M), who
+    assert len(KNOWN_REACHERS) <= 17, "只减不增(12-09 量到 18 个,当场修掉 1 个)"
+
+
+def test_property_the_verdict_is_red_exactly_for_what_is_on_no_list():
+    """随机生成一轮记录与两张名单:① ok ⇔ 没有名单外的测试往外连、且没有名单外的连接被放行;② new / online / blocked_known
+    三组互不相交、并起来就是这一轮往外连的全部;③ 坏行不影响裁决;④ 空记录(没人往外连)= ok。"""
+    import json
+    import random
+
+    from scripts.preflight_profile import network_verdict
+    rng = random.Random(987)
+    names = [f"tests/test_{c}.py::test_{i}" for c in "abcd" for i in range(3)] + [f"tests/test_m{i}.py" for i in range(4)]
+    assert network_verdict("", names[:2], names[2:4])["ok"]
+    for _ in range(400):
+        online = set(rng.sample(names, rng.randint(0, 4)))
+        known = set(rng.sample([n for n in names if n not in online], rng.randint(0, 5)))
+        lines, seen, leaked = [], set(), set()
+        for _i in range(rng.randint(0, 30)):
+            if rng.random() < 0.1:
+                lines.append(rng.choice(["{bad", "[]", ""]))
+                continue
+            who = rng.choice(names)
+            blocked = who not in online if rng.random() < 0.9 else rng.choice([True, False])
+            lines.append(json.dumps({"who": who + rng.choice(["", " (call)", " (setup)"]), "kind": "dns", "host": "h.example", "blocked": blocked}))
+            seen.add(who)
+            if blocked is False and who not in online:
+                leaked.add(who)
+        v = network_verdict("\n".join(lines), online, known)
+        assert v["new"] == sorted(seen - online - known) and v["leaked"] == sorted(leaked)
+        assert v["ok"] == (not v["new"] and not v["leaked"])
+        groups = [set(v["new"]), set(v["online"]), set(v["blocked_known"])]
+        assert set().union(*groups) == seen and sum(len(g) for g in groups) == len(seen)
+        assert set(v["quiet_known"]) == known - seen
+
+
+def test_the_gate_refuses_what_is_not_listed_and_lets_this_machine_through(tmp_path):
+    """行为(另起一个门模式的进程,不碰真网络):① 名单外的测试查一个外部主机名 ⇒ 当场 gaierror,真的解析器一次都没被调到;
+    ② 直接按 IP 连 ⇒ 当场 OSError;③ 本机的假服务照常连得上;④ 名单上的测试 ⇒ 请求原样交给真的解析器;
+    ⑤ 每一次外部尝试都记了下来,带着是谁、有没有被拦;⑥ 不在门模式 ⇒ 什么都不装。"""
+    import json
+    import subprocess
+    import sys
+    code = r'''
+import json, os, socket, sys, threading, http.server
+sys.path.insert(0, os.environ["REPO"])
+import tests
+calls = []
+out = {"installed": hasattr(tests, "_gated_connect")}
+if out["installed"]:
+    real = tests._real_getaddrinfo
+    tests._real_getaddrinfo = lambda host, *a, **k: (calls.append(host) if host != "127.0.0.1" else None, real("127.0.0.1", 80))[1]
+    tests._NET_LOG = os.environ["LOG"]
+def tryit(fn):
+    try:
+        fn(); return "ok"
+    except socket.gaierror: return "gaierror"
+    except OSError: return "oserror"
+def raw():
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM); s.settimeout(3)
+    try: s.connect(("10.255.255.1", 9))
+    finally: s.close()
+out["dns"] = tryit(lambda: socket.getaddrinfo("db.example.com", 443)) if out["installed"] else "skipped"
+out["ip"] = tryit(raw) if os.environ.get("TRY_IP") == "1" else "skipped"
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+threading.Thread(target=srv.handle_request, daemon=True).start()
+out["local"] = tryit(lambda: socket.create_connection(("127.0.0.1", srv.server_address[1]), timeout=3).close())
+out["real_resolver_calls"] = calls
+print(json.dumps(out))
+'''
+    repo = str(ROOT)
+
+    def run(gate: bool, current: str, try_ip: bool = False):
+        log = tmp_path / f"log_{gate}_{try_ip}_{len(current)}.jsonl"
+        env = {k: v for k, v in os.environ.items() if k not in ("DISABLE_BACKGROUND_LOOPS", "PYTEST_CURRENT_TEST", "TRY_IP")}
+        env.update({"REPO": repo, "LOG": str(log)})
+        if gate:
+            env["DISABLE_BACKGROUND_LOOPS"] = "1"
+        if try_ip:
+            env["TRY_IP"] = "1"
+        if current:
+            env["PYTEST_CURRENT_TEST"] = current
+        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, env=env, cwd=str(tmp_path))
+        assert r.returncode == 0, r.stderr[-600:]
+        rows = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()] if log.exists() else []
+        return json.loads(r.stdout.strip().splitlines()[-1]), rows
+
+    out, rows = run(True, "tests/test_someone.py::test_new (call)", try_ip=True)
+    assert out == {"installed": True, "dns": "gaierror", "ip": "oserror", "local": "ok", "real_resolver_calls": []}, out
+    assert [(r["who"], r["kind"], r["host"], r["blocked"]) for r in rows] == [
+        ("tests/test_someone.py::test_new", "dns", "db.example.com", True),
+        ("tests/test_someone.py::test_new", "connect", "10.255.255.1", True)], rows
+
+    from tests import ONLINE_BY_DESIGN
+    listed = next(k for k in ONLINE_BY_DESIGN if "::" in k)
+    out, rows = run(True, listed + " (call)")
+    assert out["dns"] == "ok" and out["local"] == "ok" and out["real_resolver_calls"] == ["db.example.com"], out
+    assert rows and rows[0]["who"] == listed and rows[0]["blocked"] is False
+
+    out, rows = run(False, "tests/test_someone.py::test_new (call)")
+    assert out["installed"] is False and out["local"] == "ok" and rows == [], "不在门模式,测试包什么都不装"
 
 
 def test_the_gate_times_its_own_commands():

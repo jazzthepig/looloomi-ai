@@ -51,6 +51,29 @@ def _no_live_market_snapshot(request, monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _no_live_database(request, monkeypatch):
+    """S-987(12-09):带着库凭证的机器上,十来个测试读到的是**线上真实的表** —— `portfolio_targets_daily`、`live_account_daily`、
+    `allocation_nav_daily`、`feature_matrix_daily`、`joint_forecast_daily`、`ohlcv_daily`(都是测试没接假的那条读路径);两个情景用例
+    每轮对生产台账发 758 次写请求。S-908 当时只关了 `market_snapshot` 一个函数;这里关在所有读写共用的那一层:
+    测试里 `store._supabase_request_with_retry` 默认立刻回 None(和断路器打开时一样,每个调用方本来就把 None 当「没有数据」)。
+    要用真库的测试登记在 `tests.ONLINE_BY_DESIGN`;要测这一层本身的,自己把它换掉(后换的覆盖这里)。
+    没 import 过 store 的测试不为此去 import 它(那一类碰不到库;真碰到了还有 tests/__init__.py 的闸)。"""
+    import sys as _sys
+
+    from tests import ONLINE_BY_DESIGN
+    _store = _sys.modules.get("src.api.store")
+    if _store is None or request.node.nodeid in ONLINE_BY_DESIGN:
+        yield
+        return
+
+    async def _no_data(method, url, **kwargs):
+        return None
+
+    monkeypatch.setattr(_store, "_supabase_request_with_retry", _no_data)
+    yield
+
+
 @pytest.fixture
 def client():
     """Create a test client for the FastAPI app."""

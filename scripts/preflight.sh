@@ -2298,5 +2298,10 @@ echo "  ✓ 按键翻页守卫(唯一性 / 末页游标) (T-379 / T-419)"
 bash scripts/check_lesson_enforcement.sh || {
   echo "  ✗ lesson enforcement regressed — do not push"; exit 1; }
 
+# ── S-987:这一轮里有没有名单之外的测试往外连 ──────────────────────────────
+# 门模式下测试对非本机地址的连接一律被拦(tests/__init__.py),每次尝试都记了下来;这里对名单。新冒出来的 = 红。
+python3 scripts/preflight_profile.py --network-check || {
+  echo "  ✗ S-987 —— 有测试在往外连而不在名单上(见上)— do not push"; exit 1; }
+
 echo ""
 echo "✅ PREFLIGHT PASSED — imports + boots + discipline green. Safe to push."
