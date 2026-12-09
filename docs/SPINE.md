@@ -77,6 +77,7 @@ similar_market_states()  ←→ regime_match.py            → 两个都对,两�
 | 10b | 门内·② 挑选力看板(12-08,S-977;Jazz「执行力 x100」) | `selection_board_daily`(一天一行 × 来源 × 窗口:CIS 综合与五个分项、positioning、−供给压顶、conviction、narrative、−7 日均资金费(S-640 的信号)、60 日动量(β+ 一族的参照)各自对**同日等权加密面板**的 30 天超额 —— 连续分取三分位顶 − 底、方向分取方向 × 超额;`recent` = 最近 20 个已结算日、`all` = 已发布以来;正的天数占比;固定置换本底分位)← `_selection_board_loop`(`evaluation/selection_board.run_once`,每 6 小时重算当天一行,本底在线程里算)← `cis_standard_outcomes`(published,bench = BTC)+ `cis_official_daily` + `cause_snapshots_daily` + `conviction_verdicts_daily` + `narrative_snapshots` + `v_funding_daily`(经 `cis_tilt.fund_means`)+ `ohlcv_daily_canonical` | 门内读(研究、定时评审、lane 的 T-482 / T-483 对照);不对外、不进敞口 | 🟡 新上;判活 `select source, "window", n_days, spread_mean, null_pct from selection_board_daily where d = (select max(d) from selection_board_daily) order by 1, 2` |
 | 10c | 门内·账本连续性(12-09,S-979;Jazz「找出所有隐式不变量」) | 库函数 `nav_chain_breaks(p_since, p_tol)`(迁移 `2026-12-09_nav_chain_breaks.sql`):21 本活账逐行验 `nav_t = nav_{t-1} × (1 + ret_t) × (1 − cost_t)`(cost 只有 `beta_core_nav` 有),逐日日历的账另验相邻两行差一天 ← `_nav_chain_loop`(`accounting/chain_check.run_once`,每 6 小时一轮,看最近 7 天;只读,不改任何账) | 门内读:`loop_attempt` 里这一轮是红的 = 有账断了,`detail.breaks` 带断在哪一行;人查 `select * from nav_chain_breaks()` | 🟢 12-09 上线时全部历史 0 处断链(① 9–10 月三次隔日记账在 `interval_hours` 里有记录);判活 `select at, outcome, reason from loop_attempt where loop_name = '_nav_chain_loop' order by at desc limit 3` |
 | 10d | 门内·读权限姿态(12-09,S-983) | 库函数 `read_posture()`(迁移 `2026-12-09_read_posture.sql`):公开 schema 每个关系有没有开 RLS、匿名实际读不读得到 ← `_read_posture_loop`(`ops/read_posture.run_once`,每天一轮;只读,不改任何权限)对 `src/api/lane_read_allowlist.json` 与登记的例外 `DB_ONLY` | 门内读:`loop_attempt` 里这一轮是红的 = 有表没开 RLS,或库比清单多开了什么;`detail` 点名 | 🟢 12-09 上线时 268 个关系全部开了 RLS(当天补上 `weekly_letters`),匿名可读 158 个 = 清单 157 + 例外 1;判活 `select at, outcome, reason from loop_attempt where loop_name = '_read_posture_loop' order by at desc limit 3` |
+| 10e | 门内·重启的代价(12-09,S-988;只量不改) | `src/api/boot_gate.py`:登记的 12 条循环各自的「代码指纹」(入口模块在 `src/` 内的静态 import 闭包 + `main.py` 里循环体的源码)与节拍 ← `_boot_gate_loop`(开机后一次;只读 `loop_attempt`,不写别的表,**不让任何循环少跑**) | 门内读:`loop_attempt` 里 `_boot_gate_loop` 那一行的 `detail.would_skip`(这次开机哪几条是白跑)与 `saved_s`(合计秒数) | 🟡 12-09 上线,只记录:还没有任何循环据此少跑;判活 `select at, build, reason from loop_attempt where loop_name = '_boot_gate_loop' order by at desc limit 1` |
 
 **2026-09-17 的通路状态 —— 早上只有第 7 段是通的:**
 
@@ -608,6 +609,8 @@ CI 校验的是**这张表与代码一致**,不是"代码已经干净" ——
 31. **第 4d 段(状态·跳档)** — 12-06 复盘的对抗视角:三天 −28% 里四个天气标签输出常数,`cycle_vector` 的 shift 为周期拐点设计、结构上慢。这一段补上快的一层(S-974,预注册写于算任何一天之前)。🟡 的原因:12-07 刚上线;登记的设计质量回看(段起点 ±5 天内亮的比例、剧烈天数占比)与 S-974b「因先动」的检验等首轮回填之后按登记跑一次(只是设计数据),2027-06-30 用前向段再判一次才算证据。在那之前它只是 ⓪ 案卷里的一段读数。
 
 32. **第 10b 段(门内·② 挑选力看板)** — S-977 是撞见的:对 BTC 量的命中率跟着「山寨整体对 BTC」涨落(9 月 73%、10 月 30%),拿同日等权面板当尺,CIS 综合分 10–11 月已发布段倒挂。这一段让它每天自己量出来,不再靠撞见。🟡 的原因:12-08 刚上线;已发布的结算日只有 ~29 天、一个 regime,窗口里的天彼此重叠(30 天窗),读数是描述不是判决 —— 判决由预注册(S-977 两臂,2027-03-04 后读)与 lane 的检验(T-482 / T-483)给。转绿的条件:跑满 60 个已结算日,且至少有一次 regime 换档落在窗口里。
+
+33. **第 10e 段(门内·重启的代价)** — S-981 给每轮循环记了耗时之后的第一份读数:一次重启 126 条循环合计 4,282 秒,前 14 条占 75%,12-09 一天部署 17 次。这些活多数是每天 / 每 6 小时一轮的,开机那一轮算的是几个小时前同一批输入。🟡 的原因:**只量不改** —— 「上一次成功晚于该跑的时刻、且代码没变 ⇒ 白跑」里,「代码没变」靠静态 import 闭包判,管不到动态加载与运行时读的数据文件;判错的后果是修了不生效。先攒几天回执(每次开机一行:哪几条白跑、合计多少秒、有没有一次是判错的),再决定要不要让循环真的跳过。
 
 ---
 

@@ -3404,6 +3404,33 @@ async def _start_read_posture_loop():
     print("[READ-POSTURE] ✅ read-posture check (S-983) scheduled (daily)")
 
 
+async def _boot_gate_loop():
+    """重启一次,哪些开机重跑是白跑(`src/api/boot_gate.py`,S-988)—— **只量:不让任何循环少跑一轮。**
+    开机后跑一次:登记的每条循环,上一次成功是否晚于它最近一个该跑的时刻、且跑的是同一份代码。回执里是这次开机「白跑」的名单与秒数。
+    判活:`select at, build, reason, detail from loop_attempt where loop_name = '_boot_gate_loop' order by at desc limit 1`。"""
+    await _asyncio.sleep(_boot_delay(30))
+    try:
+        from src.api.boot_gate import run_once as _bg_run
+        r = await _bg_run()
+        await _record_loop_attempt("_boot_gate_loop", "ok" if r.get("ok") else "error", reason=str(r.get("why"))[:400],
+                                   detail={k: r.get(k) for k in ("mode", "n", "would_skip", "would_run", "saved_s", "codes") if k in r},
+                                   writer="src.api.main._boot_gate_loop")
+        await _beat("_boot_gate_loop", ok=bool(r.get("ok")), error=None if r.get("ok") else str(r.get("why"))[:200],
+                    detail={"would_skip": len(r.get("would_skip") or []), "saved_s": r.get("saved_s")})
+        print(f"[BOOT-GATE] {str(r.get('why'))[:160]}")
+    except Exception as _e:
+        print(f"[BOOT-GATE] ⚠️  pass FAILED: {_e}")
+        await _beat("_boot_gate_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+        await _record_loop_attempt("_boot_gate_loop", "error", reason=f"{type(_e).__name__}: {str(_e)[:300]}",
+                                   writer="src.api.main._boot_gate_loop")
+
+
+@app.on_event("startup")
+async def _start_boot_gate_loop():
+    _asyncio.create_task(_boot_gate_loop())
+    print("[BOOT-GATE] ✅ restart-cost measurement (S-988) scheduled (once per boot, record only)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))
