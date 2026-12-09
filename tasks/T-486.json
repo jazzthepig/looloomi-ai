@@ -1,0 +1,43 @@
+{
+  "id": "T-486",
+  "title": "preflight 一轮 20 多分钟,时间花在哪一步?—— 在 Mac 上用写好的计时脚本跑两遍,交最慢的 40 步与「哪些步彼此独立」的清单(只量,不改门)",
+  "lane": "lane-b",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-12-09",
+  "source": "seth 12-09(Jazz「提升项目速度 x100」;台账 S-980)。12-09 一天 8 批提交,每批从入队到推上去 25 分 14 秒 – 25 分 48 秒,其中 preflight 占 20 分钟以上。scripts/preflight.sh 2,285 行:约 140 次 `python3 -m tests.X`、64 次 pytest(其中一次 225 个文件)、启动冒烟,全部顺序跑。没有人量过每一步。Seth 的沙箱是 FUSE + Python 3.10,量出来的不代表 Mac。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-09T13:45:00Z",
+  "acceptance": {
+    "check": "在自己的 worktree(从 origin/main 切 lane-b/T-486)里:`python3 scripts/preflight_profile.py`(不带 --online)跑两遍(第二遍是热缓存);各自的 TSV 落 `_reports/`。**不改 scripts/preflight.sh、不改 scripts/seth_bot/、不改 src/、不改任何测试。** preflight 自己改掉的生成物(棘轮基线等)跑完用 `git checkout -- <那几个文件>` 还原,不提交。",
+    "expect": "报告 docs/research/T-486_preflight_profile.md:① 两遍各自的总时长、解释器版本、exit code(lane 的环境里若有步骤本来就不过,写明是哪一步、为什么,计时照报);② 最慢的 40 步(两遍并排:秒、累计占比、打出来的那一行原文)——直接贴脚本输出,不改写;③ 把 40 步按形状分组各给合计秒数:`python3 -m tests.X` 单模块 / pytest 多文件 / 启动冒烟 / 全仓扫描类(名字里有 scan / registry / call_sites / manifest / lesson 的)/ 其他;④ **解释器启动的固定成本**:`python3 -c 'pass'`、`python3 -c 'import pandas'`、`python3 -c 'import src.api.main'` 各计时 3 次取中位数(这三个数决定「140 次单独启动」本身值多少秒);⑤ 一张「彼此独立」的候选表:最慢的 40 步里,哪些只读仓库、不写任何文件、不占端口(逐条说明依据:读了它的源码的哪几行)——**只列事实,不提方案、不动手并行**;⑥ 前向预期 2 条写在跑之前(docs/research/scenarios/lane-b-T-486.json):你估总时长里「解释器启动 + import」占几成、最慢的一步是哪一类。",
+    "verify_query": "(无库查询)ls _reports/preflight_profile_*.tsv | wc -l  ≥ 2"
+  },
+  "prior_value": "Seth 12-09 只有批次级的数:入队 → 推送 25 分 14 秒 / 25 分 20 秒 / 25 分 25 秒 / 25 分 45 秒 / 25 分 48 秒(五批);失败那一批在第 1,562 行的台账引用检查处停下,用了 11 分 48 秒。",
+  "depends_on": [],
+  "allowed_paths": [
+    "docs/research/T-486_preflight_profile.md",
+    "docs/research/scenarios/lane-b-T-486.json",
+    "tasks/T-486.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "tests/",
+    "scripts/preflight.sh",
+    "scripts/preflight_profile.py",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/T-486_preflight_profile.md",
+    "docs/research/scenarios/lane-b-T-486.json"
+  ],
+  "notes": "Seth 派活备注:`git fetch origin && git switch -c lane-b/T-486 origin/main`。计时脚本已在 main(scripts/preflight_profile.py),只跑不改;它把 preflight.sh 原样交给 bash 并给每一行输出打时刻,一行之前的空白 = 打出这一行的那一步花的时间。一遍约 20–25 分钟,用 nohup 后台跑、轮询 TSV 的行数,不要在前台等。两遍之间不要改任何文件。报告里的每个秒数都来自 TSV,不估。T-483 的 CHANGES 若还开着,先交这张(这张半小时机器时间、你的步数很少)。",
+  "verified": null
+}
