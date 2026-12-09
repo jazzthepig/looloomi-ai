@@ -168,10 +168,6 @@ async def venue_symbols(force: bool = False) -> set[str]:
     return syms
 
 
-async def is_tradeable(symbol: str) -> bool:
-    return symbol.upper() in await venue_symbols()
-
-
 def price_source_for(symbol: str, tradeable: bool, *, purpose: str) -> str:
     """The ONE source this symbol's prices may come from, for this purpose.
 

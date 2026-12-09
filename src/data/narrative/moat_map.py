@@ -78,10 +78,6 @@ MOAT_MAP: dict[str, Moat] = {
 }
 
 
-def assets_with_capability(cap: str) -> list[str]:
-    return [m.asset for m in MOAT_MAP.values() if cap in m.capabilities]
-
-
 def assets_for_condition(condition: str) -> list[str]:
     """Given a world-event condition, return assets whose moat it activates."""
     caps = ACTIVATING_CONDITIONS.get(condition, [])

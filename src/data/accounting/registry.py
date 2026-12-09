@@ -311,18 +311,6 @@ def panel_ew_nav(close: pd.DataFrame) -> pd.Series:
     return (1 + daily).cumprod()
 
 
-async def _panel_ew_benchmark() -> Optional[pd.Series]:
-    """多空 / 事件账本的基准:持有 ① 的同一个 24 名面板(binance_hist,与 β+ 研究同源)。"""
-    from src.data.market.panel_read import read_panel
-    from src.research.strategies.causal_positioning import DEFAULT_UNIVERSE
-    p = await read_panel(list(DEFAULT_UNIVERSE), start="2026-06-01", source="binance_hist")
-    idx = pd.to_datetime(p.days)
-    px = pd.DataFrame(p.close, index=idx, columns=p.symbols, dtype=float)
-    px = px.mask(pd.DataFrame(p.filled, index=idx, columns=p.symbols))
-    px = px.reindex(pd.date_range(idx.min(), idx.max(), freq="D"))
-    return panel_ew_nav(px)
-
-
 async def scorecard() -> list[dict]:
     navs, bench = await load_navs()
     return scorecard_rows(navs, bench)

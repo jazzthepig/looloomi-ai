@@ -183,23 +183,6 @@ def get_cis_history(symbol: str, days: int = 30) -> List[Dict]:
     return history
 
 
-def get_latest_scores(days: int = 1) -> List[Dict]:
-    """Get latest scores for all assets."""
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT * FROM cis_scores
-        WHERE recorded_at >= datetime('now', '-' || ? || ' days')
-        ORDER BY cis_score DESC
-    """, (days,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    return [dict(row) for row in rows]
-
-
 def get_score_change(symbol: str, days: int = 30) -> Optional[Dict]:
     """Get CIS score change over time period."""
     history = get_cis_history(symbol, days)
@@ -218,65 +201,6 @@ def get_score_change(symbol: str, days: int = 30) -> Optional[Dict]:
         "start_date": first["recorded_at"],
         "end_date": last["recorded_at"],
     }
-
-
-def save_backtest_result(
-    asset: str,
-    entry_date: str,
-    exit_date: str,
-    holding_days: int,
-    grade_entry: str,
-    grade_exit: str,
-    score_entry: float,
-    score_exit: float,
-    return_pct: float,
-    btc_return_pct: float,
-    alpha_vs_btc: float,
-    data_source: str = "binance"
-) -> bool:
-    """Save backtest result to database."""
-    conn = get_db()
-    cursor = conn.cursor()
-
-    now = datetime.now().isoformat()
-
-    try:
-        cursor.execute("""
-            INSERT OR REPLACE INTO backtest_results
-            (asset, entry_date, exit_date, holding_days, grade_entry, grade_exit,
-             score_entry, score_exit, return_pct, btc_return_pct, alpha_vs_btc,
-             data_source, calculated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """, (
-            asset, entry_date, exit_date, holding_days,
-            grade_entry, grade_exit, score_entry, score_exit,
-            return_pct, btc_return_pct, alpha_vs_btc,
-            data_source, now
-        ))
-        conn.commit()
-        return True
-    except Exception as e:
-        _logger.warning(f"[BACKTEST] Save error: {e}")
-        return False
-    finally:
-        conn.close()
-
-
-def get_backtest_results(limit: int = 100) -> List[Dict]:
-    """Get backtest results."""
-    conn = get_db()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        SELECT * FROM backtest_results
-        ORDER BY calculated_at DESC
-        LIMIT ?
-    """, (limit,))
-
-    rows = cursor.fetchall()
-    conn.close()
-
-    return [dict(row) for row in rows]
 
 
 def get_backtest_summary() -> Dict:

@@ -114,10 +114,6 @@ def bar_rows(pair: str, bars: list[tuple]) -> list[dict]:
     return [{"pair": pair, "symbol": sym, "d": d, "o": o, "h": h, "l": l, "c": c, "qv": qv, "tbqv": tbqv} for d, o, h, l, c, qv, tbqv in bars]
 
 
-def _month(d: str) -> str:
-    return d[:7]
-
-
 def plan(pairs: list[dict], coverage: dict[str, dict], today: date) -> list[tuple[str, str, bool]]:
     """纯函数。→ 这一轮要取的 (合约, 日期或月份, 是否月档),最近的优先(前向先要)。
     每个 active 合约要覆盖 [max(first_d, BACKFILL_FROM), min(昨天, dead_from − 1)];

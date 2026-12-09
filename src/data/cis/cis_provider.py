@@ -1264,13 +1264,6 @@ async def fetch_macro_data() -> dict:
     return result
 
 
-def get_asset_class(asset_id: str) -> str:
-    """Get asset class from config."""
-    if asset_id in ASSETS_CONFIG:
-        return ASSETS_CONFIG[asset_id]["class"]
-    return "Crypto"
-
-
 def _log_score(value: float, base: float, scale: float, cap: float) -> float:
     """Continuous log-scale scoring. value=base → 0, each 10x → +scale, capped at cap."""
     if value <= 0:

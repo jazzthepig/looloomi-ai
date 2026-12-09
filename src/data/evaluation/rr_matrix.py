@@ -372,17 +372,6 @@ DEFAULT_N_POSITIONS: int = 12
 DEFAULT_TURNOVER_DAYS: int = 7
 
 
-def _weighted_portfolio_rets(rets: pd.DataFrame, weights: pd.Series) -> pd.Series:
-    """Calcuate weighted portfolio daily returns from per-asset returns + weights.
-    weights sums to 1, indexed by symbol. NaN days treated as 0 (no rebalance = no P&L).
-    """
-    if rets.empty:
-        return pd.Series(dtype=float)
-    aligned_w = weights.reindex(rets.columns).fillna(0.0)
-    seg = rets.fillna(0.0)
-    return seg.values @ aligned_w.values  # numpy 1d @ 2d
-
-
 def _panel_benchmark_nav(rets: pd.DataFrame) -> pd.Series:
     """默认基准 = 面板等权。NaN 日按 0 处理,不跨缺口复利(S-272)。"""
     if rets.empty:

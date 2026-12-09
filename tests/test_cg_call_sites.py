@@ -378,10 +378,6 @@ CG_ENDPOINT_COVERAGE: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
         ("src/data/market/data_layer.py",),
         ("gated",),
     ),
-    "/coins/{id}/history": (
-        ("src/data/market/data_layer.py",),
-        ("gated",),
-    ),
     "/coins/{id}/circulating_supply_chart": (
         ("src/data/market/data_layer.py",),
         ("gated",),

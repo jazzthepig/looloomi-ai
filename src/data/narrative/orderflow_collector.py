@@ -170,38 +170,6 @@ async def fetch_funding_divergence(symbol: str) -> dict:
 
 # ── OI (Open Interest) change from Binance ────────────────────────────────────
 
-async def fetch_oi_change(symbol: str) -> dict:
-    """
-    Fetch open interest from Binance usdm futures.
-    OI change is a leading indicator for direction and momentum.
-
-    Returns: {oi_usd, oi_change_pct_24h, symbol}
-    """
-    ticker = _to_binance_ticker(symbol)
-    try:
-        client = _get_binance_client()
-        r = await client.get(
-            f"{_BINANCE_BASE}/openInterest",
-            params={"symbol": ticker},
-        )
-        r.raise_for_status()
-        data = r.json()
-
-        oi_base = float(data.get("openInterest", 0) or 0)
-        # open_interest is in base asset (e.g. BTC), multiply by approx price
-        # We don't have price here — return raw + note that caller should multiply
-        return {
-            "symbol":          symbol.upper(),
-            "oi_base_asset":   round(oi_base, 4),
-            "oi_change_pct_24h": 0.0,  # requires historical comparison
-            "timestamp":       datetime.now(timezone.utc).isoformat(),
-            "note":            "multiply oi_base_asset by price for USD value",
-        }
-
-    except Exception as e:
-        _logger.warning(f"[orderflow_collector] OI fetch failed for {symbol}: {e}")
-        return {"symbol": symbol.upper(), "oi_base_asset": 0.0, "error": str(e)}
-
 
 # ── Batch orderflow for multiple symbols ───────────────────────────────────────
 

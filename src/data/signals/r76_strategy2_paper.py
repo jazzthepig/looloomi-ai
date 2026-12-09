@@ -348,8 +348,3 @@ def get_curve(limit: int = 400) -> dict:
         },
         "rows": rows[-60:],  # last 60 days
     }
-
-
-def get_state() -> dict:
-    """Read raw state.json (for diagnostics)."""
-    return _load_state()

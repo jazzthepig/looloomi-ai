@@ -155,17 +155,6 @@ def load_embeddings() -> dict[str, list[float]]:
         return {}
 
 
-def load_regime_embedding() -> list[float] | None:
-    """Load 12-dim regime fingerprint from Redis."""
-    raw = _redis_get(_REGIME_KEY)
-    if not raw:
-        return None
-    try:
-        return json.loads(raw)
-    except Exception:
-        return None
-
-
 def load_meta() -> dict:
     """Load embedding metadata (computed_at, regime, asset_count)."""
     raw = _redis_get(_META_KEY)

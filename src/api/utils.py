@@ -20,9 +20,3 @@ def validate_symbols(symbols: str) -> list[str]:
 
 
 # ── Safe async wrapper ──────────────────────────────────────────────────────────
-async def safe_await(coro):
-    """Fire-and-forget async call; returns None on any exception."""
-    try:
-        return await coro
-    except Exception:
-        return None

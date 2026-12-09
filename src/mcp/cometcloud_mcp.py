@@ -195,10 +195,6 @@ def _start_background_log():
 _start_background_log()
 
 
-def _start_call_log():
-    """Idempotent (re)start of background log task."""
-    _start_background_log()
-
 # ── Configuration ─────────────────────────────────────────────────────────────
 
 # S-557:挂在 API 进程里时(main.py 设 MCP_INPROCESS_BASE = http://127.0.0.1:$PORT)工具直接读本进程的 REST。

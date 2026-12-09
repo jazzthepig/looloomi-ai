@@ -88,21 +88,6 @@ class TaskRequest(BaseModel):
     params: Dict[str, Any] = Field(default_factory=dict, description="Task-specific parameters")
     priority: str = Field("normal", description="normal | high")
 
-class TaskStatus(BaseModel):
-    task_id: str
-    type: str
-    status: str         # pending | working | completed | failed
-    created_at: str
-    updated_at: str
-    params: dict
-    result: Optional[dict] = None
-    error: Optional[str] = None
-    poll: str
-    compliance_note: str = (
-        "All CIS signals use positioning-only language (OUTPERFORM/NEUTRAL/UNDERPERFORM). "
-        "Not investment advice. CometCloud AI — Hong Kong SFC compliance."
-    )
-
 
 # ── Task storage helpers ─────────────────────────────────────────────────────
 
