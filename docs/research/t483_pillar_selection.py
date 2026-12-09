@@ -76,10 +76,15 @@ HOUSE_RULES = {
         "固定置换本底": "第二个本底:**一次抽一个名字级置换,全段每天同一个** —— 拆掉「名字↔分数」的对应,"
                         "保留跨天的时间结构(名字的分数水平是持久的)。它量的是「名字级噪声」:"
                         "把名字随机分到分数档里,单靠这一层噪声能把挑选力顶到多大。"
-                        "**判语按这一行写**;逐日打乱那行并列报出来(那一行太窄,见报告)",
-        "两个本底为什么不一致": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都"
-                                "落在它外面,分位不是 1.000 就是 0.000);固定置换保持跨天结构 ⇒ 本底宽得多,"
-                                "量到的才是「这一项挑得动的幅度有没有超出名字级噪声」",
+                        "**判语按这一行写**;另两条并列报出来",
+        "整列一次性本底": "第三个本底(Seth 12-09 要求与固定置换**并列报**):整条列的格子在**全段所有日子之间**"
+                          "一次性打乱 —— 连每日分布都不保留,是三条里最宽的一条。只保留「分数都来自同一列」。"
+                          "并列报是为了看结论是不是只靠某一条本底的构造",
+        "三条本底为什么不一致": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都"
+                                "落在它外面,分位不是 1.000 就是 0.000);固定置换保持跨天结构 ⇒ 本底宽得多;"
+                                "整列一次性把每日分布也拆了 ⇒ 更宽。量到的才是「这一项挑得动的幅度有没有超出名字级噪声」",
+        "regime 同号只数已报的": "有效窗 < 6 的 regime **不可判**(报天数、不给符号、不计入「两个 regime 同号」;"
+                                 "Seth 12-09)。已发布段 29 天切不出任何一个够窗的 regime ⇒ 该段整条 regime 分层都不可判",
         "组合臂只有一条": "F + O 等权(截面内秩归一后平均),不调权重、不搜参数 —— 防「在分项之间挑一个好看的组合」",
         "负向挑选也报": "预注册判据(分位 ≥ 0.95)只认「顶组更好」这一向;卡上的 prior_value(S-977:综合 −2.36、"
                        "M −4.57、S −6.65、A −8.41)预告了负向读数,故另报**镜像判据**(分位 ≤ 0.05 且同号) —— "
@@ -94,7 +99,8 @@ HOUSE_RULES = {
         "不自写零分布": "没碰:零分布走 apparatus.null_distribution,分位走 apparatus.percentile_of;"
                         "逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布);"
                         "固定置换 = 对**名字全集**调用一次 apparatus.shuffle_within(一次抽一个置换,全段复用),"
-                        "再用它给每个日子定「谁拿哪个分数」",
+                        "再用它给每个日子定「谁拿哪个分数」;"
+                        "整列一次性 = 对整条列调用一次 apparatus.shuffle_within(单组、跨所有日子)",
     },
     "lookbacks": {
         "published": "2026-10-10 → 2026-11-07(29 天;outcome 需 d+30 ≤ 最新收盘)",
@@ -102,6 +108,7 @@ HOUSE_RULES = {
         "outcome_horizon_days": 30,
         "null_draws": 500,
         "null_draws_fixed_perm": 500,
+        "null_draws_whole_col": 500,
         "rebuild_code_ref": "cis-standard-v1.3",
     },
 }
@@ -124,6 +131,7 @@ MIN_DAYS_PER_REGIME_WINDOW = 10
 MIN_REGIME_WINDOWS = 6          # 每 regime 至少 6 个窗才报
 N_NULL = 500                   # 逐日打乱
 N_NULL_FIXED = 500             # 固定置换(名字级,全段每天同一个)
+N_NULL_WHOLE = 500             # 整列一次性置换(整列格子在所有日子之间一次性打乱)
 SEED = 20261209
 REGIME_MIN_PERCENTILE = 0.95   # regime 内分位也要 ≥ 0.95 才算「同号且站得住」
 REBUILD_CODE_REF = "cis-standard-v1.3"   # cis_rebuild_daily 有四个版本,必须过滤
@@ -346,6 +354,24 @@ def fixed_perm_cols(seg, cols, perm_keys):
             v[s:e] = np.empty(e - s, dtype=float)
             v[s:e][order] = vals
         out.append(v)
+    return out
+
+
+def shuffle_whole_col(seg, cols, rng):
+    """整列一次性置换:整条列的格子在**全段所有日子之间**一次性打乱。
+
+    三条本底的差别(报告里并列报):
+      * 逐日打乱 —— 每天各自重抽,保留每日分布,跨天无关;
+      * 名字级固定置换 —— 全段每天同一个「名字→分数」对应,保留跨天结构;
+      * 整列一次性 —— 整列一次性打乱,连每日分布都不保留(最宽的一条),
+        只保留「分数都来自同一列」这件事。
+    """
+    out = []
+    for c in cols:
+        base = seg.cols[c]
+        flat = base.tolist()
+        sh = np.asarray(shuffle_within(flat, [0] * len(flat), rng), dtype=float)
+        out.append(sh)
     return out
 
 
@@ -626,8 +652,27 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             null_fixed_err = str(e)
         fside = fside[:N_NULL_FIXED] if null_fixed is not None else []
         full_pct_fixed = percentile_of(full, null_fixed) if null_fixed is not None else None
+
+        # ── 本底 3:整列一次性置换(整条列在所有日子之间一次性打乱)────────
+        wside = []
+
+        def fn3(rng, _s=s, _cols=cols, _side=wside, _dr=day_regime):
+            sh = shuffle_whole_col(_s, _cols, rng)
+            ds = _s.daily(_cols, shuffled=sh)
+            f, pr = aggregate(ds, _dr)
+            _side.append((f, pr))
+            return f
+
+        null_whole = None
+        null_whole_err = None
+        try:
+            null_whole = null_distribution(fn3, N_NULL_WHOLE, seed=seed_base + 9000 + ai)
+        except NoOpNull as e:
+            null_whole_err = str(e)
+        wside = wside[:N_NULL_WHOLE] if null_whole is not None else []
+        full_pct_whole = percentile_of(full, null_whole) if null_whole is not None else None
         print(f"   [{seg}/{name}] arms done: full={None if full is None else round(full * 100, 4)}pp "
-              f"pct_daily={full_pct} pct_fixed={full_pct_fixed} "
+              f"pct_daily={full_pct} pct_fixed={full_pct_fixed} pct_whole={full_pct_whole} "
               f"labeled={None if lab_full is None else round(lab_full * 100, 4)}pp "
               f"lpct={lab_pct} early={None if ear_full is None else round(ear_full * 100, 4)}pp "
               f"epct={ear_pct} elapsed={round(time.time() - _T0, 1)}s", flush=True)
@@ -639,18 +684,29 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             null_r_fixed = [x[1][r] for x in fside if r in (x[1] or {})]
             reg_windows = window_values(daily, day_regime, s.start, regime=r,
                                         min_days=MIN_DAYS_PER_REGIME_WINDOW)
+            null_r_whole = [x[1][r] for x in wside if r in (x[1] or {})]
+            reported = len(reg_windows) >= MIN_REGIME_WINDOWS
+            n_days_r = len([d for d in daily if day_regime.get(d) == r])
             reg_out[r] = {
                 "actual_pct": (actual_r * 100.0) if actual_r is not None else None,
                 "null_percentile": percentile_of(actual_r, null_r_fixed) if null_r_fixed else None,
                 "null_percentile_daily_shuffle": percentile_of(actual_r, null_r) if null_r else None,
                 "null_percentile_fixed_perm": (percentile_of(actual_r, null_r_fixed)
                                                if null_r_fixed else None),
-                "same_sign_as_full": (actual_r is not None and full is not None
-                                      and math.copysign(1, actual_r) == math.copysign(1, full)),
-                "n_days": len([d for d in daily if day_regime.get(d) == r]),
+                "null_percentile_whole_col": (percentile_of(actual_r, null_r_whole)
+                                              if null_r_whole else None),
+                # 不够窗下限的 regime:**不给符号**(Seth 12-09:不可判),不计入「两个 regime 同号」
+                "same_sign_as_full": (None if not reported else
+                                      (actual_r is not None and full is not None
+                                       and math.copysign(1, actual_r) == math.copysign(1, full))),
+                "n_days": n_days_r,
                 "n_windows": len(reg_windows),
                 "windows": summarize_windows(reg_windows),
-                "reported": len(reg_windows) >= MIN_REGIME_WINDOWS,
+                "reported": reported,
+                "undecidable": (not reported),
+                "undecidable_reason": (None if reported else
+                                        f"不可判({n_days_r} 天,有效窗 {len(reg_windows)} "
+                                        f"< {MIN_REGIME_WINDOWS})"),
             }
 
         win_all = window_values(daily, day_regime, s.start, regime=None,
@@ -658,10 +714,12 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
         win_sig = summarize_windows(win_all)
 
         n_same = sum(1 for v in reg_out.values()
-                     if v["same_sign_as_full"] and v["null_percentile"] is not None
+                     if v["reported"] and v["same_sign_as_full"]
+                     and v["null_percentile"] is not None
                      and v["null_percentile"] >= REGIME_MIN_PERCENTILE)
         n_same_inv = sum(1 for v in reg_out.values()
-                         if v["same_sign_as_full"] and v["null_percentile"] is not None
+                         if v["reported"] and v["same_sign_as_full"]
+                         and v["null_percentile"] is not None
                          and v["null_percentile"] <= (1.0 - REGIME_MIN_PERCENTILE))
         # 「同号」只数**已报**的 regime(有效窗 ≥ MIN_REGIME_WINDOWS);不报的不参与
         n_same_sign_only = sum(1 for v in reg_out.values()
@@ -680,6 +738,10 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
         # 逐日打乱口径下的同一判据(并列报,不替换上面的判语)
         verdict_daily_shuffle = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE
                                      and n_same_sign_only >= 2)
+        # 整列一次性口径下的同一判据(并列报,不替换上面的判语)
+        verdict_whole_col = bool(full_pct_whole is not None
+                                 and full_pct_whole >= REGIME_MIN_PERCENTILE
+                                 and n_same_sign_only >= 2)
 
         arms_out[name] = {
             "cols": cols,
@@ -689,6 +751,10 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             "null_percentile": full_pct_fixed,
             "null_percentile_fixed_perm": full_pct_fixed,
             "null_percentile_daily_shuffle": full_pct,
+            "null_percentile_whole_col": full_pct_whole,
+            "null_mean_pct_whole_col": ((float(np.mean(null_whole)) * 100.0)
+                                         if null_whole is not None else None),
+            "null_err_whole_col": null_whole_err,
             "null_mean_pct": (float(np.mean(null)) * 100.0) if null is not None else None,
             "null_mean_pct_fixed_perm": ((float(np.mean(null_fixed)) * 100.0)
                                          if null_fixed is not None else None),
@@ -718,6 +784,7 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             "verdict_has_selection_inverse": verdict_inv,
             "verdict_has_selection_inverse_strict": verdict_inv_strict,
             "verdict_has_selection_daily_shuffle": verdict_daily_shuffle,
+            "verdict_has_selection_whole_col": verdict_whole_col,
         }
     return {"segment": seg, "n_rows": len(rows), "n_days": len(days),
             "first_day": days[0] if days else None, "last_day": days[-1] if days else None,
@@ -786,7 +853,17 @@ def selftest():
     assert normalize_regime(None) is None
     assert normalize_regime("None") is None
 
-    print("SELFTEST OK: 7 组断言全过")
+    # 8) 整列一次性置换:全列多重集不变,每日分布**不**保留
+    shw = shuffle_whole_col(seg, ["f"], rng)[0]
+    assert sorted(shw.tolist()) == sorted(seg.cols["f"].tolist()), "整列置换必须保留全列多重集"
+    kept = 0
+    for (s, e, d) in seg.blocks:
+        a = sorted(float(rows[i]["f"]) for i in range(s, e))
+        b = sorted(float(v) for v in shw[s:e])
+        kept += int(a == b)
+    assert kept < len(seg.blocks), "整列一次性置换不该保留每日分布"
+
+    print("SELFTEST OK: 8 组断言全过")
     return True
 
 
@@ -895,6 +972,7 @@ def cmd_merge():
             fm = v["full_mean_pct"]
             print(f"  {arm:9s} full={fm if fm is None else round(fm, 3)}pp  "
                   f"null_pct={v['null_percentile']}  "
+                  f"null_pct_whole={v['null_percentile_whole_col']}  "
                   f"n_regime_same_and_pass={v['n_regimes_same_sign_and_passing']}  "
                   f"VERDICT={'有挑的信息' if v['verdict_has_selection'] else '没有'}")
 
@@ -909,6 +987,8 @@ def cmd_report():
         for arm, v in sv["arms"].items():
             w = v["windows"]
             print(f"\n-- {arm}: 全段 {v['full_mean_pct']:.3f}pp  分位 {v['null_percentile']}  "
+                  f"逐日分位 {v['null_percentile_daily_shuffle']}  "
+                  f"整列分位 {v['null_percentile_whole_col']}  "
                   f"同号 regime {v['n_regimes_same_sign']}  "
                   f"判据(正向)={v['verdict_has_selection']} 严格版={v['verdict_has_selection_strict']}  "
                   f"镜像(反向)={v['verdict_has_selection_inverse']}")
@@ -922,12 +1002,13 @@ def cmd_report():
                   f"窗值={[round(x, 2) for x in w['values']]}")
             for r, rv in sorted(v["per_regime"].items()):
                 if not rv["reported"]:
-                    print(f"   [regime {r}] 不报(有效窗 {rv['n_windows']} < {MIN_REGIME_WINDOWS}) "
+                    print(f"   [regime {r}] {rv['undecidable_reason']} "
                           f"实际={None if rv['actual_pct'] is None else round(rv['actual_pct'], 3)}pp "
                           f"n_days={rv['n_days']}")
                     continue
                 rw = rv["windows"]
                 print(f"   [regime {r}] 实际={rv['actual_pct']:.3f}pp 分位={rv['null_percentile']} "
+                      f"整列分位={rv['null_percentile_whole_col']} "
                       f"同号={rv['same_sign_as_full']} n_days={rv['n_days']} 窗={rw['n_windows']} "
                       f"mean={None if rw['mean'] is None else round(rw['mean'] * 100, 3)}pp "
                       f"t(NW)={rw['t']} t(OLS)={rw['t_ols']} 正窗={rw['positive_frac']}")
