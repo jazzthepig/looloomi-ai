@@ -13,6 +13,7 @@
     python3 scripts/preflight_profile.py --durations 25   # 每次 pytest 调用另外报它最慢的 25 个测试(环境变量,不改门)
     python3 scripts/preflight_profile.py --parse x.tsv    # 只重读一份已有的 TSV
     python3 scripts/preflight_profile.py --junit          # 读门自己落的 _reports/preflight_big_pytest.xml:最慢的测试、按文件合计
+    python3 scripts/preflight_profile.py --network        # 读 _reports/preflight_network_attempts.jsonl:门里哪个测试在往外打
 
 只读、不推送。preflight 自己会改的生成物(棘轮基线等)它照样会改 —— 在自己的 worktree 里跑。
 """
@@ -75,6 +76,32 @@ def slowest_from_junit(xml_text: str, top: int = 25) -> dict:
             "tests": [(round(t, 2), k) for t, k in tests[:top]], "files": files[:top]}
 
 
+NETWORK = "_reports/preflight_network_attempts.jsonl"
+
+
+def network_attempts(text: str) -> dict:
+    """纯函数。记录器的 jsonl → {"n", "by_test": [(次数, 测试, {主机: 次数})], "by_host": [(次数, 主机)]},按次数降序。坏行跳过并计数。"""
+    import json
+    from collections import Counter, defaultdict
+    by_test, by_host, per, bad, n = Counter(), Counter(), defaultdict(Counter), 0, 0
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+            who, host = str(row["who"]).split(" (")[0], str(row["host"])
+        except (ValueError, KeyError, TypeError):
+            bad += 1
+            continue
+        n += 1
+        by_test[who] += 1
+        by_host[host] += 1
+        per[who][host] += 1
+    return {"n": n, "bad_lines": bad,
+            "by_test": [(c, w, dict(per[w].most_common())) for w, c in by_test.most_common()],
+            "by_host": [(c, h) for h, c in by_host.most_common()]}
+
+
 def child_env(base: dict, online: bool, durations: int = 0) -> dict:
     """纯函数。交给 preflight 的环境:和调用者的只差三个键。
     `durations` > 0 ⇒ `PYTEST_ADDOPTS` 加 `--durations=N`:每次 pytest 调用在自己的输出末尾报最慢的 N 个测试。
@@ -111,7 +138,21 @@ def main(argv=None) -> int:
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--durations", type=int, default=0)
     ap.add_argument("--junit", nargs="?", const=JUNIT)
+    ap.add_argument("--network", nargs="?", const=NETWORK)
     a = ap.parse_args(argv)
+    if a.network:
+        f = Path(a.network) if Path(a.network).is_absolute() else ROOT / a.network
+        if not f.exists():
+            print(f"{f.name} 不存在 —— 这一轮门里没有测试往外打(或者门还没跑过)")
+            return 0
+        r = network_attempts(f.read_text(encoding="utf-8"))
+        print(f"{f.name}(写于 {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(f.stat().st_mtime))} UTC):{r['n']} 次对外的 DNS / 连接尝试,{len(r['by_test'])} 个测试")
+        for c, h in r["by_host"][:a.top]:
+            print(f"  {c:6d}  {h}")
+        print("按测试:")
+        for c, w, hosts in r["by_test"][:a.top]:
+            print(f"  {c:6d}  {w}  {hosts}")
+        return 0
     if a.junit:
         f = Path(a.junit) if Path(a.junit).is_absolute() else ROOT / a.junit
         r = slowest_from_junit(f.read_text(encoding="utf-8"), a.top)

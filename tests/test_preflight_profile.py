@@ -102,3 +102,44 @@ def test_property_junit_totals_add_up_and_the_order_is_by_time():
         top_s, top_name = r["tests"][0]
         assert abs(top_s - max(max(v) for v in truth.values())) < 0.006
         assert dict((f, s) for s, f, _ in r["files"])[top_name.split("::")[0]] >= top_s - 0.02
+
+
+def test_property_the_network_record_groups_every_line_once():
+    """S-987:记录器的 jsonl 读出来 —— ① 每个好行恰好数一次(按测试的合计 = 按主机的合计 = n);② 坏行只计数、不抛;
+    ③ 同一个测试的 setup / call / teardown 归到同一个名字下;④ 两张表都按次数降序。"""
+    import json
+    import random
+
+    from scripts.preflight_profile import network_attempts
+    rng = random.Random(987)
+    for _ in range(200):
+        lines, good = [], 0
+        for _i in range(rng.randint(0, 60)):
+            if rng.random() < 0.1:
+                lines.append(rng.choice(["{not json", "", "[]", '{"who": "x"}']))
+                continue
+            who = f"tests/test_{rng.choice('abc')}.py::test_{rng.randint(1, 3)} ({rng.choice(['setup', 'call', 'teardown'])})"
+            lines.append(json.dumps({"who": who, "kind": rng.choice(["dns", "connect"]), "host": rng.choice(["a.example", "b.example", "10.0.0.1"])}))
+            good += 1
+        r = network_attempts("\n".join(lines))
+        assert r["n"] == good == sum(c for c, _, _ in r["by_test"]) == sum(c for c, _ in r["by_host"])
+        assert r["bad_lines"] == sum(1 for x in lines if x.strip() and x in ("{not json", "[]", '{"who": "x"}'))
+        assert all(" (" not in w for _, w, _ in r["by_test"])
+        assert [c for c, _, _ in r["by_test"]] == sorted((c for c, _, _ in r["by_test"]), reverse=True)
+        for c, _w, hosts in r["by_test"]:
+            assert c == sum(hosts.values())
+
+
+def test_the_recorder_ignores_this_machine_and_names_everything_else():
+    """本机地址(测试自己起的假服务、TestClient)不算往外打;其余一律记。记录器只在门模式下装,而且只记不拦。"""
+    from tests import _net_note_target
+    for local in (("127.0.0.1", 8080), ("127.9.9.9", 1), "localhost", "LOCALHOST", "testserver", "::1", ("::1", 80, 0, 0), None, "", b"localhost", "0.0.0.0"):
+        assert _net_note_target(local) == "", local
+    assert _net_note_target(("10.0.0.5", 443)) == "10.0.0.5"
+    assert _net_note_target("Example.Supabase.co") == "example.supabase.co"
+    assert _net_note_target(b"api.example.com") == "api.example.com"
+    init = (ROOT / "tests" / "__init__.py").read_text(encoding="utf-8")
+    tail = init.split("门里谁在往外打", 1)[1]
+    assert "return _real_getaddrinfo(host, *args, **kwargs)" in tail and "return _real_connect(self, address)" in tail, "只记不拦"
+    gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+    assert "rm -f _reports/preflight_network_attempts.jsonl" in gate, "每次开跑先清空,否则读到的是上一轮的"

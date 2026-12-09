@@ -62,6 +62,8 @@ for _v in "${_PF_STRIP_CREDS[@]}"; do unset "$_v"; done
 echo "  ⓘ gate runs credential-free (${#_PF_STRIP_CREDS[@]} production vars stripped)"
 
 export DISABLE_BACKGROUND_LOOPS=1
+# S-987:门里哪个测试在往外打,由 tests/__init__.py 记到这个文件(只记不拦);每次开跑先清空。
+rm -f _reports/preflight_network_attempts.jsonl
 
 echo "→ [0/3] test-runner dependencies ..."
 # `set -e` means the FIRST failure aborts, so a missing dependency midway through
