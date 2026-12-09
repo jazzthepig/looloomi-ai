@@ -1,0 +1,58 @@
+{
+  "author": "lane-a",
+  "card": "T-485",
+  "written_before_results": true,
+  "note": "T-485 的前向预期,写在跑之前(本轮尚未跑出任何数字)。命题只写可核的量与指示,不写收益承诺。",
+  "entries": [
+    {
+      "id": "T-485-1",
+      "scenario": "T-485 深跌之后的红旗与回场",
+      "statement": "BTC 在 2026-12-31 的收盘仍低于其 200 日均线(2026-12-08 约 70,400)—— 现行红旗在整个 12 月都未撤",
+      "variable": "close:BTC",
+      "op": "lt",
+      "hi": 70400,
+      "prob": 0.8,
+      "horizon_d": "2026-12-31"
+    },
+    {
+      "id": "T-485-2",
+      "scenario": "T-485 深跌之后的红旗与回场",
+      "statement": "BTC 在 2026-12-31 的收盘高于 60,000(2026-12-08 收盘 47,328 之上的 +27%)—— 第一段回升在年内出现",
+      "variable": "close:BTC",
+      "op": "gt",
+      "lo": 60000,
+      "prob": 0.25,
+      "horizon_d": "2026-12-31"
+    },
+    {
+      "id": "T-485-3",
+      "scenario": "T-485 深跌之后的红旗与回场",
+      "statement": "BTC 在 2026-12-31 的收盘低于 2026-12-08 的 47,328 —— 深跌延续,年底前没有收复",
+      "variable": "close:BTC",
+      "op": "lt",
+      "hi": 47328,
+      "prob": 0.45,
+      "horizon_d": "2026-12-31"
+    },
+    {
+      "id": "T-485-4",
+      "scenario": "T-485 深跌之后的红旗与回场",
+      "statement": "全网 MVRV 在 2026-12-31 仍低于 1.0(仍在全网成本之下)—— 估值修复未完成",
+      "variable": "macro:btc_mvrv",
+      "op": "lt",
+      "hi": 1.0,
+      "prob": 0.7,
+      "horizon_d": "2026-12-31"
+    },
+    {
+      "id": "T-485-5",
+      "scenario": "T-485 深跌之后的红旗与回场",
+      "statement": "稳定币 30 日供应增量在 2026-12-31 仍为正(D1 清单里缺的那一格转正)",
+      "variable": "state:stable_supply_30d",
+      "op": "gt",
+      "lo": 0,
+      "prob": 0.35,
+      "horizon_d": "2026-12-31"
+    }
+  ]
+}
