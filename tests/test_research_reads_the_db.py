@@ -114,8 +114,8 @@ def test_settlement_reads_our_table_first(monkeypatch):
 
     monkeypatch.setattr(ot, "_ohlcv_close_at", db)
     monkeypatch.setattr(ot, "_crypto_price_at", cg)
-    assert asyncio.run(ot._bench_price(None, "BTC", target, 34.0, {})) == 100.0
-    assert n == {"db": 1, "cg": 0}, "库里有,就不该碰 CoinGecko"
+    assert asyncio.run(ot._bench_pair(None, "BTC", target, target, 34.0, {})) == (100.0, 100.0)
+    assert n == {"db": 1, "cg": 0}, "库里有,就不该碰 CoinGecko(同一天同一轮只读一次)"
 
 
 def test_settlement_falls_back_only_when_the_table_has_nothing(monkeypatch):
@@ -133,8 +133,8 @@ def test_settlement_falls_back_only_when_the_table_has_nothing(monkeypatch):
     monkeypatch.setattr(ot, "_ohlcv_close_at", db)
     monkeypatch.setattr(ot, "_crypto_price_at", cg)
     cache: dict = {}
-    assert asyncio.run(ot._bench_price(None, "BTC", target, 34.0, cache)) == 99.0
-    assert asyncio.run(ot._bench_price(None, "BTC", target, 34.0, cache)) == 99.0
+    assert asyncio.run(ot._bench_pair(None, "BTC", target, target, 34.0, cache)) == (99.0, 99.0)
+    assert asyncio.run(ot._bench_pair(None, "BTC", target, target, 34.0, cache)) == (99.0, 99.0)
     assert n["cg"] == 1, "同一轮同一天只回落一次"
 
 
