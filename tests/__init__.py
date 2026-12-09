@@ -69,6 +69,7 @@ ONLINE_BY_DESIGN = {
 
 #: 12-09 16:39 在 Mac 上量到会往外连、但并不打算连的测试。现在都被拦下 —— 它们在没有网络时本来就通过(逐个验过)。
 #: **只减不增**:新名字不许加进来;给它接假的边界,或者写进 ONLINE_BY_DESIGN 并说明理由。量到某一条不再往外连了就删掉它。
+#: 17:18 那一批(闸上线后第一轮)量到:6 个读线上表的 pytest 用例已经不再往外连(conftest 的默认把那一层关了),从名单删去 —— 17 → 11。
 KNOWN_REACHERS = (
     "tests/test_sizing_cannot_invert.py",
     "tests/test_value_added_dollars.py",
@@ -77,12 +78,6 @@ KNOWN_REACHERS = (
     "tests/test_fusion_paper_mark_date_upsert.py",
     "tests/test_market_state_writer.py",
     "tests/test_forward_record_uses_shared_retry.py",
-    "tests/test_overlays.py::test_plan_fields_live_applies_overlays_and_falls_back_to_baseline",
-    "tests/test_agent_judgment.py::test_run_once_skips_when_model_silent_or_decision_missing",
-    "tests/test_agent_judgment.py::test_run_once_writes_three_entries_for_yesterday",
-    "tests/test_portfolio_targets.py::test_the_host_plan_carries_the_portfolio_caps",
-    "tests/test_exposure_decision.py::test_run_once_writes_row_scenarios_and_posts",
-    "tests/test_exposure_decision.py::test_knn_uses_the_latest_vector_within_three_days",
     "tests/test_store_result.py::test_supabase_insert_table_empty_rows_returns_store_result_fail",
     "tests/test_store_result.py::test_supabase_insert_table_empty_table_name_returns_store_result_fail",
     "tests/test_store_result.py::test_supabase_upsert_table_empty_on_conflict_returns_store_result_fail",

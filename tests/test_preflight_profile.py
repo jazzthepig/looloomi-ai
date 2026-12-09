@@ -70,7 +70,7 @@ def test_the_gate_writes_per_test_time_and_the_profiler_reads_that_file():
     gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
     big = [ln for ln in gate.splitlines() if ln.startswith("python3 -m pytest tests/test_dossier_context.py ")]
     assert len(big) == 1
-    assert f"--junitxml={JUNIT} || {{" in big[0], "大 pytest 行不再落 junit —— 每个测试花了多久又没人知道了"
+    assert f"-q --junitxml={JUNIT} || {{" in big[0], "大 pytest 行不再落 junit —— 每个测试花了多久又没人知道了"
     assert JUNIT.startswith("_reports/"), "落在不进仓的目录里"
 
 
@@ -161,7 +161,7 @@ def test_the_two_lists_are_disjoint_written_and_point_at_real_tests():
         assert f.exists(), who
         if fn:
             assert re.search(rf"^(async )?def {re.escape(fn)}\(", f.read_text(encoding="utf-8"), re.M), who
-    assert len(KNOWN_REACHERS) <= 17, "只减不增(12-09 量到 18 个,当场修掉 1 个)"
+    assert len(KNOWN_REACHERS) <= 11, "只减不增(12-09 量到 18 个;修掉 1 个,6 个被默认关掉)"
 
 
 def test_property_the_verdict_is_red_exactly_for_what_is_on_no_list():
