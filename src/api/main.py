@@ -3342,6 +3342,35 @@ async def _start_selection_board_loop():
     print("[SELECTION-BOARD] ✅ selection board (S-977) scheduled (6-hourly)")
 
 
+async def _nav_chain_loop():
+    """账本连续性的常设检查(`src/data/accounting/chain_check.py`,S-979):nav_t = nav_{t-1} × (1 + ret_t) × (1 − cost_t),
+    21 本活账最近 7 天逐行看一遍(库函数 `nav_chain_breaks`,一次调用)。断了 ⇒ 这一轮记故障,带断在哪一行;不改任何账。
+    每 6 小时一轮。判活:`select at, outcome, reason from loop_attempt where loop_name = '_nav_chain_loop' order by at desc limit 3`;
+    人查:`select * from nav_chain_breaks()`。"""
+    await _asyncio.sleep(_boot_delay(11220))
+    while True:
+        try:
+            from src.data.accounting.chain_check import run_once as _cc_run
+            r = await _cc_run()
+            print(f"[NAV-CHAIN] {str(r.get('why'))[:200]}")
+            await _record_loop_attempt("_nav_chain_loop", "ok" if r.get("ok") else "error", reason=str(r.get("why"))[:400],
+                                       detail={"since": r.get("since"), "n": r.get("n"), "by_table": r.get("by_table"),
+                                               "by_kind": r.get("by_kind"), "breaks": r.get("breaks")},
+                                       writer="src.api.main._nav_chain_loop")
+            await _beat("_nav_chain_loop", **_beat_of(r), detail={"since": r.get("since"), "n": r.get("n")})
+        except Exception as _e:
+            print(f"[NAV-CHAIN] ⚠️  pass FAILED: {_e}")
+            await _beat("_nav_chain_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_nav_chain_loop", _e)
+        await _asyncio.sleep(6 * 3600)
+
+
+@app.on_event("startup")
+async def _start_nav_chain_loop():
+    _asyncio.create_task(_nav_chain_loop())
+    print("[NAV-CHAIN] ✅ book continuity check (S-979) scheduled (6-hourly)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))
@@ -4371,10 +4400,22 @@ async def _cg_panel_loop():
             # `n_symbols_written`, `n_symbols_failed`, `shortfall` per iteration.
             # Without this, downstream consumers (e.g. `_hl_book_loop`) silently
             # starve waiting for symbols the loop "says" it covered.
+            # S-979:额度是谁花的 —— 落库,因为日常巡检只有库(`/internal/cg-quota` 要令牌)。
+            try:
+                from src.data.market.cg_guard import quota_brief as _cg_brief
+                _quota = await _cg_brief()
+            except Exception as _qe:                             # noqa: BLE001
+                _quota = {"error": f"{type(_qe).__name__}: {str(_qe)[:120]}"}
+            # ⚠️ S-979:原来写 `"ok" if _ok else "refused"` —— **故障被记成了拒绝**。
+            # 12-08 额度用尽后 21 轮全是 0 行 / 227 个标的失败,库里一律 refused,
+            # 而循环自己按故障在 10 分钟阶梯上重试:两处对同一轮说了两句话。
             await _record_loop_attempt(
-                "_cg_panel_loop", "ok" if _ok else "refused",
+                "_cg_panel_loop",
+                "ok" if _ok else ("refused" if _ref else "error"),
                 reason=_why,
-                detail={"n_symbols_written": res.get("n_symbols_written"),
+                detail={"quota": _quota,
+                        "judged_through": res.get("judged_through"),
+                        "n_symbols_written": res.get("n_symbols_written"),
                         "n_symbols_failed":  res.get("n_symbols_failed"),
                         "rows_written":       res.get("rows_written"),
                         "n_pairs":            res.get("n_pairs"),
