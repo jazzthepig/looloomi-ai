@@ -158,6 +158,21 @@ def plan(pairs: list[dict], coverage: dict[str, dict], today: date) -> list[tupl
     return recent + back
 
 
+def hold_frontier(tasks: list[tuple[str, str, bool]], yday: str,
+                  listed_days: Optional[list[str]]) -> tuple[list[tuple[str, str, bool]], bool]:
+    """纯函数。上游还没传 `yday` 的日档(BTCUSDT 的目录里没有那天)⇒ 这一轮先不取任何合约的那一天,其余任务照旧。
+    → (任务, 是否在等)。`listed_days` 是 None(目录没读到)⇒ 不拿掉,照常取。
+
+    S-979:每天的日档在次日 08–10 点 UTC 才传。在那之前循环每小时把全部活跃合约的那一天各问一遍 ——
+    12-09 00:15 → 07:50 九轮,每轮 899 个请求、写 0 行。Jazz 10-26 说过不要对 Binance 暴力发请求;
+    问一次目录就知道传了没有。
+    """
+    if listed_days is None or yday in listed_days:
+        return tasks, False
+    kept = [t for t in tasks if not (t[1] == yday and not t[2])]
+    return kept, len(kept) != len(tasks)
+
+
 def repair_tasks(gaps: list[dict], today: date, dead: dict[str, str] | None = None) -> list[tuple[str, str, bool]]:
     """纯函数(11-05,T-243 发现):`perp_bv_tbqv_gaps` 的 (合约, 月, 缺 tbqv 的行数) → 重取任务。整月已过 ⇒ 月档;当月 ⇒ 缺的那几天的日档
     (min_d … min(max_d, 昨天))。月档覆盖同值 + 补上 tbqv;已经下架的合约只补到 dead_from 前一天。"""
@@ -329,6 +344,16 @@ async def run_once(today: Optional[date] = None, time_budget: float = TIME_BUDGE
     # 2. 日线
     cov = {r["pair"]: r for r in await _read_all(COVERAGE_VIEW, {"select": "pair,min_d,max_d,n"})}
     tasks = plan(list(known.values()), cov, today)
+    # 前沿那天上游传了没有:问一次 BTCUSDT 的目录,不把九百个合约各问一遍(S-979,`hold_frontier`)
+    yday = (today - timedelta(days=1)).isoformat()
+    frontier_waiting = False
+    if any(w == yday and not m for _, w, m in tasks):
+        try:
+            _listed_days: Optional[list[str]] = parse_index_days(await get_binance_vision_um_daily(
+                KIND, "BTCUSDT", (today - timedelta(days=2)).isoformat(), index=True, max_keys=4))
+        except Exception:                                                 # noqa: BLE001 —— 目录读不到就照常取
+            _listed_days = None
+        tasks, frontier_waiting = hold_frontier(tasks, yday, _listed_days)
     # 11-05:已有行里缺 tbqv 的 (合约, 月) 重取一遍(只在新段补完之后排;每轮预算用完下一轮接着)
     try:
         gaps = await _read_all(TBQV_GAPS_VIEW, {"select": "pair,month,n_null,min_d,max_d", "order": "month.desc,pair.asc"})
@@ -379,7 +404,7 @@ async def run_once(today: Optional[date] = None, time_budget: float = TIME_BUDGE
                 dead[pair] = min(dead.get(pair, when), when)
     detail = {"holes": len(holes), "upstream_missing": upstream_missing, "pairs_listed": len(listed), "pairs_new": len(new), "active": sum(1 for p in known.values() if p.get("active")),
               "planned": len(tasks), "fetched": done, "rows": len(rows), "errors": len(errors), "error_sample": errors[:3],
-              "dead_marked": len(dead), "backlog": len(tasks) - done,
+              "dead_marked": len(dead), "backlog": len(tasks) - done, "frontier_waiting": yday if frontier_waiting else None,
               "classified_coin": n_classified, "classify_error": classify_error}
     if done and len(errors) > FAIL_REFUSE_FRACTION * done:
         return {"ok": False, "refused": True, "reason": f"{len(errors)}/{done} 个档读不到 —— 整轮拒写:{errors[:2]}", **detail}
@@ -408,5 +433,6 @@ async def run_once(today: Optional[date] = None, time_budget: float = TIME_BUDGE
         if not r.ok:
             return {"ok": False, "refused": False, "reason": f"{PAIRS} 写入失败(dead_from):{r.why}", **detail}
     return {"ok": True, "refused": False,
-            "reason": f"合约 {len(listed)}(新 {len(new)})· 写 {len(rows)} 行 · 积压 {len(tasks) - done} 档 · 失败 {len(errors)}",
+            "reason": f"合约 {len(listed)}(新 {len(new)})· 写 {len(rows)} 行 · 积压 {len(tasks) - done} 档 · 失败 {len(errors)}"
+                      + (f" · 上游还没传 {yday} 的日档,这一轮先不取" if frontier_waiting else ""),
             **detail}
