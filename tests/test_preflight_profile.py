@@ -35,3 +35,29 @@ def test_the_profiler_runs_the_gate_as_is():
     assert '["bash", "-c", script, "scripts/preflight.sh"]' in src, "与 seth_bot 同一个办法:整份读进内存再交给 bash"
     assert "write_text" not in src.split("def run(")[1].split("def main(")[0], "run() 里不写任何文件"
     assert 'preflight.sh").write' not in src
+
+
+def test_property_the_child_environment_differs_only_in_the_three_keys():
+    """S-984:--durations 只经环境变量加一个 pytest 选项。性质:任意环境、任意开关组合下,交给 preflight 的环境与调用者的
+    只可能在 PREFLIGHT_ONLINE / INTERNAL_TOKEN / PYTEST_ADDOPTS 三个键上不同;不传 --durations 就一个字不加;调用者的环境不被改。"""
+    import random
+
+    from scripts.preflight_profile import child_env
+    rng = random.Random(984)
+    keys = ["PATH", "HOME", "SUPABASE_KEY", "INTERNAL_TOKEN", "PYTEST_ADDOPTS", "PREFLIGHT_ONLINE", "X"]
+    for _ in range(400):
+        base = {k: rng.choice(["", "1", "-q", "a b"]) for k in keys if rng.random() < 0.6}
+        before = dict(base)
+        online, n = rng.random() < 0.5, rng.choice([0, 0, 1, 25])
+        env = child_env(base, online, n)
+        assert base == before
+        changed = {k for k in set(base) | set(env) if base.get(k) != env.get(k)}
+        assert changed <= {"PREFLIGHT_ONLINE", "INTERNAL_TOKEN", "PYTEST_ADDOPTS"}, changed
+        assert "INTERNAL_TOKEN" not in env
+        if n == 0:
+            assert env.get("PYTEST_ADDOPTS") == base.get("PYTEST_ADDOPTS")
+        else:
+            assert env["PYTEST_ADDOPTS"].endswith(f"--durations={n}")
+            assert env["PYTEST_ADDOPTS"].startswith(base.get("PYTEST_ADDOPTS", "").strip())
+        if online:
+            assert env["PREFLIGHT_ONLINE"] == "1"

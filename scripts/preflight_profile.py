@@ -10,6 +10,7 @@
 
     python3 scripts/preflight_profile.py                  # 跑一遍,打印最慢的 40 步,TSV 落 _reports/
     python3 scripts/preflight_profile.py --online         # 带 PREFLIGHT_ONLINE=1(seth_bot 那道门的口径)
+    python3 scripts/preflight_profile.py --durations 25   # 每次 pytest 调用另外报它最慢的 25 个测试(环境变量,不改门)
     python3 scripts/preflight_profile.py --parse x.tsv    # 只重读一份已有的 TSV
 
 只读、不推送。preflight 自己会改的生成物(棘轮基线等)它照样会改 —— 在自己的 worktree 里跑。
@@ -49,12 +50,22 @@ def summarize(stamped: list[tuple[float, str]], top: int = 40) -> str:
     return "\n".join(lines)
 
 
-def run(online: bool, timeout_s: int = 3000) -> tuple[int, list[tuple[float, str]]]:
-    script = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
-    env = dict(os.environ)
+def child_env(base: dict, online: bool, durations: int = 0) -> dict:
+    """纯函数。交给 preflight 的环境:和调用者的只差三个键。
+    `durations` > 0 ⇒ `PYTEST_ADDOPTS` 加 `--durations=N`:每次 pytest 调用在自己的输出末尾报最慢的 N 个测试。
+    S-984:第一份 profile 里最大的一段(352 秒)只能定位到「72 个测试里的某一个」,行与行之间的空白分不到测试。"""
+    env = dict(base)
     if online:
         env["PREFLIGHT_ONLINE"] = "1"
     env.pop("INTERNAL_TOKEN", None)
+    if durations > 0:
+        env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + f" --durations={int(durations)}").strip()
+    return env
+
+
+def run(online: bool, timeout_s: int = 3000, durations: int = 0) -> tuple[int, list[tuple[float, str]]]:
+    script = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+    env = child_env(os.environ, online, durations)
     t0 = time.monotonic()
     p = subprocess.Popen(["bash", "-c", script, "scripts/preflight.sh"], cwd=ROOT, env=env, text=True,
                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1)
@@ -73,6 +84,7 @@ def main(argv=None) -> int:
     ap.add_argument("--online", action="store_true")
     ap.add_argument("--parse")
     ap.add_argument("--top", type=int, default=40)
+    ap.add_argument("--durations", type=int, default=0)
     a = ap.parse_args(argv)
     if a.parse:
         stamped = []
@@ -84,12 +96,12 @@ def main(argv=None) -> int:
                 continue
         print(summarize(stamped, a.top))
         return 0
-    code, stamped = run(a.online)
+    code, stamped = run(a.online, durations=a.durations)
     out_dir = ROOT / "_reports"
     out_dir.mkdir(exist_ok=True)
     tsv = out_dir / f"preflight_profile_{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}.tsv"
     tsv.write_text("".join(f"{t:.2f}\t{line if line.endswith(chr(10)) else line + chr(10)}" for t, line in stamped), encoding="utf-8")
-    print(f"python {sys.version.split()[0]} · exit {code} · online={a.online} · TSV → {tsv.relative_to(ROOT)}")
+    print(f"python {sys.version.split()[0]} · exit {code} · online={a.online} · durations={a.durations} · TSV → {tsv.relative_to(ROOT)}")
     print(summarize(stamped, a.top))
     return 0
 
