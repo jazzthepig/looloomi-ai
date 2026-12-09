@@ -1,0 +1,8382 @@
+{
+ "meta": {
+  "task": "T-482",
+  "lane": "lane-a",
+  "code_ref": "T-482 v1 (lane-a)",
+  "ran_at": "2026-12-09T02:41:34.981668+00:00",
+  "main_window": [
+   "2026-07-15",
+   "2026-11-07"
+  ],
+  "full_window": [
+   "2026-07-15",
+   "2026-12-08"
+  ],
+  "n_null": 200,
+  "seed": 482,
+  "K": 0.5,
+  "cap": 1.0,
+  "px_rows": 1438,
+  "px_cols": 25,
+  "px_first": "2023-01-01",
+  "px_last": "2026-12-08",
+  "universe_days": 1436,
+  "universe_size_mean": 23.60933147632312,
+  "n_cause_rows": 3361,
+  "n_outcome_rows": 33180,
+  "snapshot_dates": 138,
+  "overlap_check": {
+   "2026-11-07": {
+    "outcomes": [
+     "AAVE",
+     "ADA",
+     "APT",
+     "ARB",
+     "AVAX",
+     "BNB",
+     "BTC",
+     "DOT",
+     "ETH",
+     "HYPE",
+     "INJ",
+     "LDO",
+     "LINK",
+     "NEAR",
+     "ONDO",
+     "OP",
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SOL",
+     "STRK",
+     "SUI",
+     "TIA",
+     "UNI",
+     "XRP"
+    ],
+    "official": [
+     "AAVE",
+     "ADA",
+     "APT",
+     "ARB",
+     "AVAX",
+     "BNB",
+     "BTC",
+     "DOT",
+     "ETH",
+     "HYPE",
+     "INJ",
+     "LDO",
+     "LINK",
+     "NEAR",
+     "ONDO",
+     "OP",
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SOL",
+     "STRK",
+     "SUI",
+     "TIA",
+     "UNI",
+     "XRP"
+    ],
+    "only_outcomes": [],
+    "only_official": []
+   }
+  },
+  "high_names": [
+   "APT",
+   "HYPE",
+   "ONDO",
+   "OP",
+   "SUI"
+  ],
+  "price_source": {
+   "AAVE": "binance_hist",
+   "ADA": "binance_hist",
+   "APT": "binance_hist",
+   "ARB": "binance_hist",
+   "AVAX": "binance_hist",
+   "BNB": "binance_hist",
+   "BTC": "binance_hist",
+   "DOT": "binance_hist",
+   "ETH": "binance_hist",
+   "HYPE": "asset_mcap_daily.price",
+   "INJ": "binance_hist",
+   "LDO": "binance_hist",
+   "LINK": "binance_hist",
+   "NEAR": "binance_hist",
+   "ONDO": "binance_hist",
+   "OP": "binance_hist",
+   "PENDLE": "binance_hist",
+   "POL": "binance_hist",
+   "SKY": "asset_mcap_daily.price",
+   "SOL": "binance_hist",
+   "STRK": "binance_hist",
+   "SUI": "binance_hist",
+   "TIA": "binance_hist",
+   "UNI": "binance_hist",
+   "XRP": "binance_hist"
+  },
+  "first_holdable_day": {
+   "AAVE": "2023-01-07",
+   "ADA": "2023-01-07",
+   "APT": "2023-01-07",
+   "ARB": "2023-03-29",
+   "AVAX": "2023-01-07",
+   "BNB": "2023-01-07",
+   "BTC": "2023-01-07",
+   "DOT": "2023-01-07",
+   "ETH": "2023-01-07",
+   "HYPE": "2024-12-04",
+   "INJ": "2023-01-07",
+   "LDO": "2023-01-07",
+   "LINK": "2023-01-07",
+   "NEAR": "2023-01-07",
+   "ONDO": "2025-04-17",
+   "OP": "2023-01-07",
+   "PENDLE": "2023-07-09",
+   "POL": "2024-09-19",
+   "SKY": "2024-10-02",
+   "SOL": "2023-01-07",
+   "STRK": "2024-02-26",
+   "SUI": "2023-05-09",
+   "TIA": "2023-11-06",
+   "UNI": "2023-01-07",
+   "XRP": "2023-01-07"
+  },
+  "eligible_rule": "到 d 为止连续 7 个日历日都有价(Seth 12-09 ①)",
+  "seam": {
+   "src_vs_mcap": {
+    "APT|binance_hist": {
+     "n": 1438,
+     "max_abs_rel": 0.33350467403806694,
+     "median_abs_rel": 0.000941108588185191,
+     "share_lt_0.1pct": 0.5243393602225312
+    },
+    "ONDO|binance_hist": {
+     "n": 607,
+     "max_abs_rel": 0.2479805820324399,
+     "median_abs_rel": 0.0008643925316365042,
+     "share_lt_0.1pct": 0.5469522240527183
+    },
+    "OP|binance_hist": {
+     "n": 1438,
+     "max_abs_rel": 0.43206695098504333,
+     "median_abs_rel": 0.0008576730064555615,
+     "share_lt_0.1pct": 0.5605006954102921
+    },
+    "SUI|binance_hist": {
+     "n": 1316,
+     "max_abs_rel": 0.04888105729533365,
+     "median_abs_rel": 0.0008196687358099641,
+     "share_lt_0.1pct": 0.5881458966565349
+    },
+    "HYPE|coingecko": {
+     "n": 439,
+     "max_abs_rel": 0.19171840699935883,
+     "median_abs_rel": 0.029938405574641447,
+     "share_lt_0.1pct": 0.02050113895216401
+    },
+    "ONDO|coingecko": {
+     "n": 449,
+     "max_abs_rel": 0.27446802098874645,
+     "median_abs_rel": 0.037563280047999914,
+     "share_lt_0.1pct": 0.0022271714922048997
+    },
+    "HYPE|coingecko_pro_ohlc": {
+     "n": 83,
+     "max_abs_rel": 0.0009138438402650495,
+     "median_abs_rel": 9.641787125369561e-05,
+     "share_lt_0.1pct": 1.0
+    },
+    "SKY|coingecko_pro_ohlc": {
+     "n": 98,
+     "max_abs_rel": 0.0017000603600119124,
+     "median_abs_rel": 0.00015084385130093025,
+     "share_lt_0.1pct": 0.9591836734693877
+    },
+    "HYPE|hyperliquid": {
+     "n": 15,
+     "max_abs_rel": 0.019089756482467246,
+     "median_abs_rel": 0.00044743969935834293,
+     "share_lt_0.1pct": 0.7333333333333333
+    },
+    "SKY|hyperliquid": {
+     "n": 15,
+     "max_abs_rel": 0.03881789602055696,
+     "median_abs_rel": 0.0013375112087481433,
+     "share_lt_0.1pct": 0.3333333333333333
+    }
+   },
+   "naive_splice": {
+    "HYPE": {
+     "n": 536,
+     "worst": [
+      {
+       "d": "2025-09-26",
+       "splice_pct": -0.11604507381529583,
+       "canonical_pct": 0.10650073000513838,
+       "gap_pp": -0.2225458038204342
+      },
+      {
+       "d": "2026-01-29",
+       "splice_pct": 0.10928814045051771,
+       "canonical_pct": -0.10325774899285445,
+       "gap_pp": 0.21254588944337216
+      },
+      {
+       "d": "2026-06-04",
+       "splice_pct": 0.07094178279396535,
+       "canonical_pct": -0.13606907049668426,
+       "gap_pp": 0.2070108532906496
+      },
+      {
+       "d": "2025-08-26",
+       "splice_pct": -0.058799825746024714,
+       "canonical_pct": 0.1297864138490814,
+       "gap_pp": -0.18858623959510612
+      },
+      {
+       "d": "2026-06-11",
+       "splice_pct": -0.07853751285754351,
+       "canonical_pct": 0.10603905920990253,
+       "gap_pp": -0.18457657206744604
+      },
+      {
+       "d": "2025-12-19",
+       "splice_pct": -0.07859157232190295,
+       "canonical_pct": 0.10400563326395473,
+       "gap_pp": -0.18259720558585768
+      }
+     ]
+    },
+    "ONDO": {
+     "n": 1055,
+     "worst": [
+      {
+       "d": "2024-01-22",
+       "splice_pct": 0.38358522209036616,
+       "canonical_pct": -0.13108006022252905,
+       "gap_pp": 0.5146652823128952
+      },
+      {
+       "d": "2024-01-21",
+       "splice_pct": 0.026269966684448365,
+       "canonical_pct": 0.37207981960454983,
+       "gap_pp": -0.34580985292010147
+      },
+      {
+       "d": "2025-03-03",
+       "splice_pct": 0.16400902264449435,
+       "canonical_pct": -0.17760442318328706,
+       "gap_pp": 0.3416134458277814
+      },
+      {
+       "d": "2024-02-20",
+       "splice_pct": 0.30164980145069387,
+       "canonical_pct": -0.0125595905173993,
+       "gap_pp": 0.31420939196809317
+      },
+      {
+       "d": "2024-03-24",
+       "splice_pct": -0.042229954918802215,
+       "canonical_pct": 0.24918909938986356,
+       "gap_pp": -0.29141905430866577
+      },
+      {
+       "d": "2025-04-09",
+       "splice_pct": -0.06478880675818377,
+       "canonical_pct": 0.20083995706434887,
+       "gap_pp": -0.26562876382253264
+      }
+     ]
+    },
+    "SKY": {
+     "n": 112,
+     "worst": [
+      {
+       "d": "2026-08-23",
+       "splice_pct": 0.013591875556101085,
+       "canonical_pct": 0.05667692419267567,
+       "gap_pp": -0.043085048636574586
+      },
+      {
+       "d": "2026-09-02",
+       "splice_pct": 0.025532752149170612,
+       "canonical_pct": -0.014270577838764176,
+       "gap_pp": 0.03980332998793479
+      },
+      {
+       "d": "2026-08-16",
+       "splice_pct": 0.03924117959931439,
+       "canonical_pct": 0.036740229262973045,
+       "gap_pp": 0.0025009503363413454
+      },
+      {
+       "d": "2026-08-11",
+       "splice_pct": 0.012384781701627379,
+       "canonical_pct": 0.010587030743134385,
+       "gap_pp": 0.001797750958492994
+      },
+      {
+       "d": "2026-09-28",
+       "splice_pct": -0.04311653610250821,
+       "canonical_pct": -0.04151691143091174,
+       "gap_pp": -0.0015996246715964668
+      },
+      {
+       "d": "2026-11-23",
+       "splice_pct": -0.02687495942426943,
+       "canonical_pct": -0.02829375586816707,
+       "gap_pp": 0.0014187964438976408
+      }
+     ]
+    }
+   }
+  },
+  "official_overlap": {
+   "2026-11-07": {
+    "outcomes": [
+     "AAVE",
+     "ADA",
+     "APT",
+     "ARB",
+     "AVAX",
+     "BNB",
+     "BTC",
+     "DOT",
+     "ETH",
+     "HYPE",
+     "INJ",
+     "LDO",
+     "LINK",
+     "NEAR",
+     "ONDO",
+     "OP",
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SOL",
+     "STRK",
+     "SUI",
+     "TIA",
+     "UNI",
+     "XRP"
+    ],
+    "official": [
+     "AAVE",
+     "ADA",
+     "APT",
+     "ARB",
+     "AVAX",
+     "BNB",
+     "BTC",
+     "DOT",
+     "ETH",
+     "HYPE",
+     "INJ",
+     "LDO",
+     "LINK",
+     "NEAR",
+     "ONDO",
+     "OP",
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SOL",
+     "STRK",
+     "SUI",
+     "TIA",
+     "UNI",
+     "XRP"
+    ],
+    "only_outcomes": [],
+    "only_official": []
+   }
+  },
+  "crypto_classes": [
+   "DeFi",
+   "Infrastructure",
+   "L1",
+   "L2",
+   "RWA"
+  ],
+  "supply_rows": 33026,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "judgement": {
+   "main_min_pct": 0.95,
+   "loo_min_pct": 0.9,
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "rule": "主窗口分位 ≥ 0.95 且剔除任一单名后仍 ≥ 0.90"
+  }
+ },
+ "describe_main": {
+  "window": [
+   "2026-07-15",
+   "2026-11-07"
+  ],
+  "n_days": 116,
+  "high": {
+   "n_rows": 580,
+   "mean_excess": -0.04399776034482759,
+   "median_excess": -0.03899850000000002,
+   "share_underperform": 0.6310344827586207,
+   "share_outperform": 0.3689655172413793,
+   "n_days": 116
+  },
+  "low": {
+   "n_rows": 2231,
+   "mean_excess": 0.014636265351860153,
+   "median_excess": -0.01651999999999998,
+   "share_underperform": 0.5602868668758404,
+   "share_outperform": 0.43971313312415955,
+   "n_days": 116
+  },
+  "high_per_name": {
+   "APT": {
+    "n": 116,
+    "mean_excess": -0.0870539224137931,
+    "median_excess": -0.095358,
+    "share_underperform": 0.8017241379310345
+   },
+   "HYPE": {
+    "n": 116,
+    "mean_excess": 0.01676336206896552,
+    "median_excess": 0.0659595,
+    "share_underperform": 0.35344827586206895
+   },
+   "ONDO": {
+    "n": 116,
+    "mean_excess": -0.07822412068965517,
+    "median_excess": -0.03125199999999999,
+    "share_underperform": 0.7155172413793104
+   },
+   "OP": {
+    "n": 116,
+    "mean_excess": -0.053399991379310355,
+    "median_excess": -0.0656805,
+    "share_underperform": 0.7758620689655172
+   },
+   "SUI": {
+    "n": 116,
+    "mean_excess": -0.01807412931034483,
+    "median_excess": -0.0033624999999999836,
+    "share_underperform": 0.5086206896551724
+   }
+  },
+  "high_effective_n_names": 5,
+  "high_name_weighted_mean": -0.043997760344827594,
+  "high_leave_one_out": {
+   "APT": {
+    "mean_excess_without": -0.03323371982758621,
+    "n_rows_without": 464
+   },
+   "HYPE": {
+    "mean_excess_without": -0.05918804094827586,
+    "n_rows_without": 464
+   },
+   "ONDO": {
+    "mean_excess_without": -0.03544117025862069,
+    "n_rows_without": 464
+   },
+   "OP": {
+    "mean_excess_without": -0.041647202586206904,
+    "n_rows_without": 464
+   },
+   "SUI": {
+    "mean_excess_without": -0.05047866810344828,
+    "n_rows_without": 464
+   }
+  },
+  "high_rows_sample": [
+   {
+    "d": "2026-07-15",
+    "symbol": "APT",
+    "a_ret": -0.131131,
+    "panel": -0.103905,
+    "excess": -0.027226
+   },
+   {
+    "d": "2026-07-15",
+    "symbol": "HYPE",
+    "a_ret": -0.155118,
+    "panel": -0.103905,
+    "excess": -0.05121300000000001
+   },
+   {
+    "d": "2026-07-15",
+    "symbol": "ONDO",
+    "a_ret": -0.104502,
+    "panel": -0.103905,
+    "excess": -0.0005970000000000003
+   }
+  ]
+ },
+ "describe_full": {
+  "window": [
+   "2026-07-15",
+   "2026-12-08"
+  ],
+  "n_days": 145,
+  "high": {
+   "n_rows": 580,
+   "mean_excess": -0.04399776034482759,
+   "median_excess": -0.03899850000000002,
+   "share_underperform": 0.6310344827586207,
+   "share_outperform": 0.3689655172413793,
+   "n_days": 116
+  },
+  "low": {
+   "n_rows": 2231,
+   "mean_excess": 0.014636265351860153,
+   "median_excess": -0.01651999999999998,
+   "share_underperform": 0.5602868668758404,
+   "share_outperform": 0.43971313312415955,
+   "n_days": 116
+  },
+  "high_per_name": {
+   "APT": {
+    "n": 116,
+    "mean_excess": -0.0870539224137931,
+    "median_excess": -0.095358,
+    "share_underperform": 0.8017241379310345
+   },
+   "HYPE": {
+    "n": 116,
+    "mean_excess": 0.01676336206896552,
+    "median_excess": 0.0659595,
+    "share_underperform": 0.35344827586206895
+   },
+   "ONDO": {
+    "n": 116,
+    "mean_excess": -0.07822412068965517,
+    "median_excess": -0.03125199999999999,
+    "share_underperform": 0.7155172413793104
+   },
+   "OP": {
+    "n": 116,
+    "mean_excess": -0.053399991379310355,
+    "median_excess": -0.0656805,
+    "share_underperform": 0.7758620689655172
+   },
+   "SUI": {
+    "n": 116,
+    "mean_excess": -0.01807412931034483,
+    "median_excess": -0.0033624999999999836,
+    "share_underperform": 0.5086206896551724
+   }
+  },
+  "high_effective_n_names": 5,
+  "high_name_weighted_mean": -0.043997760344827594,
+  "high_leave_one_out": {
+   "APT": {
+    "mean_excess_without": -0.03323371982758621,
+    "n_rows_without": 464
+   },
+   "HYPE": {
+    "mean_excess_without": -0.05918804094827586,
+    "n_rows_without": 464
+   },
+   "ONDO": {
+    "mean_excess_without": -0.03544117025862069,
+    "n_rows_without": 464
+   },
+   "OP": {
+    "mean_excess_without": -0.041647202586206904,
+    "n_rows_without": 464
+   },
+   "SUI": {
+    "mean_excess_without": -0.05047866810344828,
+    "n_rows_without": 464
+   }
+  },
+  "high_rows_sample": [
+   {
+    "d": "2026-07-15",
+    "symbol": "APT",
+    "a_ret": -0.131131,
+    "panel": -0.103905,
+    "excess": -0.027226
+   },
+   {
+    "d": "2026-07-15",
+    "symbol": "HYPE",
+    "a_ret": -0.155118,
+    "panel": -0.103905,
+    "excess": -0.05121300000000001
+   },
+   {
+    "d": "2026-07-15",
+    "symbol": "ONDO",
+    "a_ret": -0.104502,
+    "panel": -0.103905,
+    "excess": -0.0005970000000000003
+   }
+  ]
+ },
+ "tilt_main": {
+  "window": [
+   "2026-07-15",
+   "2026-11-07"
+  ],
+  "n_days": 116,
+  "n_rebal": 17,
+  "rebal_days": [
+   "2026-07-15",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02"
+  ],
+  "base_total": 0.27510290347878286,
+  "book_total": 0.30485224361172825,
+  "excess": 0.02974934013294539,
+  "excess_rel": 0.023330932783371505,
+  "base_maxdd": -0.245658480559378,
+  "book_maxdd": -0.24258646470836687,
+  "literal_half_book_total": 0.2951931690707128,
+  "literal_half_excess": 0.020090265591929946,
+  "literal_half_maxdd": -0.24357700278545746,
+  "multiplier": {},
+  "regime_split": {},
+  "ledger": [
+   {
+    "d": "2026-07-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-31",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   }
+  ],
+  "ledger_ok": true,
+  "n_book_names_mean": 25.0,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "n_universe_mean": 25.0,
+  "null": {
+   "n": 200,
+   "seed": 482,
+   "pct": 0.87,
+   "p05": -0.05881089876478108,
+   "p50": -0.004814486927838146,
+   "p95": 0.0456488487232517,
+   "mean": -0.0056391759581462956,
+   "production_random_tilt_null": {
+    "pct_vs_random": 0.87,
+    "random_p05": -0.058811,
+    "random_p50": -0.004814,
+    "random_p95": 0.045649,
+    "actual_excess": 0.029749,
+    "core_total": 0.275103,
+    "book_total": 0.304852,
+    "n": 200,
+    "n_rebal": 17,
+    "window": [
+     "2026-07-15",
+     "2026-11-07"
+    ]
+   },
+   "production_pct": 0.87,
+   "production_actual_excess": 0.029749,
+   "match_excess": true,
+   "regime_pct": {}
+  }
+ },
+ "tilt_full": {
+  "window": [
+   "2026-07-15",
+   "2026-12-08"
+  ],
+  "n_days": 147,
+  "n_rebal": 22,
+  "rebal_days": [
+   "2026-07-15",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02",
+   "2026-11-09",
+   "2026-11-16",
+   "2026-11-23",
+   "2026-11-30",
+   "2026-12-07"
+  ],
+  "base_total": -0.15348411306112075,
+  "book_total": -0.13019275258136176,
+  "excess": 0.023291360479758993,
+  "excess_rel": 0.027514380815679473,
+  "base_maxdd": -0.5224204799721031,
+  "book_maxdd": -0.5205832694068311,
+  "literal_half_book_total": -0.13775660157640912,
+  "literal_half_excess": 0.01572751148471163,
+  "literal_half_maxdd": -0.5211658650877882,
+  "multiplier": {},
+  "regime_split": {},
+  "ledger": [
+   {
+    "d": "2026-07-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-31",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-23",
+    "n_book": 23,
+    "n_universe_prev": 23,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-11-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-12-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   }
+  ],
+  "ledger_ok": true,
+  "n_book_names_mean": 24.90909090909091,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "n_universe_mean": 24.64625850340136,
+  "null": {
+   "n": 200,
+   "seed": 482,
+   "pct": 0.835,
+   "p05": -0.044974576834040755,
+   "p50": -0.0037430772186656802,
+   "p95": 0.034412359063384704,
+   "mean": -0.002324724760115085,
+   "production_random_tilt_null": {
+    "pct_vs_random": 0.835,
+    "random_p05": -0.044975,
+    "random_p50": -0.003743,
+    "random_p95": 0.034412,
+    "actual_excess": 0.023291,
+    "core_total": -0.153484,
+    "book_total": -0.130193,
+    "n": 200,
+    "n_rebal": 22,
+    "window": [
+     "2026-07-15",
+     "2026-12-08"
+    ]
+   },
+   "production_pct": 0.835,
+   "production_actual_excess": 0.023291,
+   "match_excess": true,
+   "regime_pct": {}
+  }
+ },
+ "leave_one_out": {
+  "APT": {
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "n_days": 116,
+   "n_rebal": 17,
+   "rebal_days": [
+    "2026-07-15",
+    "2026-07-20",
+    "2026-07-27",
+    "2026-08-03",
+    "2026-08-10",
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31",
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+    "2026-10-12",
+    "2026-10-19",
+    "2026-10-26",
+    "2026-11-02"
+   ],
+   "base_total": 0.27510290347878286,
+   "book_total": 0.29495176234003173,
+   "excess": 0.019848858861248875,
+   "excess_rel": 0.015566476091534609,
+   "base_maxdd": -0.245658480559378,
+   "book_maxdd": -0.24628874310954485,
+   "literal_half_book_total": 0.2880308585009186,
+   "literal_half_excess": 0.012927955022135729,
+   "literal_half_maxdd": -0.24606122101970307,
+   "multiplier": {},
+   "regime_split": {},
+   "ledger": [
+    {
+     "d": "2026-07-15",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-20",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-27",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-03",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-10",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-17",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-24",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-31",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-07",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-14",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-21",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-28",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-05",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-12",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-19",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-26",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-11-02",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    }
+   ],
+   "ledger_ok": true,
+   "n_book_names_mean": 25.0,
+   "regime_source": {
+    "regime_daily": 552,
+    "cis_rebuild_daily": 853
+   },
+   "regime_detail": {
+    "split_date": "2025-05-03",
+    "n_days_total": 1405,
+    "first": "2023-01-01",
+    "last": "2026-12-07",
+    "n_rebuild_days": 853,
+    "n_regime_db_days": 552,
+    "conflicts": 853
+   },
+   "n_universe_mean": 25.0,
+   "null": {
+    "n": 200,
+    "seed": 489,
+    "pct": 0.77,
+    "p05": -0.04527716596508576,
+    "p50": -0.0031828522493130285,
+    "p95": 0.03860697999798099,
+    "mean": -0.003181204137912308,
+    "production_random_tilt_null": {
+     "pct_vs_random": 0.77,
+     "random_p05": -0.045277,
+     "random_p50": -0.003183,
+     "random_p95": 0.038607,
+     "actual_excess": 0.019849,
+     "core_total": 0.275103,
+     "book_total": 0.294952,
+     "n": 200,
+     "n_rebal": 17,
+     "window": [
+      "2026-07-15",
+      "2026-11-07"
+     ]
+    },
+    "production_pct": 0.77,
+    "production_actual_excess": 0.019849,
+    "match_excess": true,
+    "regime_pct": {}
+   }
+  },
+  "HYPE": {
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "n_days": 116,
+   "n_rebal": 17,
+   "rebal_days": [
+    "2026-07-15",
+    "2026-07-20",
+    "2026-07-27",
+    "2026-08-03",
+    "2026-08-10",
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31",
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+    "2026-10-12",
+    "2026-10-19",
+    "2026-10-26",
+    "2026-11-02"
+   ],
+   "base_total": 0.27510290347878286,
+   "book_total": 0.30563956185882235,
+   "excess": 0.030536658380039494,
+   "excess_rel": 0.023948387456987463,
+   "base_maxdd": -0.245658480559378,
+   "book_maxdd": -0.23819093985300144,
+   "literal_half_book_total": 0.2949609499775292,
+   "literal_half_excess": 0.01985804649874634,
+   "literal_half_maxdd": -0.2408073767450014,
+   "multiplier": {},
+   "regime_split": {},
+   "ledger": [
+    {
+     "d": "2026-07-15",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-20",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-27",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-03",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-10",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-17",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-24",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-31",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-07",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-14",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-21",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-28",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-05",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-12",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-19",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-26",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-11-02",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    }
+   ],
+   "ledger_ok": true,
+   "n_book_names_mean": 25.0,
+   "regime_source": {
+    "regime_daily": 552,
+    "cis_rebuild_daily": 853
+   },
+   "regime_detail": {
+    "split_date": "2025-05-03",
+    "n_days_total": 1405,
+    "first": "2023-01-01",
+    "last": "2026-12-07",
+    "n_rebuild_days": 853,
+    "n_regime_db_days": 552,
+    "conflicts": 853
+   },
+   "n_universe_mean": 25.0,
+   "null": {
+    "n": 200,
+    "seed": 489,
+    "pct": 0.855,
+    "p05": -0.0502316389532139,
+    "p50": -0.00045662578833050027,
+    "p95": 0.04196182642648282,
+    "mean": -0.001470461537651525,
+    "production_random_tilt_null": {
+     "pct_vs_random": 0.855,
+     "random_p05": -0.050232,
+     "random_p50": -0.000457,
+     "random_p95": 0.041962,
+     "actual_excess": 0.030537,
+     "core_total": 0.275103,
+     "book_total": 0.30564,
+     "n": 200,
+     "n_rebal": 17,
+     "window": [
+      "2026-07-15",
+      "2026-11-07"
+     ]
+    },
+    "production_pct": 0.855,
+    "production_actual_excess": 0.030537,
+    "match_excess": true,
+    "regime_pct": {}
+   }
+  },
+  "ONDO": {
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "n_days": 116,
+   "n_rebal": 17,
+   "rebal_days": [
+    "2026-07-15",
+    "2026-07-20",
+    "2026-07-27",
+    "2026-08-03",
+    "2026-08-10",
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31",
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+    "2026-10-12",
+    "2026-10-19",
+    "2026-10-26",
+    "2026-11-02"
+   ],
+   "base_total": 0.27510290347878286,
+   "book_total": 0.29661674023207674,
+   "excess": 0.02151383675329388,
+   "excess_rel": 0.016872235718857764,
+   "base_maxdd": -0.245658480559378,
+   "book_maxdd": -0.2442903227553238,
+   "literal_half_book_total": 0.28910367186547226,
+   "literal_half_excess": 0.0140007683866894,
+   "literal_half_maxdd": -0.24476298236687932,
+   "multiplier": {},
+   "regime_split": {},
+   "ledger": [
+    {
+     "d": "2026-07-15",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-20",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-27",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-03",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-10",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-17",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-24",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-31",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-07",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-14",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-21",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-28",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-05",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-12",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-19",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-26",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-11-02",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    }
+   ],
+   "ledger_ok": true,
+   "n_book_names_mean": 25.0,
+   "regime_source": {
+    "regime_daily": 552,
+    "cis_rebuild_daily": 853
+   },
+   "regime_detail": {
+    "split_date": "2025-05-03",
+    "n_days_total": 1405,
+    "first": "2023-01-01",
+    "last": "2026-12-07",
+    "n_rebuild_days": 853,
+    "n_regime_db_days": 552,
+    "conflicts": 853
+   },
+   "n_universe_mean": 25.0,
+   "null": {
+    "n": 200,
+    "seed": 489,
+    "pct": 0.775,
+    "p05": -0.04170700278381306,
+    "p50": -0.0020699936704678956,
+    "p95": 0.04322068380881495,
+    "mean": -0.00035289847848519627,
+    "production_random_tilt_null": {
+     "pct_vs_random": 0.775,
+     "random_p05": -0.041707,
+     "random_p50": -0.00207,
+     "random_p95": 0.043221,
+     "actual_excess": 0.021514,
+     "core_total": 0.275103,
+     "book_total": 0.296617,
+     "n": 200,
+     "n_rebal": 17,
+     "window": [
+      "2026-07-15",
+      "2026-11-07"
+     ]
+    },
+    "production_pct": 0.775,
+    "production_actual_excess": 0.021514,
+    "match_excess": true,
+    "regime_pct": {}
+   }
+  },
+  "OP": {
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "n_days": 116,
+   "n_rebal": 17,
+   "rebal_days": [
+    "2026-07-15",
+    "2026-07-20",
+    "2026-07-27",
+    "2026-08-03",
+    "2026-08-10",
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31",
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+    "2026-10-12",
+    "2026-10-19",
+    "2026-10-26",
+    "2026-11-02"
+   ],
+   "base_total": 0.27510290347878286,
+   "book_total": 0.29849417951705437,
+   "excess": 0.023391276038271513,
+   "excess_rel": 0.01834461828488876,
+   "base_maxdd": -0.245658480559378,
+   "book_maxdd": -0.2441253288844072,
+   "literal_half_book_total": 0.2903209786667049,
+   "literal_half_excess": 0.015218075187922064,
+   "literal_half_maxdd": -0.24465777910090192,
+   "multiplier": {},
+   "regime_split": {},
+   "ledger": [
+    {
+     "d": "2026-07-15",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-20",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-27",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-03",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-10",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-17",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-24",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-31",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-07",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-14",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-21",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-28",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-05",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-12",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-19",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-26",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-11-02",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    }
+   ],
+   "ledger_ok": true,
+   "n_book_names_mean": 25.0,
+   "regime_source": {
+    "regime_daily": 552,
+    "cis_rebuild_daily": 853
+   },
+   "regime_detail": {
+    "split_date": "2025-05-03",
+    "n_days_total": 1405,
+    "first": "2023-01-01",
+    "last": "2026-12-07",
+    "n_rebuild_days": 853,
+    "n_regime_db_days": 552,
+    "conflicts": 853
+   },
+   "n_universe_mean": 25.0,
+   "null": {
+    "n": 200,
+    "seed": 489,
+    "pct": 0.825,
+    "p05": -0.04789387395347335,
+    "p50": -0.00043238855945415544,
+    "p95": 0.05040080381307092,
+    "mean": -0.002050419103774049,
+    "production_random_tilt_null": {
+     "pct_vs_random": 0.825,
+     "random_p05": -0.047894,
+     "random_p50": -0.000432,
+     "random_p95": 0.050401,
+     "actual_excess": 0.023391,
+     "core_total": 0.275103,
+     "book_total": 0.298494,
+     "n": 200,
+     "n_rebal": 17,
+     "window": [
+      "2026-07-15",
+      "2026-11-07"
+     ]
+    },
+    "production_pct": 0.825,
+    "production_actual_excess": 0.023391,
+    "match_excess": true,
+    "regime_pct": {}
+   }
+  },
+  "SUI": {
+   "window": [
+    "2026-07-15",
+    "2026-11-07"
+   ],
+   "n_days": 116,
+   "n_rebal": 17,
+   "rebal_days": [
+    "2026-07-15",
+    "2026-07-20",
+    "2026-07-27",
+    "2026-08-03",
+    "2026-08-10",
+    "2026-08-17",
+    "2026-08-24",
+    "2026-08-31",
+    "2026-09-07",
+    "2026-09-14",
+    "2026-09-21",
+    "2026-09-28",
+    "2026-10-05",
+    "2026-10-12",
+    "2026-10-19",
+    "2026-10-26",
+    "2026-11-02"
+   ],
+   "base_total": 0.27510290347878286,
+   "book_total": 0.30049532431404913,
+   "excess": 0.02539242083526627,
+   "excess_rel": 0.019914016951878777,
+   "base_maxdd": -0.245658480559378,
+   "book_maxdd": -0.2428733157320433,
+   "literal_half_book_total": 0.2916069135045165,
+   "literal_half_excess": 0.01650401002573365,
+   "literal_half_maxdd": -0.24384176112050182,
+   "multiplier": {},
+   "regime_split": {},
+   "ledger": [
+    {
+     "d": "2026-07-15",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-20",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-07-27",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-03",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-10",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-17",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-24",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-08-31",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-07",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-14",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-21",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-09-28",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-05",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-12",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-19",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-10-26",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    },
+    {
+     "d": "2026-11-02",
+     "n_book": 25,
+     "n_universe_prev": 25,
+     "n_eligible": 25,
+     "excluded": [],
+     "high_missing": [],
+     "ok": true
+    }
+   ],
+   "ledger_ok": true,
+   "n_book_names_mean": 25.0,
+   "regime_source": {
+    "regime_daily": 552,
+    "cis_rebuild_daily": 853
+   },
+   "regime_detail": {
+    "split_date": "2025-05-03",
+    "n_days_total": 1405,
+    "first": "2023-01-01",
+    "last": "2026-12-07",
+    "n_rebuild_days": 853,
+    "n_regime_db_days": 552,
+    "conflicts": 853
+   },
+   "n_universe_mean": 25.0,
+   "null": {
+    "n": 200,
+    "seed": 489,
+    "pct": 0.835,
+    "p05": -0.04402397937366408,
+    "p50": -0.0017842170999115003,
+    "p95": 0.04609987362428294,
+    "mean": -0.0010721503184661163,
+    "production_random_tilt_null": {
+     "pct_vs_random": 0.835,
+     "random_p05": -0.044024,
+     "random_p50": -0.001784,
+     "random_p95": 0.0461,
+     "actual_excess": 0.025392,
+     "core_total": 0.275103,
+     "book_total": 0.300495,
+     "n": 200,
+     "n_rebal": 17,
+     "window": [
+      "2026-07-15",
+      "2026-11-07"
+     ]
+    },
+    "production_pct": 0.835,
+    "production_actual_excess": 0.025392,
+    "match_excess": true,
+    "regime_pct": {}
+   }
+  }
+ },
+ "sensitivity_drop_HYPE": {
+  "window": [
+   "2026-07-15",
+   "2026-11-07"
+  ],
+  "n_days": 116,
+  "n_rebal": 17,
+  "rebal_days": [
+   "2026-07-15",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02"
+  ],
+  "base_total": 0.2774646465732329,
+  "book_total": 0.3093163390597493,
+  "excess": 0.031851692486516425,
+  "excess_rel": 0.024933521700156502,
+  "base_maxdd": -0.25101069802159126,
+  "book_maxdd": -0.24407868104995278,
+  "literal_half_book_total": 0.29832738312698304,
+  "literal_half_excess": 0.02086273655375015,
+  "literal_half_maxdd": -0.2464721549481097,
+  "multiplier": {},
+  "regime_split": {},
+  "ledger": [
+   {
+    "d": "2026-07-15",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-07-20",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-07-27",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-08-03",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-08-10",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-08-17",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-08-24",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-08-31",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-09-07",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-09-14",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-09-21",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-09-28",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-10-05",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-10-12",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-10-19",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-10-26",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-11-02",
+    "n_book": 24,
+    "n_universe_prev": 24,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   }
+  ],
+  "ledger_ok": true,
+  "n_book_names_mean": 24.0,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "n_universe_mean": 24.0,
+  "null": {
+   "n": 200,
+   "seed": 482,
+   "pct": 0.89,
+   "p05": -0.05361349264547523,
+   "p50": -0.003014595944980658,
+   "p95": 0.04008220150911642,
+   "mean": -0.006006428039364434,
+   "production_random_tilt_null": {
+    "pct_vs_random": 0.89,
+    "random_p05": -0.053613,
+    "random_p50": -0.003015,
+    "random_p95": 0.040082,
+    "actual_excess": 0.031852,
+    "core_total": 0.277465,
+    "book_total": 0.309316,
+    "n": 200,
+    "n_rebal": 17,
+    "window": [
+     "2026-07-15",
+     "2026-11-07"
+    ]
+   },
+   "production_pct": 0.89,
+   "production_actual_excess": 0.031852,
+   "match_excess": true,
+   "regime_pct": {}
+  },
+  "note": "宇宙里整名剔除 HYPE(底仓与倾斜同时少一个名字)"
+ },
+ "proxy": {
+  "window": [
+   "2023-02-01",
+   "2026-12-08"
+  ],
+  "n_days": 1407,
+  "n_rebal": 202,
+  "rebal_days": [
+   "2023-02-01",
+   "2023-02-06",
+   "2023-02-13",
+   "2023-02-20",
+   "2023-02-27",
+   "2023-03-06",
+   "2023-03-13",
+   "2023-03-20",
+   "2023-03-27",
+   "2023-04-03",
+   "2023-04-10",
+   "2023-04-17",
+   "2023-04-24",
+   "2023-05-01",
+   "2023-05-08",
+   "2023-05-15",
+   "2023-05-22",
+   "2023-05-29",
+   "2023-06-05",
+   "2023-06-12",
+   "2023-06-19",
+   "2023-06-26",
+   "2023-07-03",
+   "2023-07-10",
+   "2023-07-17",
+   "2023-07-24",
+   "2023-07-31",
+   "2023-08-07",
+   "2023-08-14",
+   "2023-08-21",
+   "2023-08-28",
+   "2023-09-04",
+   "2023-09-11",
+   "2023-09-18",
+   "2023-09-25",
+   "2023-10-02",
+   "2023-10-09",
+   "2023-10-16",
+   "2023-10-23",
+   "2023-10-30",
+   "2023-11-06",
+   "2023-11-13",
+   "2023-11-20",
+   "2023-11-27",
+   "2023-12-04",
+   "2023-12-11",
+   "2023-12-18",
+   "2023-12-25",
+   "2024-01-01",
+   "2024-01-08",
+   "2024-01-15",
+   "2024-01-22",
+   "2024-01-29",
+   "2024-02-05",
+   "2024-02-12",
+   "2024-02-19",
+   "2024-02-26",
+   "2024-03-04",
+   "2024-03-11",
+   "2024-03-18",
+   "2024-03-25",
+   "2024-04-01",
+   "2024-04-08",
+   "2024-04-15",
+   "2024-04-22",
+   "2024-04-29",
+   "2024-05-06",
+   "2024-05-13",
+   "2024-05-20",
+   "2024-05-27",
+   "2024-06-03",
+   "2024-06-10",
+   "2024-06-17",
+   "2024-06-24",
+   "2024-07-01",
+   "2024-07-08",
+   "2024-07-15",
+   "2024-07-22",
+   "2024-07-29",
+   "2024-08-05",
+   "2024-08-12",
+   "2024-08-19",
+   "2024-08-26",
+   "2024-09-02",
+   "2024-09-09",
+   "2024-09-16",
+   "2024-09-23",
+   "2024-09-30",
+   "2024-10-07",
+   "2024-10-14",
+   "2024-10-21",
+   "2024-10-28",
+   "2024-11-04",
+   "2024-11-11",
+   "2024-11-18",
+   "2024-11-25",
+   "2024-12-02",
+   "2024-12-09",
+   "2024-12-16",
+   "2024-12-23",
+   "2024-12-30",
+   "2025-01-06",
+   "2025-01-13",
+   "2025-01-20",
+   "2025-01-27",
+   "2025-02-03",
+   "2025-02-10",
+   "2025-02-17",
+   "2025-02-24",
+   "2025-03-03",
+   "2025-03-10",
+   "2025-03-17",
+   "2025-03-24",
+   "2025-03-31",
+   "2025-04-07",
+   "2025-04-14",
+   "2025-04-21",
+   "2025-04-28",
+   "2025-05-05",
+   "2025-05-12",
+   "2025-05-19",
+   "2025-05-26",
+   "2025-06-02",
+   "2025-06-09",
+   "2025-06-16",
+   "2025-06-23",
+   "2025-06-30",
+   "2025-07-07",
+   "2025-07-14",
+   "2025-07-21",
+   "2025-07-28",
+   "2025-08-04",
+   "2025-08-11",
+   "2025-08-18",
+   "2025-08-25",
+   "2025-09-01",
+   "2025-09-08",
+   "2025-09-15",
+   "2025-09-22",
+   "2025-09-29",
+   "2025-10-06",
+   "2025-10-13",
+   "2025-10-20",
+   "2025-10-27",
+   "2025-11-03",
+   "2025-11-10",
+   "2025-11-17",
+   "2025-11-24",
+   "2025-12-01",
+   "2025-12-08",
+   "2025-12-15",
+   "2025-12-22",
+   "2025-12-29",
+   "2026-01-05",
+   "2026-01-12",
+   "2026-01-19",
+   "2026-01-26",
+   "2026-02-02",
+   "2026-02-09",
+   "2026-02-16",
+   "2026-02-23",
+   "2026-03-02",
+   "2026-03-09",
+   "2026-03-16",
+   "2026-03-23",
+   "2026-03-30",
+   "2026-04-06",
+   "2026-04-13",
+   "2026-04-20",
+   "2026-04-27",
+   "2026-05-04",
+   "2026-05-11",
+   "2026-05-18",
+   "2026-05-25",
+   "2026-06-01",
+   "2026-06-08",
+   "2026-06-15",
+   "2026-06-22",
+   "2026-06-29",
+   "2026-07-06",
+   "2026-07-13",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02",
+   "2026-11-09",
+   "2026-11-16",
+   "2026-11-23",
+   "2026-11-30",
+   "2026-12-07"
+  ],
+  "base_total": -0.23345325090858515,
+  "book_total": 0.0044492943813694286,
+  "excess": 0.23790254528995458,
+  "excess_rel": 0.3103562118969778,
+  "base_maxdd": -0.7995935480556895,
+  "book_maxdd": -0.744868682504588,
+  "literal_half_book_total": -0.07163941702390109,
+  "literal_half_excess": 0.16181383388468407,
+  "literal_half_maxdd": -0.7610883004924197,
+  "multiplier": {
+   "high_min_ratio": 0.4412492594360886,
+   "low_max_ratio": 1.2539776093472323,
+   "high_over_low": 0.3518796955758917,
+   "n_high": 5,
+   "n_low": 11
+  },
+  "regime_split": {},
+  "ledger": [
+   {
+    "d": "2023-02-01",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-06",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-13",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-20",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-27",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-06",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-13",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-20",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-27",
+    "n_book": 16,
+    "n_universe_prev": 20,
+    "n_eligible": 16,
+    "excluded": [
+     "ARB",
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-03",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-10",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-17",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-24",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-01",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-08",
+    "n_book": 17,
+    "n_universe_prev": 21,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SUI"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-15",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-22",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-29",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-05",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-12",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-19",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-26",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-03",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-10",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-17",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-24",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-31",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-07",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-14",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-21",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-28",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-04",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-11",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-18",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-25",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-02",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-09",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-16",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-23",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-30",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-06",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-13",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-20",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-27",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-04",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-11",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-18",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-25",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-01",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-08",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-15",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-22",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-29",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-05",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-12",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-19",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-26",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-04",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-11",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-18",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-25",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-01",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-08",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-15",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-22",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-29",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-06",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-13",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-20",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-27",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-03",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-10",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-17",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-24",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-01",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-08",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-15",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-22",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-29",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-05",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-12",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-19",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-26",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-02",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-09",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-16",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-23",
+    "n_book": 22,
+    "n_universe_prev": 24,
+    "n_eligible": 22,
+    "excluded": [
+     "ONDO",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-30",
+    "n_book": 22,
+    "n_universe_prev": 24,
+    "n_eligible": 22,
+    "excluded": [
+     "ONDO",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-07",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-14",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-21",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-28",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-04",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-11",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-18",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-25",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-02",
+    "n_book": 23,
+    "n_universe_prev": 25,
+    "n_eligible": 23,
+    "excluded": [
+     "HYPE",
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-09",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-16",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-23",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-30",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-06",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-13",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-20",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-27",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-03",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-10",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-17",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-24",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-03",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-10",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-17",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-24",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-31",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-07",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-14",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-04-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-04",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-11",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-18",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-25",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-04",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-11",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-18",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-25",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-31",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-23",
+    "n_book": 23,
+    "n_universe_prev": 23,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-11-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-12-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   }
+  ],
+  "ledger_ok": true,
+  "n_book_names_mean": 22.366336633663366,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "n_universe_mean": 23.6773276474769,
+  "null": {
+   "n": 200,
+   "seed": 482,
+   "pct": 1.0,
+   "p05": -0.12614757978098443,
+   "p50": -0.04654473839950751,
+   "p95": 0.07788342539072743,
+   "mean": -0.03884228999034103,
+   "production_random_tilt_null": {
+    "pct_vs_random": 1.0,
+    "random_p05": -0.126148,
+    "random_p50": -0.046545,
+    "random_p95": 0.077883,
+    "actual_excess": 0.237903,
+    "core_total": -0.233453,
+    "book_total": 0.004449,
+    "n": 200,
+    "n_rebal": 202,
+    "window": [
+     "2023-02-01",
+     "2026-12-08"
+    ]
+   },
+   "production_pct": 1.0,
+   "production_actual_excess": 0.237903,
+   "match_excess": true,
+   "regime_pct": {}
+  },
+  "signal_rule": "隐含流通量增速(已发生的供给,不是未来解锁):mcap÷close 的 30 日增速(只用 d−1 及以前),面板内 75% 分位以上",
+  "n_flagged_mean": 6.1549395877754085,
+  "proxy_start": "2023-02-01",
+  "jump_stats": {
+   "n_bad_symbol_days": 21,
+   "n_symbols": 10,
+   "examples": [
+    {
+     "d": "2023-01-15",
+     "symbol": "APT",
+     "jump_pct": 0.20484306395361274
+    },
+    {
+     "d": "2023-03-09",
+     "symbol": "OP",
+     "jump_pct": 0.45305780634501547
+    },
+    {
+     "d": "2023-05-31",
+     "symbol": "OP",
+     "jump_pct": 0.9163463233036915
+    },
+    {
+     "d": "2024-03-18",
+     "symbol": "ARB",
+     "jump_pct": 0.8281859947605776
+    },
+    {
+     "d": "2024-05-01",
+     "symbol": "SUI",
+     "jump_pct": 0.8039081733294575
+    },
+    {
+     "d": "2024-05-10",
+     "symbol": "PENDLE",
+     "jump_pct": 1.3059420596676938
+    },
+    {
+     "d": "2024-05-14",
+     "symbol": "PENDLE",
+     "jump_pct": -0.3016145803788961
+    },
+    {
+     "d": "2024-05-21",
+     "symbol": "STRK",
+     "jump_pct": 0.5748338162538618
+    }
+   ]
+  }
+ },
+ "proxy_clean": {
+  "window": [
+   "2023-02-01",
+   "2026-12-08"
+  ],
+  "n_days": 1407,
+  "n_rebal": 202,
+  "rebal_days": [
+   "2023-02-01",
+   "2023-02-06",
+   "2023-02-13",
+   "2023-02-20",
+   "2023-02-27",
+   "2023-03-06",
+   "2023-03-13",
+   "2023-03-20",
+   "2023-03-27",
+   "2023-04-03",
+   "2023-04-10",
+   "2023-04-17",
+   "2023-04-24",
+   "2023-05-01",
+   "2023-05-08",
+   "2023-05-15",
+   "2023-05-22",
+   "2023-05-29",
+   "2023-06-05",
+   "2023-06-12",
+   "2023-06-19",
+   "2023-06-26",
+   "2023-07-03",
+   "2023-07-10",
+   "2023-07-17",
+   "2023-07-24",
+   "2023-07-31",
+   "2023-08-07",
+   "2023-08-14",
+   "2023-08-21",
+   "2023-08-28",
+   "2023-09-04",
+   "2023-09-11",
+   "2023-09-18",
+   "2023-09-25",
+   "2023-10-02",
+   "2023-10-09",
+   "2023-10-16",
+   "2023-10-23",
+   "2023-10-30",
+   "2023-11-06",
+   "2023-11-13",
+   "2023-11-20",
+   "2023-11-27",
+   "2023-12-04",
+   "2023-12-11",
+   "2023-12-18",
+   "2023-12-25",
+   "2024-01-01",
+   "2024-01-08",
+   "2024-01-15",
+   "2024-01-22",
+   "2024-01-29",
+   "2024-02-05",
+   "2024-02-12",
+   "2024-02-19",
+   "2024-02-26",
+   "2024-03-04",
+   "2024-03-11",
+   "2024-03-18",
+   "2024-03-25",
+   "2024-04-01",
+   "2024-04-08",
+   "2024-04-15",
+   "2024-04-22",
+   "2024-04-29",
+   "2024-05-06",
+   "2024-05-13",
+   "2024-05-20",
+   "2024-05-27",
+   "2024-06-03",
+   "2024-06-10",
+   "2024-06-17",
+   "2024-06-24",
+   "2024-07-01",
+   "2024-07-08",
+   "2024-07-15",
+   "2024-07-22",
+   "2024-07-29",
+   "2024-08-05",
+   "2024-08-12",
+   "2024-08-19",
+   "2024-08-26",
+   "2024-09-02",
+   "2024-09-09",
+   "2024-09-16",
+   "2024-09-23",
+   "2024-09-30",
+   "2024-10-07",
+   "2024-10-14",
+   "2024-10-21",
+   "2024-10-28",
+   "2024-11-04",
+   "2024-11-11",
+   "2024-11-18",
+   "2024-11-25",
+   "2024-12-02",
+   "2024-12-09",
+   "2024-12-16",
+   "2024-12-23",
+   "2024-12-30",
+   "2025-01-06",
+   "2025-01-13",
+   "2025-01-20",
+   "2025-01-27",
+   "2025-02-03",
+   "2025-02-10",
+   "2025-02-17",
+   "2025-02-24",
+   "2025-03-03",
+   "2025-03-10",
+   "2025-03-17",
+   "2025-03-24",
+   "2025-03-31",
+   "2025-04-07",
+   "2025-04-14",
+   "2025-04-21",
+   "2025-04-28",
+   "2025-05-05",
+   "2025-05-12",
+   "2025-05-19",
+   "2025-05-26",
+   "2025-06-02",
+   "2025-06-09",
+   "2025-06-16",
+   "2025-06-23",
+   "2025-06-30",
+   "2025-07-07",
+   "2025-07-14",
+   "2025-07-21",
+   "2025-07-28",
+   "2025-08-04",
+   "2025-08-11",
+   "2025-08-18",
+   "2025-08-25",
+   "2025-09-01",
+   "2025-09-08",
+   "2025-09-15",
+   "2025-09-22",
+   "2025-09-29",
+   "2025-10-06",
+   "2025-10-13",
+   "2025-10-20",
+   "2025-10-27",
+   "2025-11-03",
+   "2025-11-10",
+   "2025-11-17",
+   "2025-11-24",
+   "2025-12-01",
+   "2025-12-08",
+   "2025-12-15",
+   "2025-12-22",
+   "2025-12-29",
+   "2026-01-05",
+   "2026-01-12",
+   "2026-01-19",
+   "2026-01-26",
+   "2026-02-02",
+   "2026-02-09",
+   "2026-02-16",
+   "2026-02-23",
+   "2026-03-02",
+   "2026-03-09",
+   "2026-03-16",
+   "2026-03-23",
+   "2026-03-30",
+   "2026-04-06",
+   "2026-04-13",
+   "2026-04-20",
+   "2026-04-27",
+   "2026-05-04",
+   "2026-05-11",
+   "2026-05-18",
+   "2026-05-25",
+   "2026-06-01",
+   "2026-06-08",
+   "2026-06-15",
+   "2026-06-22",
+   "2026-06-29",
+   "2026-07-06",
+   "2026-07-13",
+   "2026-07-20",
+   "2026-07-27",
+   "2026-08-03",
+   "2026-08-10",
+   "2026-08-17",
+   "2026-08-24",
+   "2026-08-31",
+   "2026-09-07",
+   "2026-09-14",
+   "2026-09-21",
+   "2026-09-28",
+   "2026-10-05",
+   "2026-10-12",
+   "2026-10-19",
+   "2026-10-26",
+   "2026-11-02",
+   "2026-11-09",
+   "2026-11-16",
+   "2026-11-23",
+   "2026-11-30",
+   "2026-12-07"
+  ],
+  "base_total": -0.23345325090858515,
+  "book_total": 0.0044492943813694286,
+  "excess": 0.23790254528995458,
+  "excess_rel": 0.3103562118969778,
+  "base_maxdd": -0.7995935480556895,
+  "book_maxdd": -0.744868682504588,
+  "literal_half_book_total": -0.07163941702390109,
+  "literal_half_excess": 0.16181383388468407,
+  "literal_half_maxdd": -0.7610883004924197,
+  "multiplier": {
+   "high_min_ratio": 0.4412492594360886,
+   "low_max_ratio": 1.2539776093472323,
+   "high_over_low": 0.3518796955758917,
+   "n_high": 5,
+   "n_low": 11
+  },
+  "regime_split": {},
+  "ledger": [
+   {
+    "d": "2023-02-01",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-06",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-13",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-20",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-02-27",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-06",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-13",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-20",
+    "n_book": 16,
+    "n_universe_prev": 19,
+    "n_eligible": 16,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-03-27",
+    "n_book": 16,
+    "n_universe_prev": 20,
+    "n_eligible": 16,
+    "excluded": [
+     "ARB",
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-03",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-10",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-17",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-04-24",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-01",
+    "n_book": 17,
+    "n_universe_prev": 20,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-08",
+    "n_book": 17,
+    "n_universe_prev": 21,
+    "n_eligible": 17,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY",
+     "SUI"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO",
+     "SUI"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-15",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-22",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-05-29",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-05",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-12",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-19",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-06-26",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-03",
+    "n_book": 18,
+    "n_universe_prev": 21,
+    "n_eligible": 18,
+    "excluded": [
+     "PENDLE",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-10",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-17",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-24",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-07-31",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-07",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-14",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-21",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-08-28",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-04",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-11",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-18",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-09-25",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-02",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-09",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-16",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-23",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-10-30",
+    "n_book": 19,
+    "n_universe_prev": 21,
+    "n_eligible": 19,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-06",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-13",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-20",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-11-27",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-04",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-11",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-18",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2023-12-25",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-01",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-08",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-15",
+    "n_book": 20,
+    "n_universe_prev": 22,
+    "n_eligible": 20,
+    "excluded": [
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-22",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-01-29",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-05",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-12",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-19",
+    "n_book": 20,
+    "n_universe_prev": 23,
+    "n_eligible": 20,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-02-26",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-04",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-11",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-18",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-03-25",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-01",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-08",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-15",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-22",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-04-29",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-06",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-13",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-20",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-05-27",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-03",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-10",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-17",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-06-24",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-01",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-08",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-15",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-22",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-07-29",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-05",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-12",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-19",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-08-26",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-02",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-09",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-16",
+    "n_book": 21,
+    "n_universe_prev": 24,
+    "n_eligible": 21,
+    "excluded": [
+     "ONDO",
+     "POL",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-23",
+    "n_book": 22,
+    "n_universe_prev": 24,
+    "n_eligible": 22,
+    "excluded": [
+     "ONDO",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-09-30",
+    "n_book": 22,
+    "n_universe_prev": 24,
+    "n_eligible": 22,
+    "excluded": [
+     "ONDO",
+     "SKY"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-07",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-14",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-21",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-10-28",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-04",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-11",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-18",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-11-25",
+    "n_book": 23,
+    "n_universe_prev": 24,
+    "n_eligible": 23,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-02",
+    "n_book": 23,
+    "n_universe_prev": 25,
+    "n_eligible": 23,
+    "excluded": [
+     "HYPE",
+     "ONDO"
+    ],
+    "high_missing": [
+     "HYPE",
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-09",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-16",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-23",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2024-12-30",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-06",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-13",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-20",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-01-27",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-03",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-10",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-17",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-02-24",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-03",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-10",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-17",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-24",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-03-31",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-07",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-14",
+    "n_book": 24,
+    "n_universe_prev": 25,
+    "n_eligible": 24,
+    "excluded": [
+     "ONDO"
+    ],
+    "high_missing": [
+     "ONDO"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2025-04-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-04-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-05-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-06-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-07-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-04",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-11",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-18",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-08-25",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-09-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-10-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-11-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2025-12-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-01-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-02-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-23",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-03-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-04-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-04",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-11",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-18",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-05-25",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-01",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-08",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-15",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-22",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-06-29",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-06",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-13",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-20",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-07-27",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-03",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-10",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-17",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-24",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-08-31",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-14",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-21",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-09-28",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-05",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-12",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-19",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-10-26",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-02",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-09",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-16",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-11-23",
+    "n_book": 23,
+    "n_universe_prev": 23,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [
+     "HYPE"
+    ],
+    "ok": true
+   },
+   {
+    "d": "2026-11-30",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   },
+   {
+    "d": "2026-12-07",
+    "n_book": 25,
+    "n_universe_prev": 25,
+    "n_eligible": 25,
+    "excluded": [],
+    "high_missing": [],
+    "ok": true
+   }
+  ],
+  "ledger_ok": true,
+  "n_book_names_mean": 22.366336633663366,
+  "regime_source": {
+   "regime_daily": 552,
+   "cis_rebuild_daily": 853
+  },
+  "regime_detail": {
+   "split_date": "2025-05-03",
+   "n_days_total": 1405,
+   "first": "2023-01-01",
+   "last": "2026-12-07",
+   "n_rebuild_days": 853,
+   "n_regime_db_days": 552,
+   "conflicts": 853
+  },
+  "n_universe_mean": 23.6773276474769,
+  "null": {
+   "n": 200,
+   "seed": 482,
+   "pct": 1.0,
+   "p05": -0.12614757978098443,
+   "p50": -0.04654473839950751,
+   "p95": 0.07788342539072743,
+   "mean": -0.03884228999034103,
+   "production_random_tilt_null": {
+    "pct_vs_random": 1.0,
+    "random_p05": -0.126148,
+    "random_p50": -0.046545,
+    "random_p95": 0.077883,
+    "actual_excess": 0.237903,
+    "core_total": -0.233453,
+    "book_total": 0.004449,
+    "n": 200,
+    "n_rebal": 202,
+    "window": [
+     "2023-02-01",
+     "2026-12-08"
+    ]
+   },
+   "production_pct": 1.0,
+   "production_actual_excess": 0.237903,
+   "match_excess": true,
+   "regime_pct": {}
+  },
+  "signal_rule": "隐含流通量增速(已发生的供给,不是未来解锁):同 ④ 主表,但剔除单日跳变 > 20% 的名字-日",
+  "n_flagged_mean": 6.149253731343284,
+  "proxy_start": "2023-02-01",
+  "jump_stats": {
+   "n_bad_symbol_days": 21,
+   "n_symbols": 10,
+   "examples": [
+    {
+     "d": "2023-01-15",
+     "symbol": "APT",
+     "jump_pct": 0.20484306395361274
+    },
+    {
+     "d": "2023-03-09",
+     "symbol": "OP",
+     "jump_pct": 0.45305780634501547
+    },
+    {
+     "d": "2023-05-31",
+     "symbol": "OP",
+     "jump_pct": 0.9163463233036915
+    },
+    {
+     "d": "2024-03-18",
+     "symbol": "ARB",
+     "jump_pct": 0.8281859947605776
+    },
+    {
+     "d": "2024-05-01",
+     "symbol": "SUI",
+     "jump_pct": 0.8039081733294575
+    },
+    {
+     "d": "2024-05-10",
+     "symbol": "PENDLE",
+     "jump_pct": 1.3059420596676938
+    },
+    {
+     "d": "2024-05-14",
+     "symbol": "PENDLE",
+     "jump_pct": -0.3016145803788961
+    },
+    {
+     "d": "2024-05-21",
+     "symbol": "STRK",
+     "jump_pct": 0.5748338162538618
+    }
+   ]
+  }
+ },
+ "coin_supply_coverage": {
+  "n_rows": 7400,
+  "n_dates": 24,
+  "first": "2026-11-06",
+  "last": "2026-12-08",
+  "note": "30 日增速需要 30 天历史 ⇒ 该口径最多 3 个信号日,按卡不可执行"
+ },
+ "verdict": {
+  "main_pct": 0.87,
+  "loo_pct": {
+   "APT": 0.77,
+   "HYPE": 0.855,
+   "ONDO": 0.775,
+   "OP": 0.825,
+   "SUI": 0.835
+  },
+  "main_ok": false,
+  "loo_ok": false,
+  "verdict": "没有",
+  "rule": "主窗口(2026-07-15→2026-11-07)分位 ≥ 0.95 且剔除任一单名后仍 ≥ 0.9",
+  "drop_hype_pct": 0.89,
+  "drop_hype_excess": 0.031851692486516425,
+  "proxy_main_pct": 1.0,
+  "proxy_clean_pct": 1.0
+ }
+}

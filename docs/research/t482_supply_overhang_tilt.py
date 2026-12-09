@@ -44,6 +44,32 @@
     并单列「卡片原文口径 = 不可评(数据不足)」。
   * ④ 的代理阈值(卡上未指定,跑之前定死):30 日流通量增速的**面板内 75 分位**以上算「压顶」。
 
+  ## 预注册补记 2(2026-12-09 第二轮,写在混淆检验腿**跑之前**;已看过 ①②③④ 的结果)
+
+  ④ 的代理腿出了 pct = 1.00(200 次抽样),与主腿 0.87 反向。这个反差必须先排除一个
+  **数据层混淆**再写进报告,否则就是把「反转因子」当成「供给信息」交出去:
+
+    H-artifact:`asset_mcap_daily.mcap` 若不是**当天按当天流通量重算**的(滞后/结转),
+              则 隐含供给(mcap ÷ 同日价) ≈ const ÷ price ⇒ 「流通量 30 日增速」≡「过去 30 日跌幅」,
+              ④ 那条腿测的就是反转,不是供给。
+
+  三条检验腿(同一把尺:同底、同力度、同调仓日程、同成本、同 200 次随机本底;判据同 ③,
+  **但全部是探索性、不参与主判语**):
+    A `resid`    隐含供给 30 日增速对**过去 30 日收益**做截面回归后的残差,取残差截面 75 分位以上。
+                 ⇒ 若 A 仍高分位,供给信息不只是「过去跌得多」的影子。
+    B `reversal` 过去 30 日收益截面**最低** 25% 的名字被标记低配(H-artifact 的直接替代品)。
+                 ⇒ 若 B 的分位 ≈ ④ 的分位,④ 的高分位是反转因子穿了供给的外衣。
+    C `jump`     过去 30 天内隐含流通量**单日正跳变 > 20%** 的名字(真解锁事件)。
+                 ⇒ 最贴近「供给压顶」的可用代理;若 C 站不住而 ④ 站得住,说明 ④ 测的是漂移不是事件。
+
+  数据层诊断(同轮输出,不参与判定):corr(隐含供给 1 日变化, 1 日收益)、
+  |1 日变化| < 1% 的 symbol-day 占比、逐日截面 corr(供给 30 日增速, 过去 30 日收益)。
+
+  **前向预期(写在这之前)**:情景文件 T-482-6(APT 2027-01-15 收盘 vs 2026-12-08 收盘)与
+  T-482-7(2027-01-15 时 APT 的隐含流通量相对 2026-12-08 是否增长)——
+  若 ④ 真是供给压顶,则「供给还在增加」且「价格继续弱」应当同时成立;
+  若 ④ 是反转,则被标记的名字应先反弹。
+
 ## 口径来源(不自己另写一份)
 
   底 / 倾斜 / 随机本底   `src/data/signals/cis_tilt.py`(:random_tilt_null, :tilted_weights, :cis_z, :is_rebalance_day)
@@ -80,6 +106,45 @@ from src.data.signals.cis_tilt import (  # noqa: E402
 from src.data.signals.core_cap import (  # noqa: E402
     COST_BPS, MIN_QUOTED_WEIGHT, capped_weights,
 )
+try:
+    from src.data.signals.track_record import canonical_regime  # noqa: E402
+except Exception:            # pragma: no cover —— 归一化是读侧的事:拿不到就退回原始标签,
+    canonical_regime = None  #             不在这里另写第二套实现(仓库已有三个,再写就是第四个)
+
+# ── HOUSE_RULES(研究前三问 + 用了哪些规则、改了哪一条)────────────────────────────────────────────
+#   CI 口径见 docs/RULEBOOK.md「研究前三问」;`uses` 只能填 house_rules.RULE_SETS 里的名字。
+HOUSE_RULES = {
+    "layer": "② —— 在 ① 的持仓面板(当日 CIS 加密宇宙等权)之内调权重;不加仓、不减仓、不做空、"
+             "不改任何生产表、不改 src/;名册里不新增 pod,只回答「在底之上有没有挑的能力」",
+    "ruler": "对底(同窗等权面板)的总超额 + 随机倾斜本底分位(生产 cis_tilt.random_tilt_null:"
+             "同底、同力度、同调仓日程、同成本,只把当天的信号在币之间打乱)—— "
+             "判据(卡上写死):主窗口分位 ≥ 0.95 且剔除任一单名后仍 ≥ 0.90",
+    "uses": ["CYCLE"],
+    "rulings": {
+        "① 只做多现货": "碰到但不改:底仓与倾斜都只做多现货、权重非负;本卡不新开仓、不加仓、不做空",
+        "条件 = 盯不是单": "碰到但不改:「高压顶 ⇒ 低配」在这本账里是回放中的权重调整(与生产同尺);"
+                           "前向要变成规则须 Jazz 点头,⓪ 仍是动手的那一层",
+        "空单是票、要 ⓪ 签名": "没碰:这本账没有空头腿",
+        "不提前止盈": "没碰:账本没有出场 / 止盈规则(只调权重)",
+        "200 日线是红旗线": "没碰:回看窗口全部 ≤ 60 日(30 日供给增速 / 30 日收益 / 7 日可持有门)",
+    },
+    "varies": {
+        "高压顶名的倾斜力度": "S-975:走生产 cis_tilt.tilted_weights(K=0.5)同一把尺,不是字面「权重减半」;"
+                              "二元信号下高压顶名的相对乘数 = exp(−0.5×2.4497) = 0.294;"
+                              "另给「字面减半」一档敏感性(只报数,不参与判定)",
+        "④ 的供给口径": "S-978(卡上原文):卡片原文的 coin_supply_daily 只有 2026-11-06 → 2026-12-08,"
+                        "30 日增速最多 3 个信号日 ⇒ 按卡不可评;替代口径 = asset_mcap_daily 的隐含流通量"
+                        "(mcap ÷ 同日 price)30 日增速,标「代理口径」并单列不可评的一行",
+        "regime 标签归一": "S-979:分组前一律过生产的 canonical_regime_strict(track_record 转发);"
+                          "原表同窗并存 TIGHTENING / Tightening 两套拼写,不归一会被当成两个 regime",
+    },
+    "lookbacks": {
+        "supply_growth_30d": (30, "tilt"),
+        "trailing_return_30d": (30, "tilt"),
+        "supply_event_30d": (30, "tilt"),
+        "eligible_7d": (7, "data_gate"),
+    },
+}
 
 # ── 口径(写死) ───────────────────────────────────────────────────────────────────────────────────
 OUT_DIR = Path("/Volumes/CometCloudAI/cometcloud-local/research/t482")
@@ -92,6 +157,7 @@ FULL = ("2026-07-15", "2026-12-08")      # 全段(另报)
 PROXY_FROM = "2023-01-01"                # ④ 代理起点
 OUTCOMES_LAST = "2026-11-07"            # cis_standard_outcomes 的最后一天;之后用 cis_official_daily 延展宇宙
 N_NULL = 200                             # 卡上「≥ 200 次抽样」
+PROXY_LOO_K = 5                           # ④ 代理的单名剔除:按被标记次数取前 K 个名字
 SEED = 482
 K = 0.5                                  # cis_tilt.K
 CAP = 1.0                                # cis_tilt.ARM_CAP_U['cap_a1_u']
@@ -462,7 +528,8 @@ def max_dd(book: list[dict]) -> float:
 def regime_split(book_rows: list[dict], base_rows: list[dict], reg_of: dict) -> dict:
     """按当日 regime 标签拆超额(各自复利)。"""
     out: dict[str, dict] = {}
-    days = [b["d"] for b in book_rows]
+    # 键型归一:账本里的 d 是 pandas.Timestamp,regime_map 的键是 DB 的 'YYYY-MM-DD' 字符串
+    days = [str(b["d"])[:10] for b in book_rows]
     for reg in sorted({reg_of.get(d) for d in days if reg_of.get(d)}):
         idx = [i for i, d in enumerate(days) if reg_of.get(d) == reg]
         if not idx:
@@ -503,15 +570,37 @@ def null_draws(core: dict, zs: dict, px: pd.DataFrame, days: list[pd.Timestamp],
 # ── ② regime 两段(2025-05-03 分界) ───────────────────────────────────────────────────────────
 def regime_map(data: dict) -> tuple[dict[str, str], dict[str, int], dict]:
     """当日 regime 标签:≥2025-05-03 用 regime_daily.regime_db;之前用 cis_rebuild_daily.regime。
-    返回 (d → regime, 来源统计, 细节)。"""
+    返回 (d → regime, 来源统计, 细节)。
+
+    S-979:标签一律先过生产的 canonical_regime_strict(track_record.canonical_regime 转发)。
+    原表同窗并存两套拼写(TIGHTENING / Tightening、RISK_OFF / Risk-Off、NEUTRAL / Neutral)
+    —— 不归一就会被当成不同 regime 分组,而它们其实是同一段行情(S-PINE 的老坑:
+    EASING 与 Easing 被当成两个 regime,α 差 4pp;RISK_ON 与 Risk-On 差 12pp 且符号相反)。"""
     m: dict[str, str] = {}
     src: dict[str, int] = {"regime_daily": 0, "cis_rebuild_daily": 0}
     conflicts: dict[str, int] = {}
+    noncanon: dict[str, int] = {}
+    n_unrecognized = 0
+
+    def _put(d: str, v: str, which: str) -> None:
+        nonlocal n_unrecognized
+        if canonical_regime is None:    # 拿不到生产的归一化器 ⇒ 退回原始标签(不崩、不另写实现)
+            m[d] = v
+            src[which] += 1
+            return
+        c = canonical_regime(v)
+        if c is None:                   # 不认识的标签 ⇒ 不编一个新 regime 出来
+            n_unrecognized += 1
+            return
+        if c != v:
+            noncanon[v] = noncanon.get(v, 0) + 1
+        m[d] = c
+        src[which] += 1
+
     for r in data["regime"]:
         d, v = r.get("d"), r.get("regime_db")
         if d and v:
-            m[d] = v
-            src["regime_daily"] += 1
+            _put(d, v, "regime_daily")
     for r in data["rebuild"]:
         d, v = r.get("d"), r.get("regime")
         if not d or not v or d >= REGIME_SPLIT:
@@ -519,14 +608,16 @@ def regime_map(data: dict) -> tuple[dict[str, str], dict[str, int], dict]:
         if d in m:                       # 同日两个来源 ⇒ 记冲突(不覆盖 regime_daily)
             conflicts[d] = conflicts.get(d, 0) + 1
             continue
-        m[d] = v
-        src["cis_rebuild_daily"] += 1
+        _put(d, v, "cis_rebuild_daily")
     days = sorted(m)
     detail = {"split_date": REGIME_SPLIT, "n_days_total": len(days),
               "first": days[0] if days else None, "last": days[-1] if days else None,
               "n_rebuild_days": sum(1 for d in days if d < REGIME_SPLIT),
               "n_regime_db_days": sum(1 for d in days if d >= REGIME_SPLIT),
-              "conflicts": len(conflicts)}
+              "conflicts": len(conflicts),
+              "n_noncanonical_labels": sum(noncanon.values()),
+              "noncanonical_labels": noncanon,
+              "n_unrecognized": n_unrecognized}
     return m, src, detail
 
 
@@ -748,6 +839,156 @@ def proxy_signal_sets(supply: pd.DataFrame, universe: dict[str, list[str]],
     return out, bad_stats
 
 
+# ── ④ 的混淆检验腿(探索性;判据同 ③,但不参与主判语)────────────────────────────────────────
+def supply_diag(supply: pd.DataFrame, px: pd.DataFrame) -> dict:
+    """数据层诊断:隐含流通量(mcap ÷ 同日价)到底是「供给」还是「价格」的影子。
+
+    混淆假说(H-artifact):若 asset_mcap_daily.mcap 是**滞后的**(不是当天按当天流通量重算的),
+    则 隐含供给 ≈ const ÷ price ⇒ 「流通量 30 日增速」≡ 「过去 30 日跌幅」;
+    于是 ④ 那条腿的胜负其实是**反转因子**穿着供给的外衣,不是供给信息。
+    三个量把它量出来:
+      · corr(隐含供给 1 日变化, 1 日收益):滞后 mcap ⇒ ≈ −1;新鲜 mcap ⇒ ≈ 0
+      · |隐含供给 1 日变化| < 1% 的 symbol-day 占比:新鲜 mcap ⇒ 接近 1(供给平时不动)
+      · 逐日截面 corr(隐含供给 30 日增速, 过去 30 日收益):混淆成立的直接证据
+    """
+    out = {"n_symbols": 0, "n_rows": 0}
+    if supply is None or len(supply) == 0:
+        return out
+    s = supply.copy()
+    s.index = pd.to_datetime(s.index)
+    daily = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D")).ffill()
+    chg1 = (daily / daily.shift(1) - 1.0)
+    growth30 = (daily / daily.shift(30) - 1.0)
+    p = px.copy()
+    p.index = pd.to_datetime(p.index)
+    ret1 = (p / p.shift(1) - 1.0)
+    ret30 = (p / p.shift(30) - 1.0)
+    common = [c for c in daily.columns if c in p.columns]
+    out["n_symbols"] = len(common)
+    rows = []
+    per_sym = {}
+    for sym in common:
+        a = chg1[sym].dropna()
+        b = ret1[sym].reindex(a.index).dropna()
+        a = a.reindex(b.index)
+        if len(a) > 60 and a.std() > 0 and b.std() > 0:
+            c = float(np.corrcoef(a.to_numpy(dtype=float), b.to_numpy(dtype=float))[0, 1])
+            per_sym[sym] = c
+            rows.append((a.to_numpy(dtype=float), b.to_numpy(dtype=float)))
+    if rows:
+        av = np.concatenate([r[0] for r in rows])
+        bv = np.concatenate([r[1] for r in rows])
+        out["pooled_corr_supply_chg1_vs_ret1"] = float(np.corrcoef(av, bv)[0, 1])
+        out["n_rows"] = int(len(av))
+        out["share_stable_abs_chg1_lt_1pct"] = float(np.mean(np.abs(av) < 0.01))
+        cs = [c for c in per_sym.values() if np.isfinite(c)]
+        out["per_symbol_corr_median"] = float(np.median(cs)) if cs else None
+        out["per_symbol_corr_min"] = float(np.min(cs)) if cs else None
+        out["per_symbol_corr_max"] = float(np.max(cs)) if cs else None
+        out["per_symbol_corr"] = {k: round(v, 4) for k, v in sorted(per_sym.items())}
+    # 逐日截面相关:混淆的直接证据(每一天都要成立才算成立)
+    xs = []
+    for t in growth30.index:
+        g = growth30.loc[t]
+        r = ret30.loc[t] if t in ret30.index else None
+        if r is None:
+            continue
+        pairs = [(float(g[c]), float(r[c])) for c in common
+                 if c in g.index and c in r.index
+                 and pd.notna(g[c]) and pd.notna(r[c])
+                 and np.isfinite(float(g[c])) and np.isfinite(float(r[c]))]
+        if len(pairs) < 4:
+            continue
+        gg = np.array([p_[0] for p_ in pairs])
+        rr = np.array([p_[1] for p_ in pairs])
+        if gg.std() > 0 and rr.std() > 0:
+            xs.append(float(np.corrcoef(gg, rr)[0, 1]))
+    if xs:
+        arr = np.array(xs)
+        out["xs_corr_n_days"] = int(len(arr))
+        out["xs_corr_mean"] = float(arr.mean())
+        out["xs_corr_median"] = float(np.median(arr))
+        out["xs_corr_share_negative"] = float(np.mean(arr < 0))
+    return out
+
+
+def proxy_confound_sets(supply: pd.DataFrame, px: pd.DataFrame,
+                        universe: dict[str, list[str]], days: list[pd.Timestamp],
+                        uni_dates: list[str], mode: str) -> tuple[dict, dict]:
+    """④ 的三条混淆检验腿(探索性;写死在这轮跑之前,见报告 §8 与情景文件 T-482-6/7)。
+
+    mode='resid'    隐含供给 30 日增速对**过去 30 日收益**做截面回归后的**残差**,取残差截面 75 分位以上。
+                    若残差腿仍高分位 ⇒ 供给信息不只是「过去跌得多」的影子。
+    mode='reversal' 过去 30 日收益截面**最低** 25% 的名字被标记低配
+                    (= 混淆假说的直接替代品:若它的分位 ≈ ④ 的分位,
+                      则 ④ 的高分位是反转因子穿了供给的外衣)。
+    mode='jump'     过去 30 天内隐含供给**正跳变 > JUMP_THR** 的名字(真解锁事件)
+                    = 最贴近「供给压顶」的可用代理(单事件、不是累积漂移)。
+    """
+    if supply is None or len(supply) == 0:
+        return {}, {"n_days": 0, "n_symbols": 0}
+    s = supply.copy()
+    s.index = pd.to_datetime(s.index)
+    daily = s.reindex(pd.date_range(s.index.min(), s.index.max(), freq="D")).ffill()
+    growth = (daily / daily.shift(30) - 1.0)
+    chg1 = (daily / daily.shift(1) - 1.0)
+    p = px.copy()
+    p.index = pd.to_datetime(p.index)
+    ret30 = (p / p.shift(30) - 1.0)
+    out: dict[pd.Timestamp, set[str]] = {}
+    for d in days:
+        i = bisect.bisect_left(uni_dates, d.strftime("%Y-%m-%d")) - 1
+        if i < 0:
+            continue
+        prev = set(universe.get(uni_dates[i], []))
+        t = d - pd.Timedelta(days=1)
+        if t not in growth.index:
+            continue
+        if mode == "jump":
+            lo = t - pd.Timedelta(days=29)
+            win = chg1.loc[(chg1.index >= lo) & (chg1.index <= t)]
+            if len(win) == 0:
+                continue
+            flagged = set()
+            for sym in prev:
+                if sym not in win.columns:
+                    continue
+                v = win[sym].to_numpy(dtype=float)
+                if np.nansum(v > JUMP_THR) > 0:
+                    flagged.add(sym)
+            out[d] = flagged
+            continue
+        g = growth.loc[t]
+        vals_g = {sym: float(g[sym]) for sym in prev
+                  if sym in g.index and pd.notna(g[sym]) and np.isfinite(float(g[sym]))}
+        if len(vals_g) < 4:
+            continue
+        r = ret30.loc[t] if t in ret30.index else None
+        if r is None:
+            continue
+        vals_r = {sym: float(r[sym]) for sym in vals_g
+                  if sym in r.index and pd.notna(r[sym]) and np.isfinite(float(r[sym]))}
+        if len(vals_r) < 4:
+            continue
+        if mode == "resid":
+            syms = sorted(vals_g)
+            x = np.array([vals_r[s] for s in syms], dtype=float)
+            y = np.array([vals_g[s] for s in syms], dtype=float)
+            vx = float(np.var(x))
+            b = (float(np.cov(x, y, ddof=0)[0, 1]) / vx) if vx > 0 else 0.0
+            a = float(y.mean() - b * x.mean())
+            resid = {s: vals_g[s] - (a + b * vals_r[s]) for s in syms}
+            cut = float(np.percentile(list(resid.values()), PROXY_Q * 100))
+            out[d] = {s for s, v in resid.items() if v >= cut}
+        else:  # reversal
+            cut = float(np.percentile(list(vals_r.values()), (1.0 - PROXY_Q) * 100))
+            out[d] = {s for s, v in vals_r.items() if v <= cut}
+    stats = {"n_days": len(out),
+             "n_symbols": len({x for v in out.values() for x in v}),
+             "mean_flagged": float(np.mean([len(v) for v in out.values()])) if out else None}
+    return out, stats
+
+
 # ── 命令 ─────────────────────────────────────────────────────────────────────────────────────
 def cmd_selftest() -> None:
     print("== T-482 selftest ==")
@@ -902,6 +1143,57 @@ def cmd_run() -> None:
     else:
         res["proxy_clean"] = {"error": "代理信号算不出来"}
 
+    # ④ 的单名剔除腿(判据同 ③:剔除任一单名后分位仍 ≥ LOO_MIN_PCT)。
+    #    代理的标记集是轮动的(每次调仓约 6 个名字),故按「被标记次数」取前 PROXY_LOO_K 个名字,
+    #    逐个把它从标记集里剔掉,重跑同一套倾斜与本底,各自重抽同口径的随机本底。
+    if psets:
+        freq: dict[str, int] = {}
+        for _d, _s in psets.items():
+            for _x in _s:
+                freq[_x] = freq.get(_x, 0) + 1
+        ploo: dict[str, dict] = {}
+        for x in sorted(freq, key=lambda k: (-freq[k], k))[:PROXY_LOO_K]:
+            psets_x = {d: (s - {x}) for d, s in psets.items()}
+            v = book_layer(data, px, mc, high, snap_dates, (pstart, FULL[1]),
+                           f"proxy_loo_{x}", signal_override=psets_x, n_null=N_NULL, seed=SEED)
+            ploo[x] = {"n_flagged_days": freq[x],
+                       "n_flagged_mean": float(np.mean([len(s) for s in psets_x.values()])),
+                       "excess": v.get("excess"), "book_total": v.get("book_total"),
+                       "book_maxdd": v.get("book_maxdd"),
+                       "pct": (v.get("null") or {}).get("pct")}
+        res["proxy_leave_one_out"] = ploo
+        res["proxy_leave_one_out"]["_note"] = (
+            f"按被标记次数取前 {PROXY_LOO_K} 个名字(共 {len(freq)} 个名字进过标记集);"
+            "剔除指:该名字在所有调仓日的标记集里都不再被标记")
+
+    # ④ 的混淆检验腿(探索性;预注册见脚本头「预注册补记 2」与情景文件 T-482-6/7)。
+    #    动机:④ 的代理信号 = 隐含流通量(mcap ÷ 同日价)的 30 日增速。若 asset_mcap_daily.mcap
+    #    是滞后的,则这个「供给」量 ≡ 「过去 30 日跌幅」,④ 的高分位就只是反转因子。
+    #    三条腿各答一问:resid(扣掉收益成分后还剩不剩)= 供给信息?
+    #                   reversal(纯反转替代品)= ④ 是不是反转穿了外衣?
+    #                   jump(真解锁事件)= 最贴近「供给压顶」的可用代理能不能站住?
+    res["supply_diag"] = supply_diag(data["supply"], px)
+    confound = {}
+    for mode in ("resid", "reversal", "jump"):
+        csets, cstats = proxy_confound_sets(data["supply"], px, universe, proxy_days,
+                                            uni_dates, mode)
+        if not csets:
+            confound[mode] = {"error": "混淆腿算不出来"}
+            continue
+        cstart = min(csets).strftime("%Y-%m-%d")
+        v = book_layer(data, px, mc, high, snap_dates, (cstart, FULL[1]),
+                       f"confound_{mode}", signal_override=csets, n_null=N_NULL, seed=SEED)
+        v["signal_rule"] = {
+            "resid": "隐含流通量 30 日增速对过去 30 日收益截面回归后的残差,残差截面 75 分位以上",
+            "reversal": "过去 30 日收益截面最低 25%(混淆假说的直接替代品)",
+            "jump": f"过去 30 天内隐含流通量单日正跳变 > {JUMP_THR:.0%}(真解锁事件)",
+        }[mode]
+        v["n_flagged_mean"] = cstats["mean_flagged"]
+        v["proxy_start"] = cstart
+        v["exploratory"] = True
+        confound[mode] = v
+    res["proxy_confound"] = confound
+
     # 卡片原文的 ④ 口径:coin_supply_daily 的覆盖
     sup = data["supply_raw"]
     sdates = sorted({r["d"] for r in sup}) if sup else []
@@ -922,6 +1214,22 @@ def cmd_run() -> None:
         "rule": f"主窗口({MAIN[0]}→{MAIN[1]})分位 ≥ {MAIN_MIN_PCT} 且剔除任一单名后仍 ≥ {LOO_MIN_PCT}",
         "drop_hype_pct": res.get("sensitivity_drop_HYPE", {}).get("null", {}).get("pct"),
         "drop_hype_excess": res.get("sensitivity_drop_HYPE", {}).get("excess"),
+        # ④ 代理的同一套判据(单列,不改主窗口判语)
+        "proxy_pct": res.get("proxy", {}).get("null", {}).get("pct"),
+        "proxy_clean_pct": res.get("proxy_clean", {}).get("null", {}).get("pct"),
+        "proxy_loo_pct": {s: v.get("pct") for s, v in
+                          res.get("proxy_leave_one_out", {}).items() if s != "_note"},
+        "proxy_ok": bool(res.get("proxy", {}).get("null", {}).get("pct") is not None
+                         and res["proxy"]["null"]["pct"] >= MAIN_MIN_PCT
+                         and res.get("proxy_leave_one_out")
+                         and all(v.get("pct") is not None and v["pct"] >= LOO_MIN_PCT
+                                 for k, v in res["proxy_leave_one_out"].items() if k != "_note")),
+        # ④ 的混淆检验腿(探索性;不参与主判语,只回答「④ 的高分位是不是反转因子」)
+        "confound_pct": {m: ((res.get("proxy_confound", {}).get(m) or {}).get("null") or {}).get("pct")
+                         for m in ("resid", "reversal", "jump")},
+        "supply_diag_pooled_corr": (res.get("supply_diag") or {}).get(
+            "pooled_corr_supply_chg1_vs_ret1"),
+        "supply_diag_xs_corr_mean": (res.get("supply_diag") or {}).get("xs_corr_mean"),
     }
     pc = res.get("proxy", {})
     pcc = res.get("proxy_clean", {})
@@ -952,6 +1260,7 @@ def cmd_merge() -> None:
         "loo": {s: {"excess": v.get("excess"), "pct": v.get("null", {}).get("pct")}
                 for s, v in res.get("leave_one_out", {}).items()},
         "regime_split": tm.get("regime_split"),
+        "proxy_loo": {s: v for s, v in res.get("proxy_leave_one_out", {}).items() if s != "_note"},
         "regime_pct": tm.get("null", {}).get("regime_pct"),
         "proxy": {k: res.get("proxy", {}).get(k) for k in
                   ("base_total", "book_total", "excess", "book_maxdd", "pct", "production_pct",
@@ -959,6 +1268,15 @@ def cmd_merge() -> None:
         "proxy_clean": {k: res.get("proxy_clean", {}).get(k) for k in
                         ("base_total", "book_total", "excess", "book_maxdd", "pct",
                          "production_pct", "n_flagged_mean", "proxy_start")},
+        "proxy_confound": {m: {"excess": (v or {}).get("excess"),
+                               "book_total": (v or {}).get("book_total"),
+                               "book_maxdd": (v or {}).get("book_maxdd"),
+                               "pct": ((v or {}).get("null") or {}).get("pct"),
+                               "production_pct": ((v or {}).get("null") or {}).get("production_pct"),
+                               "n_flagged_mean": (v or {}).get("n_flagged_mean"),
+                               "proxy_start": (v or {}).get("proxy_start")}
+                          for m, v in (res.get("proxy_confound") or {}).items()},
+        "supply_diag": res.get("supply_diag"),
         "regime_source": res.get("meta", {}).get("regime_source"),
         "regime_detail": res.get("meta", {}).get("regime_detail"),
         "verdict": res.get("verdict"),
