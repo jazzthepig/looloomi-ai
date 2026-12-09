@@ -4,7 +4,7 @@ CLAUDE.md 规则 #9:**「宁可空且标记,不可编造」**,并点名
 「audit standing: DeFiLlama-402 fallbacks」—— 那条 audit 项一直挂着,
 直到 2026-09-04 才真正清掉。
 
-`src/data/vc/deal_flow.py` 有三个 `_get_mock_*()`,在 **10 个返回点**上
+`src/data/vc/deal_flow.py`(12-09 已删,没有任何模块 import 它)曾有三个 `_get_mock_*()`,在 **10 个返回点**上
 把失败替换成假数据。最坏的一个不是 402 那条:
 
     return rounds if rounds else self._get_mock_funding_rounds()
@@ -71,22 +71,28 @@ def t_no_fabrication_in_src():
         _check(f"src/ 无 {pat[:28]}", not hits, f"{hits[:3]} —— {why}")
 
 
-def t_the_docstring_mention_does_not_trip_the_guard():
-    """判别性:说明文字里写着那些模式名,**剥掉 docstring 后不应命中**。"""
+def t_the_retired_module_stays_retired():
+    """`src/data/vc/deal_flow.py` 12-09 删了(S-979):没有任何模块 import 它 —— 上面那条清册现扫全部 `src/`,
+    不需要一个专门留着被检查的文件。这里只钉一件事:它不会原样回来。"""
     f = ROOT / "src/data/vc/deal_flow.py"
-    raw = f.read_text(encoding="utf-8", errors="ignore")
-    _check("原文里确实提到了 _get_mock(作为反例)", "_get_mock" in raw)
-    _check("而剥掉注释/docstring 后没有", "_get_mock" not in _code(f),
-           _code(f)[:200])
-    _check("守卫因此没有被自己的解释绊倒(当天第五次的那个形状)", True)
+    _check("deal_flow.py 不在了(融资轮的活实现是 vc/rounds_store.py)", not f.exists())
+    _check("活实现在", (ROOT / "src/data/vc/rounds_store.py").exists())
 
 
-def t_empty_is_returned_not_invented():
-    """取不到 → 空。**空是一个诚实的答案。**"""
-    src = _code(ROOT / "src/data/vc/deal_flow.py")
-    _check("402 分支返回空", "return []" in src, src[:200])
-    n_empty = src.count("return []")
-    _check(f"至少 3 个返回点改成了空(实为 {n_empty})", n_empty >= 3, str(n_empty))
+def t_the_guard_strips_comments_before_matching():
+    """判别性:说明文字里写着那些模式名,**剥掉注释 / docstring 后不应命中**(当天第五次的那个形状)。"""
+    sample = '"""说明里提到 def _get_mock_rounds 与 FALLBACK_DATA(反例)"""\n# return self._get_mock_x()\nX = 1\n'
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False, encoding="utf-8") as fh:
+        fh.write(sample)
+    try:
+        stripped = _code(Path(fh.name))
+    finally:
+        Path(fh.name).unlink()
+    _check("原文里确实提到了那些模式", "_get_mock" in sample and "FALLBACK_DATA" in sample)
+    _check("剥掉之后一个都不命中", not any(re.search(pat, stripped, re.I) for pat in FABRICATION_PATTERNS), stripped[:200])
+    live = "def _get_mock_rounds():\n    return []\n"
+    _check("而真的写成代码就命中", any(re.search(pat, live, re.I) for pat in FABRICATION_PATTERNS))
 
 
 def t_guard_covers_new_files_automatically():

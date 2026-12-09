@@ -111,8 +111,6 @@ _S195_KNOWN = {
         "get_cg_price_history 喂 A 支柱(90d alpha)与波动率 regime。market_chart "
         "返回采样点不是 K 线,即使 interval=daily 也不是收盘 —— A 支柱与 vol regime "
         "建立在一个不是收盘价的序列上。归 Minimax-B/C,换 /ohlc/range。",
-    "src/data/market/exchange_data.py":
-        "未带 interval,短窗口下返回小时点。此路径是否仍被读取需先确认。",
 }
 _RETURN_PATHS = ("src/data/signals", "src/data/market")
 _s195_seen: set[str] = set()
