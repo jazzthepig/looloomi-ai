@@ -274,3 +274,53 @@ def test_the_standard_outcome_rows_are_computed_off_the_event_loop():
     strip = lambda rows: [{k: v for k, v in r.items() if k != "computed_at"} for r in rows]
     assert len(direct) == 12 and strip(asyncio.run(threaded())) == strip(direct)
 
+
+def test_the_protocol_history_download_is_parsed_off_the_event_loop(monkeypatch):
+    """S-986:12-09 15:16:42 整个进程停了 9.1 秒 —— `_fetch_defillama_tvl` 在事件循环上解压、解析一个协议的整段历史。
+    行为判据,不看写法:取数那一步阻塞 0.4 秒的时候,循环上的另一个协程照常在走;换算结果与原来一致。"""
+    import asyncio
+    import time
+
+    from src.data.market import protocol_engine as pe
+    now = time.time()
+    payload = {"tvl": [{"date": now - 40 * 86400, "totalLiquidityUSD": 1_000_000.0},
+                       {"date": now - 7 * 86400, "totalLiquidityUSD": 2_000_000.0},
+                       {"date": now - 3600, "totalLiquidityUSD": 3_000_000.0}],
+               "currentChainTvls": {"Ethereum": 3_000_000.0, "borrowed": 9e9}, "mcap": 5, "category": "Lending"}
+    seen = []
+
+    def blocking(url, timeout=8):
+        seen.append(url)
+        time.sleep(0.4)                       # 同步阻塞:如果它跑在事件循环上,下面的计数器这 0.4 秒一下都走不了
+        return 200, payload
+
+    monkeypatch.setattr(pe, "_get_json_blocking", blocking)
+
+    async def go():
+        ticks = 0
+        done = asyncio.Event()
+
+        async def ticker():
+            nonlocal ticks
+            while not done.is_set():
+                await asyncio.sleep(0.01)
+                ticks += 1
+
+        tk = asyncio.create_task(ticker())
+        out = await pe._fetch_defillama_tvl("s986-test-slug")
+        done.set()
+        await tk
+        return out, ticks
+
+    out, ticks = asyncio.run(go())
+    assert seen == ["https://api.llama.fi/protocol/s986-test-slug"]
+    assert ticks >= 15, f"取数的 0.4 秒里循环只走了 {ticks} 下 —— 阻塞的那一步还在事件循环上"
+    assert out["tvl"] == 3_000_000.0 and out["tvl_basis"] == "defillama_tvl"
+    assert out["tvl_7d_ago"] == 2_000_000.0 and out["change_7d"] == 50.0
+    assert out["tvl_30d_ago"] == 1_000_000.0 and out["change_30d"] == 200.0
+    assert out["chains"] == ["Ethereum", "borrowed"] and out["mcap"] == 5 and out["category"] == "Lending"
+
+    monkeypatch.setattr(pe, "_get_json_blocking", lambda url, timeout=8: (404, None))
+    assert asyncio.run(pe._fetch_defillama_tvl("s986-missing")) is None          # 读不到 = 不知道,不是 0
+    monkeypatch.setattr(pe, "_get_json_blocking", lambda url, timeout=8: (200, ["not", "a", "dict"]))
+    assert asyncio.run(pe._fetch_defillama_tvl("s986-odd")) is None
