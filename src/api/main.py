@@ -4681,8 +4681,16 @@ async def _frozen_skip(book_id: str, loop_name: str, tag: str, because: str = ""
         return False
     note = because + startup_note(book_id)
     print(f"[{tag}] ⏸ {note[:160]}")
-    await _beat(loop_name, ok=False, refused=True, error=note[:200])
-    await _record_loop_attempt(loop_name, "refused", reason=note[:400], writer=f"src.api.main.{loop_name}")
+
+    async def frozen_note_loop() -> None:
+        # S-984:这两条记录各是一次网络往返。以前九个冻结循环的十八次往返是在启动处理函数里一个个等完的 ——
+        # 排在应用开始接请求之前,库慢的时候开机就慢。判断(上面)是同步的;记录放进任务,启动不等它。
+        # 名字带 _loop:开机探针按名字不起后台任务(S-161),这条记录就是后台任务;它写的正是 `loop_name` 的心跳,
+        # 所以自己不另接心跳。
+        await _beat(loop_name, ok=False, refused=True, error=note[:200])
+        await _record_loop_attempt(loop_name, "refused", reason=note[:400], writer=f"src.api.main.{loop_name}")
+
+    _asyncio.create_task(frozen_note_loop())
     return True
 
 
@@ -5921,18 +5929,28 @@ except Exception as _mcp_err:
     _MCP_MOUNT_ERROR = f"{type(_mcp_err).__name__}: {str(_mcp_err)[:180]}"
 
 
-@app.on_event("startup")
-async def _mcp_mount_check():
+async def _mcp_mount_loop(delay_s: float) -> None:
     """11-03:/mcp 没挂上(mcp 2.x 改名 FastMCP)从 10 月底一直到 11-03 没人看见 —— agent_call_log 0 行被当成日志管道的问题。
-    开机记一条 loop_attempt(`_mcp_mount`):没挂 = error,简报的「不 ok 的循环」会把它列出来。"""
-    await _asyncio.sleep(_boot_delay(120))
+    开机记一条 loop_attempt(`_mcp_mount`):没挂 = error,简报的「不 ok 的循环」会把它列出来。一次开机记一次,不循环。"""
+    await _asyncio.sleep(delay_s)
     try:
         if _MCP_MOUNT_ERROR:
             await _iteration_result("_mcp_mount", {"ok": False, "why": f"/mcp 没挂上:{_MCP_MOUNT_ERROR}"})
         else:
             await _iteration_result("_mcp_mount", {"ok": True, "why": "/mcp + /mcp-sse 已挂"})
+        await _beat("_mcp_mount_loop", ok=not _MCP_MOUNT_ERROR,
+                    error=(f"/mcp 没挂上:{_MCP_MOUNT_ERROR}" if _MCP_MOUNT_ERROR else None))
     except Exception as _e:  # noqa: BLE001
         print(f"[MCP] mount check record failed: {_e}")
+
+
+@app.on_event("startup")
+async def _start_mcp_mount_loop():
+    """S-984:这一步从 11-03 到 12-09 是在启动处理函数里**直接等** 120 秒。启动处理函数一个接一个跑,
+    应用要等它们全部返回才开始接请求 —— 于是每次开机多等两分钟(每次部署 1 次,preflight 里开机 3 次),
+    排在它后面注册的两个循环也跟着晚两分钟才起。等待挪进任务;开机次序的那个槽仍在这里取,位置不变。
+    守卫:`tests/test_boot_does_not_stampede.py::test_no_startup_handler_waits`。"""
+    _asyncio.create_task(_mcp_mount_loop(_boot_delay(120)))
 
 
 # ── Agent Discovery (A2A v0.3) ────────────────────────────────────────────────
