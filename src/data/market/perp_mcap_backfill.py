@@ -50,6 +50,9 @@ SOURCE = "coingecko_pro_market_chart"
 #: 每轮最多几次 CoinGecko 请求;轮间隔。Jazz 10-26「分开来」。
 MAX_CALLS_PER_RUN = 3
 INTERVAL_S = 600
+#: 续补时,断更超过这么多天(或 45 天内一行都没有)的币:厂商多半已经不给了 —— 每 `DARK_PERIOD_SLOTS` 轮问一次,不占日常名额。
+DARK_AFTER_D = 14
+DARK_PERIOD_SLOTS = 36          # × INTERVAL_S = 6 小时
 #: 价格校验:重叠天数下限、median 相对误差上限。
 MIN_OVERLAP = 30
 MAX_ERR = 0.05
@@ -128,8 +131,39 @@ def stale_coins(resolved: list[dict], last_cg: dict[str, str], last_oi: dict[str
     return sorted(out, key=lambda m: (last_cg.get(m["coin_id"], ""), m["symbol"]))
 
 
-async def top_up(today: date) -> dict[str, Any]:
-    """待补清单清空后:每轮最多 MAX_CALLS_PER_RUN 个还在交易的币,补最近 10 天。对 Binance 零请求。"""
+def plan(stale: list[dict], last_cg: dict[str, str], today: date, slot: int, n: int = MAX_CALLS_PER_RUN) -> list[dict]:
+    """纯函数。这一轮问哪几个(≤ n)。`stale` = `stale_coins` 的结果(最旧在前),`slot` = 第几个 `INTERVAL_S`(墙上时钟 ÷ 间隔)。
+
+    S-979 之前是 `stale[:n]` —— **最旧的三个问不出东西,下一轮最旧的还是它们三个**。实测 12-09:43 个认出的名字里 41 个
+    停在 11-06 前后(厂商订阅 11 月下旬停过),12-01 恢复后循环每 10 分钟问 KEY / LOOM / MILK(45 天内一行都没有),
+    每轮「续补 0 个(3 次请求)」,排在后面的 38 个一次都没轮到 —— S-690 的前向截面缺了它们一个月。
+    与 S-976(预测结算被不可结的行占满名额)是同一个形状:**按「最旧」排队 + 队首永远办不成 = 后面的全部饿死。**
+
+    现在分两队,各自轮转:
+    - **近的**(落后 ≤ `DARK_AFTER_D` 天):每轮 n 个,按轮次往后转 ⇒ 每个都轮得到;
+    - **久的**(落后更久,或 45 天内没有行):每个周期(`DARK_PERIOD_SLOTS` 轮)开头的几轮轮流问,每个币一个周期恰好一次
+      ⇒ 能补的那一轮就补上(取数从「最后一行 − 10 天」起,补的是整段),补不出的不再占日常名额。
+    """
+    if not stale or n <= 0:
+        return []
+    recent, dark = [], []
+    for m in stale:
+        last = str(last_cg.get(m["coin_id"]) or "")[:10]
+        (recent if last and (today - date.fromisoformat(last)).days <= DARK_AFTER_D else dark).append(m)
+    dark_slots = -(-len(dark) // n)
+    period = max(DARK_PERIOD_SLOTS, dark_slots + (1 if recent else 0))
+    k = slot % period
+    if k < dark_slots:
+        return dark[k * n:(k + 1) * n]
+    if not recent:
+        return []
+    turn = (slot // period) * (period - dark_slots) + (k - dark_slots)
+    start = (turn * n) % len(recent)
+    return (recent[start:] + recent[:start])[:n]
+
+
+async def top_up(today: date, slot: Optional[int] = None) -> dict[str, Any]:
+    """待补清单清空后:每轮最多 MAX_CALLS_PER_RUN 个还在交易的币,补最近 10 天。对 Binance 零请求。问谁由 `plan` 定。"""
     from src.api.store import supabase_upsert_table
     from src.data.market.data_layer import get_cg_market_chart_range
     from src.data.style.header import _read_all, parse_market_chart
@@ -145,9 +179,15 @@ async def top_up(today: date) -> dict[str, Any]:
     for r in await _read_all("deriv_metrics_daily", {"select": "symbol,d", "symbol": f"in.({','.join(m['symbol'] for m in resolved)})",
                                                      "d": f"gte.{(today - timedelta(days=10)).isoformat()}", "order": "symbol.asc,d.asc"}):
         last_oi[r["symbol"]] = max(last_oi.get(r["symbol"], ""), str(r["d"])[:10])
-    todo = stale_coins(resolved, last_cg, last_oi, today)[:MAX_CALLS_PER_RUN]
-    if not todo:
+    stale = stale_coins(resolved, last_cg, last_oi, today)
+    if not stale:
         return {"ok": True, "refused": True, "calls": 0, "reason": "没有待补;已认出的币都是最新的(或已下架)"}
+    if slot is None:
+        slot = int(datetime.now(timezone.utc).timestamp() // INTERVAL_S)
+    todo = plan(stale, last_cg, today, slot)
+    if not todo:
+        return {"ok": True, "refused": True, "calls": 0, "stale": len(stale),
+                "reason": f"这一轮没有轮到的币:待续补 {len(stale)} 个都是久未更新的,每 {DARK_PERIOD_SLOTS * INTERVAL_S // 3600} 小时各问一次"}
     calls, done = 0, []
     to = int(datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc).timestamp())
     for m in todo:
@@ -164,8 +204,9 @@ async def top_up(today: date) -> dict[str, Any]:
                 return {"ok": False, "refused": False, "calls": calls, "reason": f"{TABLE} 写入失败:{w.why}"}
             done.append(f"{m['symbol']}→{pts[-1]['d']}")
         await asyncio.sleep(1.0)
-    return {"ok": True, "refused": False, "calls": calls, "resolved_now": [], "pending": 0, "topped_up": done,
-            "reason": f"续补 {len(done)} 个还在交易的币({calls} 次 CoinGecko 请求)"}
+    return {"ok": True, "refused": False, "calls": calls, "resolved_now": [], "pending": 0, "topped_up": done, "stale": len(stale),
+            "reason": f"续补 {len(done)} / 问了 {len(todo)} 个还在交易的币({', '.join(m['symbol'] for m in todo)};"
+                      f"{calls} 次 CoinGecko 请求;待续补共 {len(stale)} 个)"}
 
 
 async def run_once(today: Optional[date] = None) -> dict[str, Any]:
