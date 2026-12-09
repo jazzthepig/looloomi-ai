@@ -172,6 +172,140 @@ def t_batch_cap_exists():
     _check("两个 coin 都跑", set(COINS) == {"bitcoin", "ethereum"}, str(COINS))
 
 
+class _BigClient:
+    """n_res 家解析得出、n_unres 家解析不出;每个请求都记下来。"""
+    def __init__(self, n_res: int, n_unres: int):
+        self.calls: list = []
+        self.res = [f"Res Co {i}" for i in range(n_res)]
+        self.unres = [f"Ghost Co {i}" for i in range(n_unres)]
+
+    async def get(self, url, params=None):
+        self.calls.append(url)
+        if url.endswith("/companies/public_treasury/bitcoin"):
+            # 交错排:解析不出的和解析得出的混在一起,排名靠后的两种都有
+            both = [x for pair in zip(self.unres + [None] * len(self.res), self.res + [None] * len(self.unres)) for x in pair if x]
+            return _Resp(200, {"companies": [{"name": n, "symbol": "", "total_holdings": 1000 - i}
+                                             for i, n in enumerate(both)]})
+        if url.endswith("/companies/public_treasury/ethereum"):
+            return _Resp(200, {"companies": []})
+        if "transaction_history" in url:
+            return _Resp(200, {"transactions": []})
+        slug = url.rsplit("/", 1)[-1]
+        return _Resp(200, {"id": slug}) if slug.startswith("res-co-") else _Resp(404, {})
+
+
+def _run_big(client, memo: dict, today: str, known: list):
+    async def q(table, cols):
+        return list(known)
+
+    async def up(table, rows, oc):
+        if table == "treasury_entities":
+            known.extend({"entity_id": r["entity_id"], "name": r["name"]} for r in rows)
+        return True
+
+    async def mg(key):
+        return memo.get(key)
+
+    async def ms(key, ttl_s):
+        memo[key] = ttl_s
+
+    return asyncio.run(run_once(client=client, supabase_query=q, supabase_upsert=up, today=today,
+                                memo_get=mg, memo_set=ms))
+
+
+def t_property_everyone_gets_a_turn_and_nothing_is_asked_twice_in_its_window():
+    """**性质** (S-979)。对任意规模的名单:
+
+    ① 不饿死:跑若干轮之后,**每一家**解析不出的都被探过、**每一个**已解析的实体都取过决策流 ——
+       不管它排在名单第几(原来只取前 60 个,排在后面的永远轮不到);
+    ② 不重复:同一天之内,一个实体的决策流只取一次;一个探到 404 的候选 id 在 RESOLVE_RETRY_DAYS 天内只问一次;
+    ③ 每轮真的发出去的探测 ≤ MAX_PROBES_PER_RUN、决策流 ≤ MAX_ENTITIES_PER_RUN(每个币);
+    ④ 过了一天,决策流每个实体重新取一次;探测仍然不重问。
+    """
+    import random
+    from src.data.entity.writer import MAX_PROBES_PER_RUN
+    rng = random.Random(979)
+    for _ in range(12):
+        n_res, n_unres = rng.randint(1, 150), rng.randint(0, 200)
+        c = _BigClient(n_res, n_unres)
+        memo: dict = {}
+        known: list = []
+        rounds = 0
+        while True:
+            before = len(c.calls)
+            r = _run_big(c, memo, "2026-12-09", known)
+            rounds += 1
+            new = c.calls[before:]
+            probes = [u for u in new if "transaction_history" not in u and "/companies/" not in u]
+            decs = [u for u in new if "transaction_history" in u]
+            _check(f"[{n_res}/{n_unres}] 第 {rounds} 轮探测 {len(probes)} ≤ {MAX_PROBES_PER_RUN}", len(probes) <= MAX_PROBES_PER_RUN)
+            _check(f"[{n_res}/{n_unres}] 第 {rounds} 轮决策流 {len(decs)} ≤ {MAX_ENTITIES_PER_RUN}", len(decs) <= MAX_ENTITIES_PER_RUN)
+            if not probes and not decs:
+                break
+            if rounds > 40:
+                _check("有界轮数内收敛", False, f"{rounds} 轮还在发请求")
+                break
+        probed = {u.rsplit("/", 1)[-1] for u in c.calls if "transaction_history" not in u and "/companies/" not in u}
+        fetched = [u.split("/public_treasury/")[1].split("/")[0] for u in c.calls if "transaction_history" in u]
+        _check(f"[{n_res}/{n_unres}] 每一家解析不出的都被探过", all(f"ghost-co-{i}" in probed for i in range(n_unres)),
+               str(sorted(set(f"ghost-co-{i}" for i in range(n_unres)) - probed)[:4]))
+        _check(f"[{n_res}/{n_unres}] 每一个已解析的实体都取过决策流", set(fetched) == {f"res-co-{i}" for i in range(n_res)},
+               f"{len(set(fetched))} / {n_res}")
+        _check(f"[{n_res}/{n_unres}] 同一天一个实体只取一次", len(fetched) == len(set(fetched)), f"{len(fetched)} vs {len(set(fetched))}")
+        ghost_probes = [u.rsplit("/", 1)[-1] for u in c.calls if u.rsplit("/", 1)[-1].startswith("ghost-co-")]
+        _check(f"[{n_res}/{n_unres}] 探到 404 的 id 不重问", len(ghost_probes) == len(set(ghost_probes)))
+        # 过了一天
+        before = len(c.calls)
+        for _k in range(rounds + 1):
+            _run_big(c, memo, "2026-12-10", known)
+        new = c.calls[before:]
+        decs2 = [u.split("/public_treasury/")[1].split("/")[0] for u in new if "transaction_history" in u]
+        _check(f"[{n_res}/{n_unres}] 第二天每个实体重新取一次", sorted(decs2) == sorted(f"res-co-{i}" for i in range(n_res)),
+               f"{len(decs2)} / {n_res}")
+        _check(f"[{n_res}/{n_unres}] 第二天不重探 404 的 id",
+               not [u for u in new if u.rsplit("/", 1)[-1].startswith("ghost-co-")])
+
+
+def t_a_lost_memo_means_ask_again_not_skip():
+    """记号读不到(Redis 不通)⇒ 当作没问过。**宁可多问一次,不可因为读不到记号就不干活。**"""
+    c = _BigClient(3, 2)
+
+    async def q(table, cols):
+        return [{"entity_id": f"res-co-{i}", "name": f"Res Co {i}"} for i in range(3)]
+
+    async def up(table, rows, oc):
+        return True
+
+    async def mg(key):
+        raise RuntimeError("redis down")
+
+    async def ms(key, ttl_s):
+        raise RuntimeError("redis down")
+
+    for _ in range(2):
+        asyncio.run(run_once(client=c, supabase_query=q, supabase_upsert=up, today="2026-12-09", memo_get=mg, memo_set=ms))
+    decs = [u for u in c.calls if "transaction_history" in u]
+    _check("两轮都取了(3 个实体 × 2 轮)", len(decs) == 6, str(len(decs)))
+
+
+def t_only_a_404_is_remembered_as_absent():
+    """闸门拒绝 / 5xx 是「读不到」,不是「没有这个 id」—— 不记,下一轮照问。"""
+    class _Denied(_BigClient):
+        async def get(self, url, params=None):
+            if url.rsplit("/", 1)[-1].startswith("ghost-co-"):
+                self.calls.append(url)
+                return _Resp(503, {"error": "coingecko_guard"})
+            return await super().get(url, params)
+    c = _Denied(1, 2)
+    memo: dict = {}
+    known: list = []
+    _run_big(c, memo, "2026-12-09", known)
+    _run_big(c, memo, "2026-12-09", known)
+    ghost = [u for u in c.calls if u.rsplit("/", 1)[-1].startswith("ghost-co-")]
+    _check("503 的候选 id 两轮都问了(没被记成「没有」)", len(ghost) == 4, str(len(ghost)))
+    _check("记号里没有它们", not [k for k in memo if "ghost-co" in k], str(list(memo)[:4]))
+
+
 def main() -> int:
     for fn in [v for k, v in sorted(globals().items()) if k.startswith("t_")]:
         print(f"\n▸ {fn.__name__}")
