@@ -131,6 +131,49 @@ def test_sharpe_snapshot_and_history(monkeypatch):
     assert r.get("skipped"), "今天的快照已在就不再取"
 
 
+def test_sharpe_is_paused_by_decision_not_failing(monkeypatch):
+    """12-09(Jazz「sharpe api 要买会员了……先不用」):暂停 = 一次请求都不发、循环不因它变红、回执里说清是暂停和停在哪天。
+    Santiment 那条腿真坏了,循环照样红 —— 暂停不能把别人的故障盖住。恢复(SHARPE_PAUSED 清空)后照旧取。"""
+    import src.api.store as store
+    import src.data.market.data_layer as dl
+    assert si.SHARPE_PAUSED, "当前决定是暂停"
+    sharpe_calls = []
+
+    plan = {"sharpe_last_snap": "2026-11-20", "sharpe_last_narr": "2026-11-18T00:00:00+00:00"}
+
+    async def plan_rpc(fn, payload=None):
+        return dict(plan)
+
+    async def sharpe(path, params=None):
+        sharpe_calls.append(path)
+        raise RuntimeError("Sharpe mindshare/data HTTP 401: expire")
+
+    async def san_ok(plan, now, get, upsert):
+        return {"status": "ok", "reason": "今天已取过"}
+
+    async def san_bad(plan, now, get, upsert):
+        return {"status": "error", "reason": "Santiment HTTP 500"}
+
+    monkeypatch.setattr(store, "supabase_rpc", plan_rpc)
+    monkeypatch.setattr(dl, "get_sharpe_v1", sharpe)
+    monkeypatch.setattr(si, "run_santiment", san_ok)
+    r = asyncio.run(si.run_once(NOW))
+    assert sharpe_calls == [], "暂停期间一次请求都不发"
+    assert r["status"] == "ok", r
+    assert r["detail"]["sharpe"]["status"] == "paused" and r["detail"]["sharpe"]["last_snap"] == "2026-11-20"
+    assert "暂停" in r["reason"] and "2026-11-20" in r["reason"]
+
+    monkeypatch.setattr(si, "run_santiment", san_bad)
+    r = asyncio.run(si.run_once(NOW))
+    assert r["status"] == "error" and "Santiment HTTP 500" in r["reason"], "另一条腿的故障照样报"
+
+    monkeypatch.setattr(si, "SHARPE_PAUSED", "")
+    monkeypatch.setattr(si, "run_santiment", san_ok)
+    plan["sharpe_last_snap"] = None                 # (测试里的 NOW 早于 11-20;清掉它,免得被「今天的快照已在」挡在请求之前)
+    r = asyncio.run(si.run_once(NOW))
+    assert sharpe_calls and r["status"] == "error" and "401" in r["reason"], "恢复后照旧取、照旧报"
+
+
 def test_errors_never_carry_the_keys(monkeypatch):
     from src.data.market import data_layer as dl
     monkeypatch.setenv("SANTIMENT_KEY", "SANTI_SENTINEL")
