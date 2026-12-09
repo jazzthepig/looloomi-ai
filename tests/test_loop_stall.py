@@ -248,3 +248,29 @@ def test_the_allocation_day_loop_is_off_the_event_loop():
     assert "forward_window(" in ast.unparse(inner) and "pod_state(" in ast.unparse(inner), "重的那段在线程函数里"
     outside = [n for n in run.body if not (isinstance(n, ast.FunctionDef) and n.name == "_decide_all")]
     assert not any("pod_state(" in ast.unparse(n) for n in outside), "事件循环上不再直接算 pod 状态"
+
+
+def test_the_standard_outcome_rows_are_computed_off_the_event_loop():
+    """12-09 11:41:分配循环那一处修掉之后,看门线程点到下一个 —— `standard_outcomes.py` 的 `_ret` ← `_standard_outcomes_loop`
+    (5.2 秒)。`outcome_rows` 是纯函数(逐名字 × 逐日取值),必须在线程里算;放进线程前后结果逐行相同。"""
+    import ast
+    import asyncio
+    import pandas as pd
+    from src.data.cis import standard_outcomes as so
+    tree = ast.parse((ROOT / "src/data/cis/standard_outcomes.py").read_text(encoding="utf-8"))
+    run = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "run_once")
+    src = ast.unparse(run)
+    assert "await asyncio.to_thread(outcome_rows," in src
+    assert src.count("outcome_rows(") == 0, "事件循环上不再直接调用"
+    idx = pd.date_range("2026-01-01", periods=120, freq="D")
+    closes = {f"C{i}": pd.Series([100.0 + i + 0.5 * k for k in range(120)], index=idx) for i in range(12)}
+    closes["BTC"] = pd.Series([50000.0 + 10 * k for k in range(120)], index=idx)
+    classes = {k: "Crypto" for k in closes}
+    points = {f"C{i}": [{"d": "2026-02-10", "signal": "NEUTRAL", "grade": "B", "provenance": "published"}] for i in range(12)}
+    direct = so.outcome_rows(points, closes, classes, frozenset({"Equity"}), idx[-1])
+
+    async def threaded():
+        return await asyncio.to_thread(so.outcome_rows, points, closes, classes, frozenset({"Equity"}), idx[-1])
+    strip = lambda rows: [{k: v for k, v in r.items() if k != "computed_at"} for r in rows]
+    assert len(direct) == 12 and strip(asyncio.run(threaded())) == strip(direct)
+
