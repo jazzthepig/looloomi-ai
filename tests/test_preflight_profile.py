@@ -337,3 +337,23 @@ def test_property_step_times_partition_the_run():
         for sec, _n, text in r["steps"]:
             assert abs(sec - want[text]) < 0.02
 
+
+
+
+def test_property_the_memoised_code_only_is_the_same_function():
+    """S-984:`code_only` 加了按原文记忆。性质:对随机拼出来的源码(注释、docstring、语法错的、空的、带中文的),
+    记忆版与原函数逐字相同;同一份源码调两次返回的是同一个结果;行数保持不变。"""
+    import random
+
+    from scripts._source import code_only
+    raw = code_only.__wrapped__
+    rng = random.Random(984)
+    pieces = ['x = 1  # 注释', '"""模块 docstring"""', 'def f():\n    """doc"""\n    return "#不是注释"', "import os", "",
+              "y = (1,\n     2)  # 多行", "class A:\n    'doc'\n    z = 2  # tail", "def broken(:", "# 只有注释", "s = 'a # b'"]
+    for _ in range(300):
+        src = "\n".join(rng.choice(pieces) for _i in range(rng.randint(0, 8)))
+        a, b = code_only(src), raw(src)
+        assert a == b and code_only(src) is a
+        assert a.count("\n") == src.count("\n")
+    real = (ROOT / "scripts" / "_source.py").read_text(encoding="utf-8")
+    assert code_only(real) == raw(real) and "纯函数,按源码原文记忆" not in code_only(real)
