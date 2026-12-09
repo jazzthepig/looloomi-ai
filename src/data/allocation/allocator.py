@@ -489,34 +489,42 @@ async def run_once() -> dict[str, Any]:
     returns = {k: v.dropna().sort_index().pct_change() for k, v in navs.items() if v is not None}
     desk_in = await load_desk_inputs()
     returns.update({f"cash:{k}": v.pct_change() for k, v in desk_in["cash"].items() if v is not None and len(v)})
-    decisions, alloc_rows = {}, []
-    prev_w: Optional[dict] = None
-    for d in days:
-        ts = pd.Timestamp(d)
-        core_w = forward_window(core, ts)
-        books = {b.id: {"layer": b.layer, "status": b.status, "caveat": b.caveat,
-                        "evidence": evidence(forward_window(navs.get(b.id), ts), core_w),
-                        "sim": sims.get(b.id), "pod": pod_state(b.id, navs, ts, core_w)}
-                 for b in BOOKS}
-        zero, red, cash = desk_day(d, desk_in, books.get("carry_hl", {}).get("pod"))
-        dec = decide(d, books, ovs, zero=zero, prev=prev_w, red_flag=red, cash=cash)
-        decisions[d] = dec
-        prev_w = dec["weights"]
-        for bid, w in dec["weights"].items():
-            _sim = books.get(bid, {}).get("sim") or {}
-            _ev = dict(books.get(bid, {}).get("evidence") or {})
-            _pod = books.get(bid, {}).get("pod")
-            if _pod:
-                _ev["pod"] = {k: _pod.get(k) for k in ("role", "ruler", "stop_state", "dd", "uw_days")}
-            if bid == CORE:
-                _ev["desk"] = {"zero": zero.get("state"), "zero_source": zero.get("source"), "red_flag": red, "cash": cash}
-            if _sim:
-                _ev["sim"] = {k: _sim.get(k) for k in ("sealed", "pct_vs_random")}
-                _ev["evidence_path"] = "simulated" if (w > 0 and sim_admits(_sim)) else "forward"
-            alloc_rows.append({"d": d.isoformat(), "book": bid, "weight": w, "exposure": dec["exposure"],
-                               "evidence": _ev,
-                               "why": dec["why"] if bid == CORE else None, "code_ref": CODE_REF})
-    nav_rows = nav_path(days, decisions, returns)
+    # 12-09:下面这段是纯 CPU(每天 × 每本账的证据窗口与 pod 状态,pandas),留在事件循环上 ⇒ 每次启动整个进程停 7–10 秒
+    # (`_loop_stall_loop` 12-08 14:24 与 12-09 07:52 两次点到 allocator.py forward_window ← _allocation_loop)。
+    # 同一段代码、同样的入参,放进线程;结果不变。
+    def _decide_all() -> tuple[dict, list]:
+        decisions, alloc_rows = {}, []
+        prev_w: Optional[dict] = None
+        for d in days:
+            ts = pd.Timestamp(d)
+            core_w = forward_window(core, ts)
+            books = {b.id: {"layer": b.layer, "status": b.status, "caveat": b.caveat,
+                            "evidence": evidence(forward_window(navs.get(b.id), ts), core_w),
+                            "sim": sims.get(b.id), "pod": pod_state(b.id, navs, ts, core_w)}
+                     for b in BOOKS}
+            zero, red, cash = desk_day(d, desk_in, books.get("carry_hl", {}).get("pod"))
+            dec = decide(d, books, ovs, zero=zero, prev=prev_w, red_flag=red, cash=cash)
+            decisions[d] = dec
+            prev_w = dec["weights"]
+            for bid, w in dec["weights"].items():
+                _sim = books.get(bid, {}).get("sim") or {}
+                _ev = dict(books.get(bid, {}).get("evidence") or {})
+                _pod = books.get(bid, {}).get("pod")
+                if _pod:
+                    _ev["pod"] = {k: _pod.get(k) for k in ("role", "ruler", "stop_state", "dd", "uw_days")}
+                if bid == CORE:
+                    _ev["desk"] = {"zero": zero.get("state"), "zero_source": zero.get("source"), "red_flag": red, "cash": cash}
+                if _sim:
+                    _ev["sim"] = {k: _sim.get(k) for k in ("sealed", "pct_vs_random")}
+                    _ev["evidence_path"] = "simulated" if (w > 0 and sim_admits(_sim)) else "forward"
+                alloc_rows.append({"d": d.isoformat(), "book": bid, "weight": w, "exposure": dec["exposure"],
+                                   "evidence": _ev,
+                                   "why": dec["why"] if bid == CORE else None, "code_ref": CODE_REF})
+        return decisions, alloc_rows
+
+    import asyncio
+    decisions, alloc_rows = await asyncio.to_thread(_decide_all)
+    nav_rows = await asyncio.to_thread(nav_path, days, decisions, returns)
     # S-489:写之前按严格 JSON 检查一遍 —— 无穷 / NaN 会让 PostgREST 以「Empty or invalid json」拒收整批,
     # 原因被埋在 400 里;在这里拦下来,报出是哪一种。
     import json

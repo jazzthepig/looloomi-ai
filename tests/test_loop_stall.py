@@ -234,3 +234,17 @@ def test_the_app_starts_the_watch_and_reports_both_stalls_and_quiet():
     assert "create_task(_loop_stall_loop())" in handler
     assert "start()" not in handler, (
         "启动钩子里只许起那条 *_loop 任务:启动探针按名字跳过 *_loop(S-161),钩子里直接起线程的话,探针里也会跑")
+
+
+def test_the_allocation_day_loop_is_off_the_event_loop():
+    """12-09:`allocator.run_once` 里「每天 × 每本账」的证据窗口与 pod 状态是纯 CPU(pandas),两次启动各把进程停了 7–10 秒
+    (看门线程点名 allocator.py forward_window ← _allocation_loop)。它必须在线程里跑。"""
+    import ast
+    tree = ast.parse((ROOT / "src/data/allocation/allocator.py").read_text(encoding="utf-8"))
+    run = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "run_once")
+    src = ast.unparse(run)
+    assert "await asyncio.to_thread(_decide_all)" in src and "await asyncio.to_thread(nav_path" in src
+    inner = next(n for n in ast.walk(run) if isinstance(n, ast.FunctionDef) and n.name == "_decide_all")
+    assert "forward_window(" in ast.unparse(inner) and "pod_state(" in ast.unparse(inner), "重的那段在线程函数里"
+    outside = [n for n in run.body if not (isinstance(n, ast.FunctionDef) and n.name == "_decide_all")]
+    assert not any("pod_state(" in ast.unparse(n) for n in outside), "事件循环上不再直接算 pod 状态"
