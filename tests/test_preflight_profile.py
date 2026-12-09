@@ -143,3 +143,79 @@ def test_the_recorder_ignores_this_machine_and_names_everything_else():
     assert "return _real_getaddrinfo(host, *args, **kwargs)" in tail and "return _real_connect(self, address)" in tail, "只记不拦"
     gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
     assert "rm -f _reports/preflight_network_attempts.jsonl" in gate, "每次开跑先清空,否则读到的是上一轮的"
+
+
+def test_the_gate_times_its_own_commands():
+    """S-984:门自己记每条命令的开始时刻。守:① 装在 `cd` 到仓库根之后(否则相对路径落到别处);② 它自己失败不让门失败;
+    ③ 有 EXIT 收尾(否则最后一条命令没有终点);④ 每次开跑先清空;⑤ 记的是命令原文,不只是行号。"""
+    gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+    assert gate.index('cd "$(dirname "$0")/.."') < gate.index("trap '_pf_step \"$LINENO\"' DEBUG"), "trap 必须在 cd 之后"
+    traps = [ln for ln in gate.splitlines() if ln.lstrip().startswith("trap ")]
+    assert len(traps) == 2 and traps[0].endswith("' DEBUG") and traps[1].endswith("' EXIT"), "门里没有别的 trap 会把这两个顶掉"
+    body = gate.split("_pf_step() {", 1)[1].split("\n}", 1)[0]
+    assert "BASH_COMMAND" in body and "2>/dev/null || true" in body and "2>/dev/null || true" in traps[1], "记录写不进去时门照常跑"
+    assert "{ : > _reports/preflight_steps.tsv; } 2>/dev/null || true" in gate
+
+
+def _trap_setup() -> str:
+    gate = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
+    a = gate.index("mkdir -p _reports 2>/dev/null || true")
+    return gate[a:gate.index("' EXIT\n", a) + len("' EXIT\n")]
+
+
+def test_the_trap_really_times_a_script_and_changes_nothing_else(tmp_path):
+    """行为:把门里那几行原样装进一个小脚本(set -euo pipefail、失败后 `|| { …; exit 1; }`、循环、函数、多行命令),
+    ① 输出与退出码和不装 trap 时一模一样;② 每条命令都留下了自己的原文;③ 最后一条是 EXIT;
+    ④ 时刻有小数的 bash(5.x)上,睡 0.5 秒的那一条排第一。macOS 自带的 bash 3.2 只有整数秒,那里只验前三条。"""
+    import subprocess
+
+    from scripts.preflight_profile import steps_from_trace
+    body = ('echo one\nsleep 0.5\nfor i in 1 2; do echo "loop $i"; done\nf() { echo in-f; }\nf\n'
+            'false || {\n  echo handled; }\npython3 -c "import sys; sys.exit(3)" || {\n  echo "✗ step failed"; exit 1; }\necho never\n')
+    plain = "set -euo pipefail\n" + body
+    traced = "set -euo pipefail\n" + _trap_setup() + body
+    r0 = subprocess.run(["bash", "-c", plain, "x"], cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    r1 = subprocess.run(["bash", "-c", traced, "x"], cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert (r1.returncode, r1.stdout, r1.stderr) == (r0.returncode, r0.stdout, r0.stderr)
+    assert r0.returncode == 1 and "handled" in r0.stdout and "✗ step failed" in r0.stdout and "never" not in r0.stdout
+    trace = (tmp_path / "_reports" / "preflight_steps.tsv").read_text(encoding="utf-8")
+    rows = [ln.split("\t") for ln in trace.splitlines()]
+    assert all(len(r) == 3 for r in rows), rows[:3]
+    texts = [r[2] for r in rows]
+    for want in ("echo one", "sleep 0.5", "false", "f"):
+        assert want in texts, (want, texts)
+    assert any(t.startswith("python3 -c") for t in texts) and "echo never" not in texts
+    assert rows[-1][1:] == ["0", "(exit)"], rows[-1]
+    out = steps_from_trace(trace, top=50)
+    assert out["total_s"] >= 0 and out["n_records"] == len(rows)
+    if "." in rows[0][0]:
+        assert out["steps"][0][2] == "sleep 0.5" and 0.4 <= out["steps"][0][0] <= 3.0, out["steps"][:3]
+
+
+def test_property_step_times_partition_the_run():
+    """随机生成一份记录:① 各条命令耗时之和 = 首尾相隔;② 同一条命令多次执行合并、次数对;③ 按秒降序;
+    ④ 坏行不影响结果;⑤ EXIT 那一条不出现在表里;⑥ 行号不参与归并(同一条命令在不同行号下仍是同一条)。"""
+    import random
+
+    from scripts.preflight_profile import steps_from_trace
+    rng = random.Random(984)
+    for _ in range(300):
+        t, rows, want, count = 100.0, [], {}, {}
+        for _i in range(rng.randint(1, 60)):
+            cmd = f"python3 -m tests.test_{rng.randint(1, 12)}"
+            rows.append(f"{t:.3f}\t{rng.randint(1, 2300)}\t{cmd}")
+            if rng.random() < 0.1:
+                rows.append(rng.choice(["garbage", "", "12.0\tx\tcmd"]))
+            dt_ = round(rng.choice([0.0, 0.01, rng.random() * 5, rng.random() * 300]), 3)
+            want[cmd] = want.get(cmd, 0.0) + dt_
+            count[cmd] = count.get(cmd, 0) + 1
+            t += dt_
+        rows.append(f"{t:.3f}\t0\t(exit)")
+        r = steps_from_trace("\n".join(rows), top=1000)
+        assert abs(r["total_s"] - (t - 100.0)) < 0.02
+        assert abs(sum(x[0] for x in r["steps"]) - r["total_s"]) < 0.01 * (len(r["steps"]) + 2)
+        assert [x[0] for x in r["steps"]] == sorted((x[0] for x in r["steps"]), reverse=True)
+        assert {x[2]: x[1] for x in r["steps"]} == count and "(exit)" not in {x[2] for x in r["steps"]}
+        for sec, _n, text in r["steps"]:
+            assert abs(sec - want[text]) < 0.02
+

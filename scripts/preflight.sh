@@ -17,6 +17,21 @@ set -euo pipefail
 echo "  · preflight 运行于 $(python3 -V 2>&1) @ $(uname -s)-$(uname -m)"
 cd "$(dirname "$0")/.."
 
+# ── S-984:门自己记每条命令从第几秒开始 ─────────────────────────────────────
+# 12-09 之前没有人知道这 2,300 行里时间花在哪;量一次要专门写脚本、找一台空闲的机器跑二十分钟。
+# DEBUG trap 在每条命令开始前往 _reports/preflight_steps.tsv 记一行「时刻<TAB>行号<TAB>命令原文(前 160 字)」;EXIT 记收尾。
+# 记原文而不是只记行号:macOS 自带的 bash 3.2 在 `bash -c` 下报的行号比实际小 1(第一版因此把时间记到了注释行上)。
+# 那个 bash 也没有 EPOCHREALTIME,时刻退回整数秒 —— 单条命令不到一秒的读出来是 0 或 1,合计是对的。
+# 读:python3 scripts/preflight_profile.py --steps。只追加一个不进仓的文件;写不进去也不影响门。
+mkdir -p _reports 2>/dev/null || true
+{ : > _reports/preflight_steps.tsv; } 2>/dev/null || true
+_pf_step() {
+  local c=${BASH_COMMAND//$'\n'/ }
+  { printf '%s\t%s\t%s\n' "${EPOCHREALTIME:-$SECONDS}" "$1" "${c:0:160}" >> _reports/preflight_steps.tsv; } 2>/dev/null || true
+}
+trap '_pf_step "$LINENO"' DEBUG
+trap '{ printf "%s\t0\t(exit)\n" "${EPOCHREALTIME:-$SECONDS}" >> _reports/preflight_steps.tsv; } 2>/dev/null || true' EXIT
+
 # The boot probe must not run the app's daily work (S-161). Booting the app fires
 # 30 background loops into Moralis, CoinGecko Pro, Binance and the paper books —
 # instant with no network egress, a full daily cycle on a laptop with internet,

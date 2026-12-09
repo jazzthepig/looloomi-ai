@@ -14,6 +14,7 @@
     python3 scripts/preflight_profile.py --parse x.tsv    # 只重读一份已有的 TSV
     python3 scripts/preflight_profile.py --junit          # 读门自己落的 _reports/preflight_big_pytest.xml:最慢的测试、按文件合计
     python3 scripts/preflight_profile.py --network        # 读 _reports/preflight_network_attempts.jsonl:门里哪个测试在往外打
+    python3 scripts/preflight_profile.py --steps          # 读门自己记的 _reports/preflight_steps.tsv:每条命令花了多久
 
 只读、不推送。preflight 自己会改的生成物(棘轮基线等)它照样会改 —— 在自己的 worktree 里跑。
 """
@@ -77,6 +78,32 @@ def slowest_from_junit(xml_text: str, top: int = 25) -> dict:
 
 
 NETWORK = "_reports/preflight_network_attempts.jsonl"
+STEPS = "_reports/preflight_steps.tsv"
+
+
+def steps_from_trace(trace: str, top: int = 40) -> dict:
+    """纯函数。门的 DEBUG trap 记下的「时刻<TAB>行号<TAB>命令原文」→ 每条命令合计花了多久。
+
+    一条记录 = 那条命令**开始**的时刻,它花的时间 = 下一条记录的时刻 − 它的时刻;最后一条(EXIT,行号 0)只当终点。
+    同一条命令被执行多次(循环)合并。返回 {"total_s", "n_records", "steps": [(秒, 次数, 命令原文)]},按秒降序。
+    坏行跳过;时刻倒退(不该发生)按 0 算,不让合计变负。按原文归并而不按行号:行号在 bash 3.2 的 `bash -c` 下差一行。"""
+    recs = []
+    for row in trace.splitlines():
+        parts = row.split("\t", 2)
+        try:
+            recs.append((float(parts[0]), int(parts[1]), parts[2].strip() if len(parts) > 2 else f"L{int(parts[1])}"))
+        except (ValueError, IndexError):
+            continue
+    per: dict[str, list] = {}
+    for (t0, ln, text), (t1, _ln, _text) in zip(recs, recs[1:]):
+        if ln <= 0:
+            continue
+        d = per.setdefault(text, [0.0, 0])
+        d[0] += max(0.0, t1 - t0)
+        d[1] += 1
+    steps = sorted(((round(sec, 2), n, text) for text, (sec, n) in per.items()), key=lambda r: (-r[0], r[2]))
+    total = (recs[-1][0] - recs[0][0]) if len(recs) >= 2 else 0.0
+    return {"total_s": round(max(0.0, total), 2), "n_records": len(recs), "steps": steps[:top]}
 
 
 def network_attempts(text: str) -> dict:
@@ -139,7 +166,18 @@ def main(argv=None) -> int:
     ap.add_argument("--durations", type=int, default=0)
     ap.add_argument("--junit", nargs="?", const=JUNIT)
     ap.add_argument("--network", nargs="?", const=NETWORK)
+    ap.add_argument("--steps", nargs="?", const=STEPS)
     a = ap.parse_args(argv)
+    if a.steps:
+        f = Path(a.steps) if Path(a.steps).is_absolute() else ROOT / a.steps
+        r = steps_from_trace(f.read_text(encoding="utf-8"), a.top)
+        print(f"{f.name}(写于 {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(f.stat().st_mtime))} UTC):"
+              f"{r['n_records']} 条记录,首尾相隔 {r['total_s']:.0f} 秒")
+        acc = 0.0
+        for sec, n, text in r["steps"]:
+            acc += sec
+            print(f"  {sec:8.1f}  {100 * acc / r['total_s'] if r['total_s'] else 0:5.1f}%  {'×' + str(n) + ' ' if n > 1 else ''}{text[:120]}")
+        return 0
     if a.network:
         f = Path(a.network) if Path(a.network).is_absolute() else ROOT / a.network
         if not f.exists():
