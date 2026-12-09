@@ -386,8 +386,9 @@ def cell_offsets(P: int, U: str, W: str, closes: dict[str, dict[str, float]], mc
         "by_offset": per_off,
     }
     if regime is not None:
-        # regime 档按**不同日期**统计,不按 pooled 窗口:30 个偏移互相重叠,
-        # pooled 会把靠后的日期重复计入(最多 30 次)⇒ 档内均值被后段加权。
+        # regime 档按**不同日期**统计,不按 pooled 窗口。各偏移取的日期互不相交
+        # (P30 每个起点偏移占一个 mod 30 的余数类、P7 占一个星期几)⇒ pooled 的每个日期
+        # 只出现一次(n_windows = n_distinct_days:1408 / 1407),不存在「同一日期最多计 30 次」。
         # 每个日期取一次(同一日期在各偏移上的格值相同 —— 偏移只决定取哪些日期)。
         by_day: dict[pd.Timestamp, float] = {}
         for d, v in pooled:

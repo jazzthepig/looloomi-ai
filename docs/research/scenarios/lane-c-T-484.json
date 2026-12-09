@@ -1,20 +1,20 @@
 {
   "author": "lane-c",
   "entries": [
-    {"id": "T-484-2", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 拥挤那一侧的资金费(因),机器可结",
-     "statement": "到 2027-03-04，state_daily 的 funding_7d_ann（面板年化 7 日资金费）仍为正 —— 即拥挤那一侧仍在付钱，拥挤没有出清",
-     "variable": "state:funding_7d_ann", "op": "gt", "lo": 0.0, "prob": 0.55, "horizon_d": "2027-03-04"},
-
-    {"id": "T-484-3", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 大盘状态（拥挤信号的前置条件）",
-     "statement": "到 2027-01-15，state_daily 的 dist_200 仍在 0.5 以上（大盘没有落到自身 200 日线的下半区）",
-     "variable": "state:dist_200", "op": "gt", "lo": 0.5, "prob": 0.55, "horizon_d": "2027-01-15"},
-
-    {"id": "T-484-5", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— −资金费在已发布段的符号（12-09 新增）",
+    {"id": "T-484-5", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— −资金费在已发布段的符号（人工结）",
      "statement": "到 2027-03-04，selection_board_daily 里 −资金费（拥挤）那一来源的已发布段 spread_mean 仍为负 —— 即拥挤那一档在已发布段跑输不拥挤那一档",
      "variable": "manual", "op": "lt", "hi": 0.0, "prob": 0.5, "horizon_d": "2027-03-04"},
 
-    {"id": "T-484-6", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 拥挤信号的两端之一（BTC）,机器可结",
+    {"id": "T-484-6", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 拥挤信号的两端之一（BTC），机器可结",
      "statement": "到 2027-03-04，BTC 日收盘仍在 60000 美元以下（12-08 收 47328；这一轮回撤没有在三个月内被完全收复）",
-     "variable": "close:BTC", "op": "lt", "hi": 60000.0, "prob": 0.58, "horizon_d": "2027-03-04"}
+     "variable": "close:BTC", "op": "lt", "hi": 60000.0, "prob": 0.58, "horizon_d": "2027-03-04"},
+
+    {"id": "T-484-7", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 面板回到自身 200 日线之上（机器可结；替掉登记错误的 T-484-3：dist_200 是比例不是分位，> 0.5 只占 51/1438 天，原前提不成立）",
+     "statement": "到 2027-01-15，state_daily 的 dist_200 回到 0 以上（面板站回自身 200 日线之上）",
+     "variable": "state:dist_200", "op": "gt", "lo": 0.0, "prob": 0.55, "horizon_d": "2027-01-15"},
+
+    {"id": "T-484-8", "scenario": "T-484 资金费拥挤倾斜两把尺对齐 —— 面板年化 7 日资金费为正（机器可结；替掉 T-484-2 的「仍为正」：funding_7d_ann 只有 2026-09-09 起 91 天有值，其中 81 天为正）",
+     "statement": "到 2027-03-04，state_daily 的 funding_7d_ann（面板年化 7 日资金费）为正 —— 即那天拥挤那一侧在付钱",
+     "variable": "state:funding_7d_ann", "op": "gt", "lo": 0.0, "prob": 0.80, "horizon_d": "2027-03-04"}
   ]
 }
