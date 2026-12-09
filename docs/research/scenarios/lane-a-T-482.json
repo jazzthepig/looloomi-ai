@@ -18,10 +18,10 @@
       "statement": "APT 的日收盘价在 2027-01-31 低于 2026-08-03 的收盘 0.575",
       "variable": "close:APT",
       "op": "lt",
-      "lo": 0.575,
+      "hi": 0.575,
       "prob": 0.55,
       "horizon_d": "2027-01-31",
-      "note": "结算日与 T-482-1 不同(不是互补对);同一个 8 月初价位、两条方向相反的读数,合起来给出 APT 相对 8 月初的漂移。"
+      "note": "结算日与 T-482-1 不同(不是互补对);同一个 8 月初价位、两条方向相反的读数,合起来给出 APT 相对 8 月初的漂移。op=lt 的阈值走 hi(台账口径:lt 是 x < hi),原文件误填成 lo。"
     },
     {
       "id": "T-482-3",
@@ -39,18 +39,24 @@
       "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
       "statement": "2027-01-15 读 cause_snapshots_daily 时,forward_supply_risk ≥ 0.5 的名单里仍然有 APT 与 ONDO",
       "variable": "manual",
+      "op": "between",
+      "lo": 1,
+      "hi": 1,
       "prob": 0.75,
       "horizon_d": "2027-01-15",
-      "note": "人工结算:解锁日程在未来 ⇒ 名单大概率不变;2026-07-15 → 2026-12-08 的 138 天里这组名单一次都没变过(实测)。"
+      "note": "人工结算:观测值 observed=1 表示命题成立(APT 与 ONDO 都还在名单里),observed=0 表示不成立;台账按登记时的 op/lo/hi 判,不按结算人的说法。解锁日程在未来 ⇒ 名单大概率不变;2026-07-15 → 2026-12-08 的 138 天里这组名单一次都没变过(实测)。"
     },
     {
       "id": "T-482-5",
       "scenario": "T-482 未来供给压顶(forward_supply_risk ≥ 0.5)低配",
       "statement": "2027-01-15 读 cause_snapshots_daily 时,HYPE 已不在 forward_supply_risk ≥ 0.5 的名单里",
       "variable": "manual",
+      "op": "between",
+      "lo": 1,
+      "hi": 1,
       "prob": 0.35,
       "horizon_d": "2027-01-15",
-      "note": "人工结算:HYPE 是唯一反向的高压顶名(回购抵消解锁,forward_supply_risk = 1.0);回购继续压 float 就继续在名单里,解锁过去就掉出来。"
+      "note": "人工结算:观测值 observed=1 表示命题成立(HYPE 已掉出名单),observed=0 表示 HYPE 还在名单里;台账按登记时的 op/lo/hi 判。HYPE 是唯一反向的高压顶名(回购抵消解锁,forward_supply_risk = 1.0);回购继续压 float 就继续在名单里,解锁过去就掉出来。"
     }
   ]
 }
