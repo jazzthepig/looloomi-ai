@@ -101,6 +101,8 @@ LOO_MIN_PCT = 0.90                       # 剔除任一单名后仍要 ≥ 0.90
 MAIN_MIN_PCT = 0.95                      # 主判据
 REGIME_SPLIT = "2025-05-03"              # regime_daily 的起点;之前用 cis_rebuild_daily.regime
 JUMP_THR = 0.20                          # 隐含流通量单日跳变 > 20% ⇒ 多半是数据源改口径
+SRC_ALL = ("binance_hist", "coingecko", "coingecko_pro_ohlc", "hyperliquid")
+ELIG_WIN = 7                             # Seth 12-09 ①:到 d 为止连续 7 个日历日都有价才算可持有
 
 TABLES = ["cause_snapshots_daily", "cis_standard_outcomes", "regime_daily",
           "coin_supply_daily", "asset_mcap_daily", "ohlcv_daily_canonical"]
@@ -205,19 +207,10 @@ def load_data(url: str, key: str) -> dict:
     for r in outcomes:
         uni.setdefault(r["d"], set()).add(r["symbol"])
     uni_from_outcomes = {d: set(v) for d, v in uni.items()}
-    official_by_day: dict[str, set[str]] = {}
-    for r in official:
-        official_by_day.setdefault(r["d"], set()).add(r["symbol"])
-    # 11-07 之后官方表接上;重叠日只做一致性核对
-    overlap = {d: (uni_from_outcomes[d], official_by_day[d]) for d in official_by_day
-               if d in uni_from_outcomes}
-    for d, syms in official_by_day.items():
-        if d > OUTCOMES_LAST:
-            uni.setdefault(d, set()).update(syms)
 
-    syms = sorted({s for v in uni.values() for s in v})
-    # 官方表接 11-07 之后的宇宙:先探 OUTCOMES_LAST 当日的 asset_class 取值(以 outcomes 的
-    # crypto 名单为锚),再用 in.(...) 读全段 —— 旧写法 asset_class=eq.Crypto 查不到(返回空)。
+    # 官方表(cis_official_daily)只有 2026-10-10 起;11-08 之后的宇宙靠它接上。
+    # asset_class 是**资产类别**(L1 / DeFi / RWA / …),不是加密身份 ⇒ 旧写法 eq.Crypto 返回空。
+    # 口径:先用 11-07 的加密名单反查它们各自的 asset_class,再用 in.(…) 读 11-07 起的全段。
     anchor = set(uni_from_outcomes.get(OUTCOMES_LAST, []))
     probe = cached("official_probe", lambda: fetch_paged(
         url, key, "cis_official_daily",
@@ -226,26 +219,68 @@ def load_data(url: str, key: str) -> dict:
                               if r.get("symbol") in anchor and r.get("asset_class")})
     official = cached("official_cls", lambda: fetch_paged(
         url, key, "cis_official_daily",
-        {"select": "d,symbol", "asset_class": "in.(" + ",".join(crypto_classes) + ")",
-         "d": "gte.2026-08-01"}, "d.asc,symbol.asc")) if crypto_classes else []
-    ohlcv = cached("ohlcv", lambda: fetch_paged(
+        {"select": "d,symbol,asset_class", "asset_class": "in.(" + ",".join(crypto_classes) + ")",
+         "d": f"gte.{OUTCOMES_LAST}"}, "d.asc,symbol.asc")) if crypto_classes else []
+    official_by_day: dict[str, set[str]] = {}
+    for r in official:
+        official_by_day.setdefault(r["d"], set()).add(r["symbol"])
+    # 重叠日只做一致性核对(outcomes vs 官方表)
+    overlap = {d: (uni_from_outcomes[d], official_by_day[d]) for d in official_by_day
+               if d in uni_from_outcomes}
+    for d, syms_off in official_by_day.items():
+        if d > OUTCOMES_LAST:
+            uni.setdefault(d, set()).update(syms_off)
+
+    syms = sorted({s for v in uni.values() for s in v})
+    # 价格:每个名字只用**一条**序列(Seth 12-09 ②)
+    #   有 binance_hist ⇒ 用 binance_hist(同日戳);没有的(HYPE / SKY)⇒ 只用 asset_mcap_daily.price。
+    #   `coingecko` 源晚一天(接缝)⇒ 一律不作价,只在接缝证据里读。
+    ohlcv = cached("ohlcv_src", lambda: fetch_paged(
         url, key, "ohlcv_daily_canonical",
-        {"select": "trade_date,symbol,close", "asset_class": "eq.Crypto",
-         "source": "eq.binance_hist", "symbol": "in.(" + ",".join(syms) + ")",
-         "trade_date": f"gte.{PROXY_FROM}"}, "trade_date.asc,symbol.asc"))
-    mcap = cached("mcap", lambda: fetch_paged(
+        {"select": "trade_date,symbol,close,source", "source": "in.(" + ",".join(SRC_ALL) + ")",
+         "symbol": "in.(" + ",".join(syms) + ")",
+         "trade_date": f"gte.{PROXY_FROM}"}, "trade_date.asc,symbol.asc,source.asc"))
+    mcap = cached("mcap_v2", lambda: fetch_paged(
         url, key, "asset_mcap_daily",
         {"select": "d,symbol,price,mcap", "symbol": "in.(" + ",".join(syms) + ")",
          "d": f"gte.{PROXY_FROM}"}, "symbol.asc,d.asc"))
 
-    px = pd.DataFrame([(r["trade_date"], r["symbol"], r["close"]) for r in ohlcv],
-                      columns=["d", "symbol", "close"])
-    if len(px):
-        px = px.pivot_table(index="d", columns="symbol", values="close", aggfunc="last")
-        px.index = pd.to_datetime(px.index)
-        px = px.sort_index()
+    df_px = pd.DataFrame([(r["trade_date"], r["symbol"], r.get("source"), r.get("close"))
+                          for r in ohlcv], columns=["d", "symbol", "source", "close"])
+    if len(df_px):
+        df_px["close"] = pd.to_numeric(df_px["close"], errors="coerce")
+    frames: dict[str, pd.DataFrame] = {}
+    for src in SRC_ALL:
+        sub = df_px[df_px["source"] == src] if len(df_px) else df_px
+        if len(sub) == 0:
+            continue
+        p = sub.pivot_table(index="d", columns="symbol", values="close", aggfunc="last")
+        p.index = pd.to_datetime(p.index)
+        frames[src] = p.sort_index()
+
+    mcap_px = pd.DataFrame([(r["d"], r["symbol"], float(r["price"])) for r in mcap
+                            if r.get("price")], columns=["d", "symbol", "price"])
+    if len(mcap_px):
+        mcap_px = mcap_px.pivot_table(index="d", columns="symbol", values="price", aggfunc="last")
+        mcap_px.index = pd.to_datetime(mcap_px.index)
+        mcap_px = mcap_px.sort_index()
     else:
-        px = pd.DataFrame()
+        mcap_px = pd.DataFrame()
+
+    # 逐名选**一条**序列(不拼接 —— 拼接会在接缝处造假跳变)
+    price_source: dict[str, str] = {}
+    ser_map: dict[str, pd.Series] = {}
+    cand = sorted(set(df_px["symbol"]) | set(mcap_px.columns)) if len(df_px) or len(mcap_px) else []
+    for s in cand:
+        if "binance_hist" in frames and s in frames["binance_hist"].columns:
+            ser, src = frames["binance_hist"][s], "binance_hist"
+        elif s in mcap_px.columns:
+            ser, src = mcap_px[s], "asset_mcap_daily.price"
+        else:
+            continue
+        price_source[s] = src
+        ser_map[s] = ser
+    px = pd.concat(ser_map, axis=1).sort_index() if ser_map else pd.DataFrame()
 
     supply = pd.DataFrame([(r["d"], r["symbol"], r["mcap"] / r["price"]) for r in mcap
                            if r.get("mcap") and r.get("price")],
@@ -266,6 +301,7 @@ def load_data(url: str, key: str) -> dict:
                               "only_outcomes": sorted(a - b), "only_official": sorted(b - a)}
                           for d, (a, b) in overlap.items()},
         "px": px, "supply": supply,
+        "px_by_src": frames, "mcap_px": mcap_px, "price_source": price_source,
         "n_px_rows": len(ohlcv), "n_mcap_rows": len(mcap),
     }
 
@@ -292,18 +328,90 @@ def universe_prev(universe: dict[str, list[str]], dates_sorted: list[str], d: st
     return universe.get(dates_sorted[i], [])
 
 
+def build_eligible(px: pd.DataFrame, win: int = ELIG_WIN) -> tuple[pd.DataFrame, dict]:
+    """按时点可持有(Seth 12-09 ①):到 d 为止**连续 win 个日历日都有价**。
+    返回 (日期 × 名字 的布尔表, 每个名字的首个可持有日)。"""
+    if len(px) == 0:
+        return pd.DataFrame(), {}
+    cal = pd.date_range(px.index.min(), px.index.max(), freq="D")
+    p = px.reindex(cal)
+    has = p.notna()
+    cnt = has.astype(int)
+    for k in range(1, win):
+        cnt = cnt.add(has.shift(k, fill_value=False).astype(int), fill_value=0)
+    elig = cnt >= win
+    first = {}
+    for s in elig.columns:
+        ok = elig.index[elig[s].to_numpy(dtype=bool)]
+        first[s] = str(ok[0].date()) if len(ok) else None
+    return elig, first
+
+
 def build_mcap_prev(px: pd.DataFrame, universe: dict[str, list[str]],
-                    dates_sorted: list[str]) -> pd.DataFrame:
-    """把「d−1 的宇宙」写成 1.0 / NaN 的伪市值表 —— capped_weights(α=1, cap=1.0) 读出等权。"""
+                    dates_sorted: list[str],
+                    elig: pd.DataFrame | None = None) -> pd.DataFrame:
+    """把「d−1 的宇宙 ∩ 当日可持有」写成 1.0 / NaN 的伪市值表 ——
+    capped_weights(α=1, cap=1.0) 读出等权。底仓与倾斜账本用同一份可持有名单。"""
     mc = pd.DataFrame(np.nan, index=px.index, columns=px.columns)
     for d in px.index:
         prev = set(universe_prev(universe, dates_sorted, d.strftime("%Y-%m-%d")))
         if not prev:
             continue
+        if elig is not None and len(elig):
+            e = set(elig.columns[elig.loc[d].to_numpy(dtype=bool)]) if d in elig.index else set()
+        else:
+            e = set(px.columns)
         for s in px.columns:
-            if s in prev:
+            if s in prev and s in e:
                 mc.loc[d, s] = 1.0
     return mc
+
+
+def seam_evidence(frames: dict, mcap_px: pd.DataFrame, only: set[str] | None = None) -> dict:
+    """接缝证据:① 每个源 vs `asset_mcap_daily.price`(同日戳的标尺)的逐日相对差;
+    ② 「朴素拼接」(把各源按日期顺序拼起来)的日收益 vs 标尺的日收益 ⇒ 假跳变。"""
+    out: dict = {"src_vs_mcap": {}, "naive_splice": {}}
+    if len(mcap_px) == 0:
+        return out
+    for src, f in frames.items():
+        for s in f.columns:
+            if s not in mcap_px.columns:
+                continue
+            if only is not None and s not in only:
+                continue
+            j = pd.concat([f[s].rename("a"), mcap_px[s].rename("b")], axis=1).dropna()
+            if len(j) < 5:
+                continue
+            rel = (j["a"] / j["b"] - 1.0).abs()
+            out["src_vs_mcap"][f"{s}|{src}"] = {
+                "n": int(len(j)), "max_abs_rel": float(rel.max()),
+                "median_abs_rel": float(rel.median()),
+                "share_lt_0.1pct": float((rel < 0.001).mean())}
+    for s in sorted(mcap_px.columns):
+        if s not in mcap_px or len(mcap_px) == 0:
+            continue
+        if only is not None and s not in only:
+            continue
+        parts = []
+        for src in SRC_ALL:
+            if src in frames and s in frames[src].columns:
+                parts.append(frames[src][s].dropna())
+        if len(parts) < 2:
+            continue
+        ser = pd.concat(parts).sort_index()
+        ser = ser[~ser.index.duplicated(keep="last")]
+        canon = mcap_px[s].reindex(ser.index)
+        chg, cchg = ser.pct_change(), canon.pct_change()
+        rows = []
+        for t in ser.index:
+            a, b = chg.get(t), cchg.get(t)
+            if a is None or b is None or pd.isna(a) or pd.isna(b):
+                continue
+            rows.append({"d": str(t.date()), "splice_pct": float(a), "canonical_pct": float(b),
+                         "gap_pp": float(a - b)})
+        rows.sort(key=lambda r: -abs(r["gap_pp"]))
+        out["naive_splice"][s] = {"n": len(rows), "worst": rows[:6]}
+    return out
 
 
 def core_orders(px: pd.DataFrame, mc: pd.DataFrame, days: list[pd.Timestamp],
@@ -493,6 +601,26 @@ def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, s
     if not days:
         return {"window": list(window), "error": "窗口内没有价格"}
     core = core_orders(px, mc, days, start_ts)
+    # 账本断言(Seth 12-09 ①):每个调仓日,账本名数 == 可持有宇宙名数(底仓与倾斜同一份名单)
+    elig = data.get("elig")
+    high_all = set(data.get("high_names_all") or [])
+    ledger = []
+    for d in sorted(core):
+        prev = set(universe_prev(universe, uni_dates, d.strftime("%Y-%m-%d")))
+        if elig is not None and len(elig) and d in elig.index:
+            e = set(elig.columns[elig.loc[d].to_numpy(dtype=bool)])
+        else:
+            e = set(px.columns)
+        expect = prev & e
+        got = set(core[d])
+        ledger.append({"d": d.strftime("%Y-%m-%d"), "n_book": len(got),
+                       "n_universe_prev": len(prev), "n_eligible": len(e),
+                       "excluded": sorted(prev - expect),
+                       "high_missing": sorted(high_all - got),
+                       "ok": got == expect})
+    bad = [r for r in ledger if not r["ok"]]
+    if bad:
+        raise AssertionError(f"账本名数与可持有宇宙不符:{bad[:3]}")
 
     # 信号:再平衡日 d 用 d−1 的快照(生产口径:lag 1)
     signal: dict[pd.Timestamp, dict[str, float]] = {}
@@ -540,6 +668,8 @@ def book_layer(data: dict, px: pd.DataFrame, mc: pd.DataFrame, high: dict[str, s
         "literal_half_maxdd": max_dd(literal_rows),
         "multiplier": mult,
         "regime_split": regime_split(book_rows, base_rows, reg_of),
+        "ledger": ledger, "ledger_ok": not bad,
+        "n_book_names_mean": float(np.mean([r["n_book"] for r in ledger])) if ledger else None,
         "regime_source": data.get("regime_src"),
         "regime_detail": data.get("regime_detail"),
         "n_universe_mean": float(np.mean([len(universe.get(d.strftime("%Y-%m-%d"), []))
@@ -680,7 +810,10 @@ def cmd_run() -> None:
     high, low, snap_dates = snapshot_high(data["cause"])
     universe = data["universe"]
     uni_dates = sorted(universe)
-    mc = build_mcap_prev(px, universe, uni_dates)
+    elig, first_holdable = build_eligible(px)
+    data["elig"] = elig
+    data["high_names_all"] = sorted({s for v in high.values() for s in v})
+    mc = build_mcap_prev(px, universe, uni_dates, elig)
     # ② regime 两段(regime_daily ≥ 2025-05-03 / cis_rebuild_daily.regime 之前)
     rmap, rsrc, rdet = regime_map(data)
     data["regime_map"], data["regime_src"], data["regime_detail"] = rmap, rsrc, rdet
@@ -699,6 +832,15 @@ def cmd_run() -> None:
         "snapshot_dates": len(snap_dates),
         "overlap_check": {d: v for d, v in list(data["overlap_check"].items())[:6]},
         "high_names": sorted({s for v in high.values() for s in v}),
+        "price_source": data["price_source"],
+        "first_holdable_day": first_holdable,
+        "eligible_rule": f"到 d 为止连续 {ELIG_WIN} 个日历日都有价(Seth 12-09 ①)",
+        "seam": seam_evidence(data["px_by_src"], data["mcap_px"],
+                              only=set(data["high_names_all"]) |
+                              {s for s, v in data["price_source"].items()
+                               if v == "asset_mcap_daily.price"}),
+        "official_overlap": data["overlap_check"],
+        "crypto_classes": data["crypto_classes"],
         "supply_rows": int(data["n_mcap_rows"]),
         "regime_source": rsrc, "regime_detail": rdet,
         "judgement": {"main_min_pct": MAIN_MIN_PCT, "loo_min_pct": LOO_MIN_PCT,
@@ -718,6 +860,15 @@ def cmd_run() -> None:
         loo[s] = book_layer(data, px, mc, h2, snap_dates, MAIN, f"loo_{s}", n_null=N_NULL,
                             seed=SEED + 7)
     res["leave_one_out"] = loo
+
+    # 敏感性(Seth 12-09 ②):剔除 HYPE —— 唯一没有 binance_hist 的高压顶名(接缝风险最大)
+    if any("HYPE" in v for v in data["universe"].values()):
+        d2 = dict(data)
+        d2["universe"] = {d: [s for s in v if s != "HYPE"] for d, v in data["universe"].items()}
+        mc2 = build_mcap_prev(px, d2["universe"], uni_dates, elig)
+        res["sensitivity_drop_HYPE"] = book_layer(d2, px, mc2, high, snap_dates, MAIN,
+                                                  "no_hype", n_null=N_NULL, seed=SEED)
+        res["sensitivity_drop_HYPE"]["note"] = "宇宙里整名剔除 HYPE(底仓与倾斜同时少一个名字)"
 
     # ④ 代理(更长窗口;按卡不可执行的原文口径单列)
     #    口径(Seth 12-08 22:40 ①):隐含流通量(mcap÷close,只用 d−1 及以前)的 30 日增速
@@ -769,6 +920,8 @@ def cmd_run() -> None:
         "main_ok": bool(main_ok), "loo_ok": bool(loo_ok),
         "verdict": "有挑的信息" if (main_ok and loo_ok) else "没有",
         "rule": f"主窗口({MAIN[0]}→{MAIN[1]})分位 ≥ {MAIN_MIN_PCT} 且剔除任一单名后仍 ≥ {LOO_MIN_PCT}",
+        "drop_hype_pct": res.get("sensitivity_drop_HYPE", {}).get("null", {}).get("pct"),
+        "drop_hype_excess": res.get("sensitivity_drop_HYPE", {}).get("excess"),
     }
     pc = res.get("proxy", {})
     pcc = res.get("proxy_clean", {})
@@ -810,6 +963,16 @@ def cmd_merge() -> None:
         "regime_detail": res.get("meta", {}).get("regime_detail"),
         "verdict": res.get("verdict"),
         "coin_supply": res.get("coin_supply_coverage"),
+        "price_source": res.get("meta", {}).get("price_source"),
+        "first_holdable_day": res.get("meta", {}).get("first_holdable_day"),
+        "official_overlap": res.get("meta", {}).get("official_overlap"),
+        "ledger_main": tm.get("ledger"),
+        "seam": res.get("meta", {}).get("seam"),
+        "drop_hype": {k: res.get("sensitivity_drop_HYPE", {}).get(k) for k in
+                      ("base_total", "book_total", "excess", "book_maxdd")} |
+                     {"pct": res.get("sensitivity_drop_HYPE", {}).get("null", {}).get("pct"),
+                      "production_pct": res.get("sensitivity_drop_HYPE", {})
+                      .get("null", {}).get("production_pct")},
     }, ensure_ascii=False, indent=1))
 
 
