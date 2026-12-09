@@ -138,6 +138,7 @@
     "sec_company",
     "sec_facts",
     "sec_public_float",
+    "selection_board_daily",
     "selection_null_weekly",
     "sharpe_mindshare_snap",
     "sharpe_narrative_mindshare",
@@ -1104,6 +1105,22 @@
       "kind",
       "sent",
       "text"
+    ],
+    "selection_board_daily": [
+      "code_ref",
+      "d",
+      "first_d",
+      "kind",
+      "last_d",
+      "n_days",
+      "n_obs",
+      "null_p50",
+      "null_p95",
+      "null_pct",
+      "pos_share",
+      "source",
+      "spread_mean",
+      "window"
     ]
   },
   "rpc_functions": [

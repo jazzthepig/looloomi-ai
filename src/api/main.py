@@ -3317,6 +3317,31 @@ async def _start_state_shift_loop():
     print("[STATE-SHIFT] ✅ state shifts (S-974) scheduled (hourly check)")
 
 
+async def _selection_board_loop():
+    """② 的挑选力看板(`src/data/evaluation/selection_board.py`,S-977 → 常设):每个信号来源对同日等权加密面板的 30 天超额
+    + 固定置换本底分位,每 6 小时重算当天那一行(幂等 upsert;本底在线程里算)。只描述,不进敞口,不对外。
+    判活:`select source, "window", n_days, spread_mean, null_pct from selection_board_daily where d = current_date`。"""
+    await _asyncio.sleep(_boot_delay(11160))
+    while True:
+        try:
+            from src.data.evaluation.selection_board import run_once as _sb_run
+            r = await _sb_run()
+            print(f"[SELECTION-BOARD] {str(r.get('why'))[:200]}")
+            await _iteration_result("_selection_board_loop", r)
+            await _beat("_selection_board_loop", **_beat_of(r), detail={"written": r.get("written"), "resolved_days": r.get("resolved_days")})
+        except Exception as _e:
+            print(f"[SELECTION-BOARD] ⚠️  pass FAILED: {_e}")
+            await _beat("_selection_board_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_selection_board_loop", _e)
+        await _asyncio.sleep(6 * 3600)
+
+
+@app.on_event("startup")
+async def _start_selection_board_loop():
+    _asyncio.create_task(_selection_board_loop())
+    print("[SELECTION-BOARD] ✅ selection board (S-977) scheduled (6-hourly)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))
