@@ -141,9 +141,12 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     from src.data.style.header import _read_all
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     d = (now.date() - dt.timedelta(days=1)).isoformat()
-    have = await _read_all(TABLE, {"select": "d,code_ref", "d": f"eq.{d}", "limit": "1"})
-    if have and (have[0].get("code_ref") or "") == CODE_REF:
-        return {"ok": True, "status": "already_done", "why": f"{d} 已写"}
+    have = await _read_all(TABLE, {"select": "d,code_ref,n_components", "d": f"eq.{d}", "limit": "1"})
+    # 12-08:原来「那天有一行、版本对」就算写完 —— 而 00:13 UTC 第一次跑时只有联储流动性那一个分量到了,
+    # 12-07 那行就以 1 / 9 个分量定格了 23 小时(到下一天的重算才补齐);state_map 因此等一整天,/zero 的周期读数是空的。
+    # 现在分量不够 MIN_COMPONENTS 的不算写完,每小时重算到齐为止。
+    if have and (have[0].get("code_ref") or "") == CODE_REF and int(have[0].get("n_components") or 0) >= MIN_COMPONENTS:
+        return {"ok": True, "status": "already_done", "why": f"{d} 已写({have[0].get('n_components')} 个分量)"}
     feats = ",".join(STATE_FEATURES.values())
     state = await _read_all("state_daily", {"select": "d,feature,value", "entity": "eq.panel", "feature": f"in.({feats})", "order": "d.asc,feature.asc"})
     macro = await _read_all("macro_daily", {"select": "d,value", "series": "eq.fed_net_liquidity", "order": "d.asc"})

@@ -95,3 +95,36 @@ def test_run_once_recomputes_when_code_ref_changed_and_never_writes_past_d(monke
     r = asyncio.run(cv.run_once(dt.datetime(2020, 2, 5, 9, 0, tzinfo=dt.timezone.utc)))
     assert r["ok"] and r["d"] == "2020-02-04" and max(x["d"] for x in up[cv.TABLE]) == "2020-02-04"
     assert all(x["code_ref"] == cv.CODE_REF for x in up[cv.TABLE])
+
+
+def test_a_row_written_before_its_components_landed_is_recomputed(monkeypatch):
+    """12-08:00:13 UTC 只到了联储流动性一个分量,12-07 那行以 1 / 9 定格了 23 小时。分量不够的行不算写完。"""
+    import asyncio
+    import src.api.store as store
+    import src.data.style.header as hdr
+    up = {}
+    state, macro = _synth(400)
+
+    async def read_all(t, params):
+        if t == cv.TABLE:
+            return [{"d": "2020-02-04", "code_ref": cv.CODE_REF, "n_components": 1}]
+        if t == "state_daily":
+            return state
+        if t == "macro_daily":
+            return macro
+        raise AssertionError(t)
+
+    async def ups(t, rows, on_conflict):
+        up[t] = rows
+        return True
+    monkeypatch.setattr(hdr, "_read_all", read_all)
+    monkeypatch.setattr(store, "supabase_upsert_table", ups)
+    r = asyncio.run(cv.run_once(dt.datetime(2020, 2, 5, 9, 0, tzinfo=dt.timezone.utc)))
+    assert r.get("status") != "already_done" and cv.TABLE in up, "同版本但分量不够 ⇒ 重算"
+
+    async def read_done(t, params):
+        if t == cv.TABLE:
+            return [{"d": "2020-02-04", "code_ref": cv.CODE_REF, "n_components": cv.MIN_COMPONENTS}]
+        raise AssertionError(t)
+    monkeypatch.setattr(hdr, "_read_all", read_done)
+    assert asyncio.run(cv.run_once(dt.datetime(2020, 2, 5, 9, 0, tzinfo=dt.timezone.utc)))["status"] == "already_done"
