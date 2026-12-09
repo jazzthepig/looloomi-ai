@@ -68,12 +68,18 @@ def test_the_route_raises_rather_than_returning_none():
 def test_book_gate_refuses_a_mixed_universe(monkeypatch):
     """Refusing beats silently dropping: a book that quietly shrinks from 24
     names to 9 still reports a NAV, for a different portfolio than the page."""
+    asked = []
+
     async def fake_venue(force=False):
-        return {"BTC", "ETH", "SOL"}
-    monkeypatch.setattr(pr, "venue_symbols", fake_venue)
+        # S-987:这里原来换的是 `venue_symbols`,而 `split_universe` 早已改调 `venue_symbols_detailed` ——
+        # 假的一次都没被用到,这个测试一直在拿 Hyperliquid 线上的真实挂牌跑(场馆不通,门就红)。
+        asked.append(force)
+        return {"BTC", "ETH", "SOL"}, {"source": "venue", "age_s": 0.0, "n": 3, "error": None}
+    monkeypatch.setattr(pr, "venue_symbols_detailed", fake_venue)
 
     ok = asyncio.run(pr.assert_book_universe(["BTC", "ETH"]))
     assert ok == ["BTC", "ETH"]
+    assert asked, "假的挂牌没有被调到 —— 这个测试又在读线上了"
 
     with pytest.raises(pr.PriceRouteError) as e:
         asyncio.run(pr.assert_book_universe(["BTC", "XYZ", "ABC"]))
@@ -84,10 +90,14 @@ def test_book_gate_refuses_a_mixed_universe(monkeypatch):
 def test_split_universe_reports_the_executable_fraction(monkeypatch):
     """66% of our research panel cannot be traded. That must be a number a
     sleeve designer sees, not one they rediscover after building."""
+    asked = []
+
     async def fake_venue(force=False):
-        return {"BTC", "ETH"}
-    monkeypatch.setattr(pr, "venue_symbols", fake_venue)
+        asked.append(force)                       # S-987:同上 —— 接在真正被调的那个函数上,并验证它被调到了
+        return {"BTC", "ETH"}, {"source": "venue", "age_s": 0.0, "n": 2, "error": None}
+    monkeypatch.setattr(pr, "venue_symbols_detailed", fake_venue)
     r = asyncio.run(pr.split_universe(["BTC", "ETH", "AAA", "BBB"]))
+    assert asked and r["venue_listed"] == 2 and r["listing_meta"]["source"] == "venue"
     assert r["tradeable"] == ["BTC", "ETH"]
     assert r["research_only"] == ["AAA", "BBB"]
     assert r["tradeable_pct"] == 50.0
