@@ -417,11 +417,18 @@ def _dims(members: list[dict]) -> tuple[dict[str, str], dict[str, frozenset]]:
 
 
 async def backfill_mcap(members: list[dict], today: date) -> dict[str, Any]:
-    """每个币补到昨天。已有历史的只取最近 10 天;没有的从 HISTORY_START 取。"""
+    """每个币补到昨天。已有历史的只取最近 10 天;没有的从 HISTORY_START 取。
+
+    **已经到昨天的不问厂商**(S-979):`d` = 00:00 UTC 那个点的日期 − 1(`parse_market_chart`),所以在 T 日之内
+    能写进来的最新一行就是 T−1 —— 库里已经有它,再问一次拿回来的还是同样的 10 天。此前每一轮把每个成员都问一遍,
+    而这个函数被两个循环调用(风格表头 ~100 个币、时点宽宇宙 ~160 个币),循环每次重启都再跑一轮:
+    分项账上线后的第一个读数里,它是启动后 11 分钟内的第二大户(103 次)。
+    """
     from src.api.store import supabase_upsert_table
     from src.data.market.data_layer import get_cg_market_chart_range
     from src.data.vector.market_state_writer import _sb_get
-    written, failed = 0, {}
+    written, failed, fresh = 0, {}, 0
+    closed = today - timedelta(days=1)
     to_ts = int(datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc).timestamp())
     for m in members:
         if m.get("tier_base") is None:
@@ -445,6 +452,9 @@ async def backfill_mcap(members: list[dict], today: date) -> dict[str, Any]:
                                    f"改 cg_coin_map 或换记账名")
             continue
         last = (rd.rows or [{}])[0].get("d")
+        if last and date.fromisoformat(str(last)[:10]) >= closed:
+            fresh += 1                                          # 已到最后收盘日 ⇒ 今天不可能有更新的行
+            continue
         frm = (date.fromisoformat(last) - timedelta(days=10)) if last else date.fromisoformat(HISTORY_START)
         from_ts = int(datetime.combine(frm, datetime.min.time(), tzinfo=timezone.utc).timestamp())
         raw = await get_cg_market_chart_range(m["coin_id"], from_ts, to_ts, interval="daily")
@@ -462,7 +472,7 @@ async def backfill_mcap(members: list[dict], today: date) -> dict[str, Any]:
         else:
             written += len(rows)
         await asyncio.sleep(0.15)
-    return {"rows": written, "failed": failed}
+    return {"rows": written, "failed": failed, "fresh": fresh}
 
 
 async def rebuild_index(members: list[dict], end: date) -> dict[str, Any]:
@@ -520,7 +530,7 @@ async def run_once() -> dict[str, Any]:
     return {"ok": ok, "refused": False, "membership": refreshed, "n_styled": n_styled,
             "mcap_rows": mc["rows"], "mcap_failed": list(mc["failed"])[:10], "index": idx,
             "exposure": expo,
-            "reason": (f"{n_styled} 个币有风格;市值写 {mc['rows']} 行,失败 {len(mc['failed'])} 个;"
+            "reason": (f"{n_styled} 个币有风格;市值写 {mc['rows']} 行(已到昨天的 {mc.get('fresh', 0)} 个没问),失败 {len(mc['failed'])} 个;"
                        f"指数写 {idx.get('written', 0)} 行;账本风格暴露写 {expo.get('written', 0)} 行")}
 
 
