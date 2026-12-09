@@ -228,11 +228,21 @@ def truncated_command(cmd: str) -> str | None:
     return cmd.rstrip().rstrip(";") + " 2>&1 | tail -n 80"
 
 
+#: 12-09(S-985):lane-b 在 pre-push 钩子崩溃后用 `git push --no-verify --force` 推了分支 —— 白名单是追加在用户权限之上的,
+#: 拦不住。钩子是推送那一刻唯一的密钥扫描与旧历史闸;它报错 = 停下来报告,不是绕过。变基后的强推(--force)本身不拦。
+_PUSH_BYPASS = re.compile(r"\bgit\b[^|;&]*\bpush\b[^|;&]*(?:--no-verify\b|\s-[a-zA-Z]*n[a-zA-Z]*(?=\s|$))|"
+                          r"\bgit\b[^|;&]*\bcore\.hooks[Pp]ath\b|\bGIT_CONFIG_(?:COUNT|GLOBAL|SYSTEM)=")
+WHY_BYPASS = ("拦下:不许绕过 pre-push 钩子(--no-verify / 改 core.hooksPath)。钩子是推送那一刻唯一的密钥扫描与旧历史闸。"
+              "它报错时:把原文写进最终回复、SYNC 里 @seth,提交留在本地 —— 不要换写法重试。变基后的分支用 `git push --force -u origin lane-x/T-NNN`(钩子照常跑)。")
+
+
 def verdict(tool: str, inp: dict, cwd: str = "") -> str | None:
     """返回拦截理由;None = 放行。纯函数,测试直接调。cwd = 钩子输入里会话当前目录(S-559)。"""
     why = secrets_verdict(tool, inp)
     if why:
         return why
+    if tool == "Bash" and _PUSH_BYPASS.search(str(inp.get("command") or "")):
+        return WHY_BYPASS
     if tool == "Bash":
         cmd = str(inp.get("command") or "")
         if _GIT_WRITE.search(cmd) and _targets_main(cmd, cwd):

@@ -503,6 +503,51 @@ def test_dry_run_writes_no_settings_file(tmp_path, monkeypatch):
         assert out["lane"] == "lane-z"
 
 
+
+def test_guard_blocks_pushing_past_the_pre_push_hook() -> None:
+    """12-09(S-985):lane-b 在钩子崩溃后用 `git push --no-verify --force` 推了分支。绕过钩子 = 跳过密钥扫描。"""
+    from scripts.lane_bot.guard_main_dir import verdict
+    L = "/Users/sbb/Projects/looloomi-ai-lane-b"
+    for cmd in ["git push --no-verify -u origin lane-b/T-483",
+                "git push --no-verify --force -u origin lane-b/T-483",
+                f"git -C {L} push -u origin lane-b/T-483 --no-verify",
+                "git push -n origin lane-b/T-483", "git push -fn origin lane-b/T-483",
+                "git -c core.hooksPath=/dev/null push -u origin lane-b/T-483",
+                "git config core.hookspath /tmp/x",
+                "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git push origin lane-b/T-483"]:
+        assert verdict("Bash", {"command": cmd}), cmd
+    for cmd in ["git push -u origin lane-b/T-483", "git push --force -u origin lane-b/T-483",
+                "git push -f -u origin lane-b/T-483", f"git -C {L} push origin lane-b/T-483",
+                "git push --force-with-lease -u origin lane-b/T-483",
+                "git log --oneline -5 && git push -u origin lane-b/T-483",
+                "grep -n no-verify scripts/githooks/pre-push"]:
+        assert verdict("Bash", {"command": cmd}) is None, cmd
+
+
+def test_pre_push_hook_refuses_input_it_cannot_scan_and_says_it_is_not_a_secret_hit(tmp_path) -> None:
+    """12-09(S-985):变基后的非快进推送,钩子读到一行空行;空 rev 交给扫描器 ⇒ 扫描器崩 ⇒ 钩子印「里有密钥」,
+    lane 读成钩子坏了,用 --no-verify 绕过。读不到提交 ⇒ 仍然拒绝(扫不了就不放行),但说清不是命中、该怎么推。"""
+    import subprocess
+    from tests._git_env import scrub_git_env
+    scrub_git_env()                    # S-903:带着 GIT_DIR / GIT_WORK_TREE 跑,下面的 init 会打在真仓库上
+    hook = ROOT / "scripts" / "githooks" / "pre-push"
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+    def _run(stdin: str):
+        return subprocess.run(["bash", str(hook)], input=stdin, cwd=tmp_path, capture_output=True, text=True, timeout=60)
+
+    for line in ("\n", "   \n", "refs/heads/lane-b/T-1\n"):
+        r = _run(line)
+        assert r.returncode == 1, (line, r.stdout, r.stderr)
+        assert "不是命中密钥" in r.stdout and "里有密钥" not in r.stdout and "Traceback" not in r.stderr, (line, r.stdout, r.stderr)
+        assert "--force" in r.stdout and "不要用 --no-verify" in r.stdout
+    assert _run("").returncode == 0                                      # 没有任何一行 = git 没有东西要推
+    zero = "0" * 40
+    assert _run(f"(delete) {zero} refs/heads/lane-b/T-1 {zero}\n").returncode == 0
+    r = _run(f"refs/heads/main {'a' * 40} refs/heads/main {zero}\n")       # 真的一行仍然进扫描:扫描跑不成(这里没有扫描器)⇒ 拒绝
+    assert r.returncode == 1 and "里有密钥" in r.stdout, (r.stdout, r.stderr)
+
+
 if __name__ == "__main__":
     import inspect as _inspect
     print("── S-503 lane_bot ──")
