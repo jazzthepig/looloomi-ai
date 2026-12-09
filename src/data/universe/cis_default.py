@@ -156,10 +156,11 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
     from src.data.universe import project_x as px
     if cutoff <= START:
         return {"ok": True, "waiting": f"从 {START} 收盘起"}
-    have = await fb._get_all(f"forward_book_nav?select=arm,d&book=eq.{BOOK}&order=d")
+    have = await fb._get_all(f"forward_book_nav?select=arm,d,nav&book=eq.{BOOK}&order=d")
     last: dict = {}
     for r in have:
         last[r["arm"]] = max(last.get(r["arm"], ""), r["d"])
+    last_nav = {r["arm"]: float(r["nav"]) for r in have if r.get("nav") is not None and r["d"] == last.get(r["arm"])}
     ts = pd.Timestamp(cutoff)
     cis_rows = await fb._get_all(f"cis_tilt_daily?select=d,nav&arm=eq.{CIS_ARM}&d=gte.{HIST_FROM}&order=d")
     cis = pd.Series({pd.Timestamp(r["d"]): float(r["nav"]) for r in cis_rows if r.get("nav")}, dtype=float)
@@ -208,14 +209,15 @@ async def run_cis_default(cutoff: str) -> dict[str, Any]:
     else:
         for arm, leg, rule in legs:
             nav = rb_nav(leg, tf["equity"], tf["gold"], pd.Timestamp(START), fb.FLEX_REB_DAYS, fb.COST_CRYPTO)
-            rows += px.append_rows(BOOK, arm, nav, last.get(arm), START, rule, cutoff)
+            rows += px.append_rows(BOOK, arm, nav, last.get(arm), START, rule, cutoff, stored_last=last_nav.get(arm))
     if zero_legs:
-        zhave = await fb._get_all(f"forward_book_nav?select=arm,d&book=eq.{ZERO_BOOK}&order=d")
+        zhave = await fb._get_all(f"forward_book_nav?select=arm,d,nav&book=eq.{ZERO_BOOK}&order=d")
         zlast: dict = {}
         for r in zhave:
             zlast[r["arm"]] = max(zlast.get(r["arm"], ""), r["d"])
+        zlast_nav = {r["arm"]: float(r["nav"]) for r in zhave if r.get("nav") is not None and r["d"] == zlast.get(r["arm"])}
         for arm, nav, rule in zero_legs:
-            rows += px.append_rows(ZERO_BOOK, arm, nav, zlast.get(arm), START, rule, cutoff)
+            rows += px.append_rows(ZERO_BOOK, arm, nav, zlast.get(arm), START, rule, cutoff, stored_last=zlast_nav.get(arm))
     holds = [{"book": BOOK, "arm": arm, "as_of": d.date().isoformat(), "key": "crypto_leg",
               "weight": 0.0 if v["defend"] else 1.0,
               "note": f"周线结构坏={v['flag']};稳定币30日={v['stable']};主动买盘30日={v['taker']}", "rule": rule}

@@ -323,12 +323,15 @@ async def run_flex_x1v(cutoff: str) -> dict[str, Any]:
         nav = mix_nav(legs, w)
         nav = nav[nav.index <= pd.Timestamp(cutoff)]
         done = sorted(d for (a, d) in have if a == arm)
-        prev = None
+        # 12-09:新行的 ret 对表里的上一行算(见 project_x.append_rows 的说明)—— 表里 nav 的日变化 = ret
+        prev, stored = None, (have[(arm, done[-1])] if done else None)
         for d, v in nav.items():
             ds = d.date().isoformat()
             if not (done and ds <= done[-1]):
+                base = stored if stored and stored > 0 else prev
                 rows_n.append({"book": "flex_x1v", "arm": arm, "d": ds, "nav": float(v),
-                               "ret": (float(v) / prev - 1) if prev else None, "as_of": TOM_START, "rule": RULE_FLEX_X1V})
+                               "ret": (float(v) / base - 1) if base else None, "as_of": TOM_START, "rule": RULE_FLEX_X1V})
+                stored = None
             prev = float(v)
     dyn = await _flex_dynamic_rows(tnav.get(FLEX_X1V_ARMS["T25"][1]), tf, have, cutoff)
     rows_n += dyn["rows"]
@@ -409,13 +412,15 @@ async def _flex_dynamic_rows(crypto_nav: Optional[dict], tf: dict, have: dict, c
             nav = nav[nav.index <= lend.index.max()]             # 利息还没出的那天先不写
         out["weights"][arm] = log[-1] if log else None
         done = sorted(d for (a, d) in have if a == arm)
-        prev = None
+        prev, stored = None, (have[(arm, done[-1])] if done else None)      # 12-09:同上,ret 对表里的上一行算
         for d, v in nav.items():
             ds = d.date().isoformat()
             if not (done and ds <= done[-1]):
+                base = stored if stored and stored > 0 else prev
                 out["rows"].append({"book": "flex_x1v", "arm": arm, "d": ds, "nav": float(v),
-                                    "ret": (float(v) / prev - 1) if prev else None, "as_of": TOM_START,
+                                    "ret": (float(v) / base - 1) if base else None, "as_of": TOM_START,
                                     "rule": rules.get(arm, RULE_FLEX_DYN)})
+                stored = None
             prev = float(v)
     return out
 
