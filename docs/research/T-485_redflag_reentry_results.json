@@ -1,0 +1,3176 @@
+{
+  "card": "T-485",
+  "generated_at": "2026-12-09",
+  "pre_registered": "## 判据(算之前写下的 —— 写于 2026-12-09,跑之前;数字出来后不改)\n\n- **J1(对照臂胜)**:(c) 的「开段日起 365 天账户收益」中位数 > (a) 的中位数,**且** (c) 的「进场后最大回撤」中位数\n  不比 (a) 差 10 个百分点以上(即中位回撤 (c) ≥ 中位回撤 (a) − 10pp)。\n- **J2(红旗比随机更差)**:(a) 相对「同段随机进场日」的分位中位 < 0.5 —— 深跌之后站回 200 日线进场,\n  比在同一段里随便挑一天进场还差(分位越低越差)。分位用「开段日起 365 天账户收益」;\n  数据不足 365 天的段改用 180 天口径并单列标注。\n- **J3(假突破成本)**:(c) 进场之后又创段内新低(收盘跌破该段最低收盘)的段数 ÷ 总段数。\n\n段数预计 5–8 ⇒ 中位只是摘要,**逐段列表是主产物**;本卡不改任何规则、不外推成新信号,结论交 Jazz。\n",
+  "segments_def": {
+    "dist": -0.3,
+    "cooldown_d": 180,
+    "ma200": 200,
+    "ma50": 50,
+    "h180": 180,
+    "h365": 365,
+    "n_null": 500,
+    "seed": 485
+  },
+  "overlap_btc_two_sources": {
+    "n_common_days": 3401,
+    "first": "2017-08-17",
+    "last": "2026-12-08",
+    "median_diff": 4.6e-05,
+    "mean_abs_diff": 0.002833,
+    "p95_abs_diff": 0.010273,
+    "max_abs_diff": 0.121117,
+    "n_gt_1pct": 180,
+    "n_gt_0_5pct": 431,
+    "last_macro": 47362.3272697195,
+    "last_binance": 47328.1,
+    "worst_days": [
+      [
+        "2017-12-23",
+        0.12111715074506768
+      ],
+      [
+        "2017-12-22",
+        0.07347097861860497
+      ],
+      [
+        "2017-09-04",
+        0.06698442151388151
+      ],
+      [
+        "2017-12-12",
+        0.06629545799173076
+      ],
+      [
+        "2018-11-14",
+        -0.058785469273697655
+      ]
+    ]
+  },
+  "assets": [
+    {
+      "asset": "BTC",
+      "source": "macro_daily.btc_price_usd",
+      "n_days": 5821,
+      "first": "2011-01-01",
+      "last": "2026-12-08",
+      "ma200_at_end": 70399.73,
+      "ma200_days_at_end": 70399.73,
+      "close_at_end": 47362.33,
+      "segments": [
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 1,
+          "start": "2011-09-09",
+          "end": "2011-09-10",
+          "start_px": 4.99,
+          "dist_200_at_start": -0.3826,
+          "trough_date": "2011-09-10",
+          "trough_px": 4.74,
+          "trough_from_start": -0.0489,
+          "mvrv_at_start": 0.7778049,
+          "mvrv_date": "2011-09-09",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2012-01-08",
+              "entry_price": 7.1,
+              "missed_first": 2.3712,
+              "max_dd": -0.4004,
+              "ret_180": -0.3026,
+              "ret_365": 0.5561,
+              "luw": 1177,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2017-10-22",
+              "entry_price": 5996.6,
+              "missed_first": 2847.6509,
+              "max_dd": -0.4689,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2011-11-30",
+              "entry_price": 2.97,
+              "missed_first": 0.409,
+              "max_dd": -0.0547,
+              "ret_180": 0.6686,
+              "ret_365": 2.7232,
+              "luw": 1177,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 2354.8945,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2011-09-09",
+              "entry_price": 4.99,
+              "missed_first": 0.0,
+              "max_dd": -0.5779,
+              "ret_180": -0.0076,
+              "ret_365": 1.2145,
+              "luw": 1177,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 2,
+          "start": "2014-04-10",
+          "end": "2014-04-10",
+          "start_px": 366.91,
+          "dist_200_at_start": -0.3528,
+          "trough_date": "2014-04-10",
+          "trough_px": 366.91,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 1.1286601,
+          "mvrv_date": "2014-04-10",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2014-06-02",
+              "entry_price": 663.51,
+              "missed_first": 0.8084,
+              "max_dd": -0.7353,
+              "ret_180": -0.4973,
+              "ret_365": -0.6445,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2017-10-22",
+              "entry_price": 5996.6,
+              "missed_first": 33.1419,
+              "max_dd": -0.4689,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2014-05-20",
+              "entry_price": 490.34,
+              "missed_first": 0.3364,
+              "max_dd": -0.6418,
+              "ret_180": -0.3197,
+              "ret_365": -0.519,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 27.2361,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2014-04-10",
+              "entry_price": 366.91,
+              "missed_first": 0.0,
+              "max_dd": -0.5213,
+              "ret_180": -0.0909,
+              "ret_365": -0.3571,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 3,
+          "start": "2014-10-23",
+          "end": "2014-11-08",
+          "start_px": 357.34,
+          "dist_200_at_start": -0.3016,
+          "trough_date": "2014-11-02",
+          "trough_px": 324.25,
+          "trough_from_start": -0.0926,
+          "mvrv_at_start": 1.04769288,
+          "mvrv_date": "2014-10-23",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2015-06-29",
+              "entry_price": 256.65,
+              "missed_first": 0.4612,
+              "max_dd": -0.1741,
+              "ret_180": 0.0,
+              "ret_365": 0.0856,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2017-10-22",
+              "entry_price": 5996.6,
+              "missed_first": 33.1419,
+              "max_dd": -0.4689,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2014-11-11",
+              "entry_price": 367.83,
+              "missed_first": 0.1344,
+              "max_dd": -0.5225,
+              "ret_180": -0.3613,
+              "ret_365": -0.2425,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 27.2361,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2014-10-23",
+              "entry_price": 357.34,
+              "missed_first": 0.0,
+              "max_dd": -0.5085,
+              "ret_180": -0.3425,
+              "ret_365": -0.2203,
+              "luw": 1080,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 6,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.08557388120788723,
+                "actual_dd": -0.1741448122556002,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.634,
+                "actual_ret": 0.0,
+                "actual_dd": -0.4688531780675075,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.24254081612226963,
+                "actual_dd": -0.5224973354784024,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.0,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.2203250658636876,
+                "actual_dd": -0.5084925149301686,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 4,
+          "start": "2018-04-06",
+          "end": "2018-04-06",
+          "start_px": 6610.49,
+          "dist_200_at_start": -0.3043,
+          "trough_date": "2018-04-06",
+          "trough_px": 6610.49,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 1.26963243,
+          "mvrv_date": "2018-04-06",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2019-04-02",
+              "entry_price": 4903.72,
+              "missed_first": 0.5396,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0287,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2018-04-15",
+              "entry_price": 8342.27,
+              "missed_first": 0.262,
+              "max_dd": -0.6182,
+              "ret_180": -0.2251,
+              "ret_365": -0.3953,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2018-04-20",
+              "entry_price": 8839.5,
+              "missed_first": 0.3372,
+              "max_dd": -0.6397,
+              "ret_180": -0.2687,
+              "ret_365": -0.4293,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 0.557,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2018-04-06",
+              "entry_price": 6610.49,
+              "missed_first": 0.0,
+              "max_dd": -0.5182,
+              "ret_180": -0.0221,
+              "ret_365": -0.2369,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 5,
+          "start": "2018-11-19",
+          "end": "2019-02-17",
+          "start_px": 4792.2,
+          "dist_200_at_start": -0.3033,
+          "trough_date": "2018-12-15",
+          "trough_px": 3185.07,
+          "trough_from_start": -0.3354,
+          "mvrv_at_start": 0.98256686,
+          "mvrv_date": "2018-11-19",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2019-04-02",
+              "entry_price": 4903.72,
+              "missed_first": 0.5396,
+              "max_dd": 0.0,
+              "ret_180": 0.4842,
+              "ret_365": 0.6552,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2019-01-06",
+              "entry_price": 4045.99,
+              "missed_first": 0.2703,
+              "max_dd": -0.1698,
+              "ret_180": 0.7988,
+              "ret_365": 1.0061,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2019-01-06",
+              "entry_price": 4045.99,
+              "missed_first": 0.2703,
+              "max_dd": -0.1698,
+              "ret_180": 0.7988,
+              "ret_365": 1.0061,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 0.557,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2018-11-19",
+              "entry_price": 4792.2,
+              "missed_first": 0.0,
+              "max_dd": -0.3354,
+              "ret_180": 0.5187,
+              "ret_365": 0.6938,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 64,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.972,
+                "actual_ret": 0.6552375671924129,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.05,
+                "pct_dd": 0.07,
+                "actual_ret": 1.0061377065807373,
+                "actual_dd": -0.16982729438900357,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.05,
+                "pct_dd": 0.07,
+                "actual_ret": 1.0061377065807373,
+                "actual_dd": -0.16982729438900357,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.972,
+                "actual_ret": 0.0,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": 0.6937566529980559,
+                "actual_dd": -0.33536287548478494,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 6,
+          "start": "2020-03-12",
+          "end": "2020-03-18",
+          "start_px": 4959.31,
+          "dist_200_at_start": -0.4252,
+          "trough_date": "2020-03-12",
+          "trough_px": 4959.31,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 0.87746909,
+          "mvrv_date": "2020-03-12",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.4417)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2020-04-29",
+              "entry_price": 8761.84,
+              "missed_first": 0.7667,
+              "max_dd": -0.0194,
+              "ret_180": 0.1537,
+              "ret_365": 5.5437,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2020-04-12",
+              "entry_price": 6978.67,
+              "missed_first": 0.4072,
+              "max_dd": -0.0506,
+              "ret_180": 0.4485,
+              "ret_365": 7.2157,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2020-04-16",
+              "entry_price": 7127.79,
+              "missed_first": 0.4373,
+              "max_dd": -0.0385,
+              "ret_180": 0.4182,
+              "ret_365": 7.0438,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 1.0383,
+              "ret_365": 10.561,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2020-03-12",
+              "entry_price": 4959.31,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 1.0383,
+              "ret_365": 10.561,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 6,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.514,
+                "actual_ret": 5.543678046657862,
+                "actual_dd": -0.019423356303032158,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.358,
+                "actual_ret": 7.21570185190455,
+                "actual_dd": -0.050610030198906975,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.358,
+                "actual_ret": 7.04381486785082,
+                "actual_dd": -0.03851387029476583,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.842,
+                "actual_ret": 10.561003861654715,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.842,
+                "actual_ret": 10.561003861654715,
+                "actual_dd": 0.0,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 7,
+          "start": "2021-07-19",
+          "end": "2021-07-20",
+          "start_px": 30883.47,
+          "dist_200_at_start": -0.3088,
+          "trough_date": "2021-07-20",
+          "trough_px": 29766.66,
+          "trough_from_start": -0.0362,
+          "mvrv_at_start": 1.597725750094,
+          "mvrv_date": "2021-07-19",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0185)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2021-08-09",
+              "entry_price": 46265.64,
+              "missed_first": 0.5543,
+              "max_dd": -0.6594,
+              "ret_180": -0.0661,
+              "ret_365": -0.4948,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2021-07-25",
+              "entry_price": 35119.94,
+              "missed_first": 0.1798,
+              "max_dd": -0.5513,
+              "ret_180": 0.2303,
+              "ret_365": -0.3345,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2021-07-25",
+              "entry_price": 35119.94,
+              "missed_first": 0.1798,
+              "max_dd": -0.5513,
+              "ret_180": 0.2303,
+              "ret_365": -0.3345,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2021-09-18",
+              "entry_price": 48204.01,
+              "missed_first": 0.6194,
+              "max_dd": -0.6731,
+              "ret_180": -0.1037,
+              "ret_365": -0.5152,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2021-07-19",
+              "entry_price": 30883.47,
+              "missed_first": 0.0,
+              "max_dd": -0.4897,
+              "ret_180": 0.399,
+              "ret_365": -0.2432,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 8,
+          "start": "2022-05-09",
+          "end": "2022-05-29",
+          "start_px": 30457.92,
+          "dist_200_at_start": -0.3413,
+          "trough_date": "2022-05-27",
+          "trough_px": 28612.04,
+          "trough_from_start": -0.0606,
+          "mvrv_at_start": 1.25746370058,
+          "mvrv_date": "2022-05-09",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0008)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2023-01-13",
+              "entry_price": 19868.72,
+              "missed_first": 0.2608,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.3913,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-08-13",
+              "entry_price": 24426.22,
+              "missed_first": 0.2847,
+              "max_dd": -0.3549,
+              "ret_180": -0.1287,
+              "ret_365": 0.1317,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2022-07-19",
+              "entry_price": 23371.2,
+              "missed_first": 0.2292,
+              "max_dd": -0.3257,
+              "ret_180": -0.0893,
+              "ret_365": 0.1828,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2022-07-28",
+              "entry_price": 23838.56,
+              "missed_first": 0.2537,
+              "max_dd": -0.339,
+              "ret_180": -0.1072,
+              "ret_365": 0.1596,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-05-09",
+              "entry_price": 30457.92,
+              "missed_first": 0.0,
+              "max_dd": -0.4826,
+              "ret_180": -0.3012,
+              "ret_365": -0.0924,
+              "luw": 510,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 2,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.391253261767315,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.13167019683999182,
+                "actual_dd": -0.3548617174130818,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.18275591167745486,
+                "actual_dd": -0.32573896554863047,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.15956801596482872,
+                "actual_dd": -0.33895783378305067,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.09243879890444218,
+                "actual_dd": -0.4826209294437276,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 9,
+          "start": "2022-11-09",
+          "end": "2022-11-09",
+          "start_px": 15758.29,
+          "dist_200_at_start": -0.3337,
+          "trough_date": "2022-11-09",
+          "trough_px": 15758.29,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 0.753958696179,
+          "mvrv_date": "2022-11-09",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0036)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2023-01-13",
+              "entry_price": 19868.72,
+              "missed_first": 0.2608,
+              "max_dd": 0.0,
+              "ret_180": 0.3955,
+              "ret_365": 0.8459,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-12-13",
+              "entry_price": 17774.92,
+              "missed_first": 0.128,
+              "max_dd": -0.076,
+              "ret_180": 0.5599,
+              "ret_365": 1.0633,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2023-01-04",
+              "entry_price": 16848.37,
+              "missed_first": 0.0692,
+              "max_dd": -0.0014,
+              "ret_180": 0.6457,
+              "ret_365": 1.1768,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2023-01-14",
+              "entry_price": 21010.92,
+              "missed_first": 0.3333,
+              "max_dd": -0.0367,
+              "ret_180": 0.3197,
+              "ret_365": 0.7455,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-11-09",
+              "entry_price": 15758.29,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 0.7595,
+              "ret_365": 1.3274,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 10,
+          "start": "2026-02-05",
+          "end": "2026-03-01",
+          "start_px": 63494.69,
+          "dist_200_at_start": -0.3838,
+          "trough_date": "2026-02-05",
+          "trough_px": 63494.69,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 1.14979512069122,
+          "mvrv_date": "2026-02-05",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0229)",
+          "d_detail": "吸筹 5/8 yes,0 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2026-08-19",
+              "entry_price": 69267.83,
+              "missed_first": 0.1836,
+              "max_dd": -0.3816,
+              "ret_180": 0.0,
+              "ret_365": -0.3162,
+              "luw": 65,
+              "luw_censored": "2026-10-04",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2026-03-15",
+              "entry_price": 72712.15,
+              "missed_first": 0.1452,
+              "max_dd": -0.4109,
+              "ret_180": -0.1176,
+              "ret_365": -0.3486,
+              "luw": 134,
+              "luw_censored": "2026-10-04",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2026-03-15",
+              "entry_price": 72712.15,
+              "missed_first": 0.1452,
+              "max_dd": -0.4109,
+              "ret_180": -0.1176,
+              "ret_365": -0.3486,
+              "luw": 134,
+              "luw_censored": "2026-10-04",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2026-03-10",
+              "entry_price": 69891.82,
+              "missed_first": 0.1008,
+              "max_dd": -0.3871,
+              "ret_180": -0.082,
+              "ret_365": -0.3223,
+              "luw": 134,
+              "luw_censored": "2026-10-04",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-02-05",
+              "entry_price": 63494.69,
+              "missed_first": 0.0,
+              "max_dd": -0.3254,
+              "ret_180": 0.0105,
+              "ret_365": -0.2541,
+              "luw": 134,
+              "luw_censored": "2026-10-04",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 24,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.176,
+                "pct_dd": 0.138,
+                "actual_ret": -0.31624349429863463,
+                "actual_dd": -0.38159684442948283,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.34863252224481134,
+                "actual_dd": -0.41089013366441607,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.34863252224481134,
+                "actual_dd": -0.41089013366441607,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 0.142,
+                "pct_dd": 0.116,
+                "actual_ret": -0.32234809945496445,
+                "actual_dd": -0.38711797228817,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": -0.2540741843270292,
+                "actual_dd": -0.3253696683141395,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "macro_daily.btc_price_usd",
+          "seg_no": 11,
+          "start": "2026-12-04",
+          "end": "2026-12-08",
+          "start_px": 45168.27,
+          "dist_200_at_start": -0.364,
+          "trough_date": "2026-12-05",
+          "trough_px": 42835.44,
+          "trough_from_start": -0.0516,
+          "mvrv_at_start": 0.867637469412061,
+          "mvrv_date": "2026-12-04",
+          "b_mode": "none",
+          "b_detail": "",
+          "d_detail": "",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-12-04",
+              "entry_price": 45168.27,
+              "missed_first": 0.0,
+              "max_dd": -0.0516,
+              "ret_180": 0.0486,
+              "ret_365": 0.0486,
+              "luw": 2,
+              "luw_censored": "2026-12-07",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 3,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "b_d1": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "c_50d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "d_accum": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.0,
+                "actual_ret": 0.048575233560150366,
+                "actual_dd": -0.05164743899358237,
+                "note": ""
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "asset": "BTC",
+      "source": "ohlcv_daily binance_hist",
+      "n_days": 3401,
+      "first": "2017-08-17",
+      "last": "2026-12-08",
+      "ma200_at_end": 70471.38,
+      "ma200_days_at_end": 70471.38,
+      "close_at_end": 47328.1,
+      "segments": [
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 1,
+          "start": "2018-04-06",
+          "end": "2018-04-06",
+          "start_px": 6601.39,
+          "dist_200_at_start": -0.3004,
+          "trough_date": "2018-04-06",
+          "trough_px": 6601.39,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 1.26963243,
+          "mvrv_date": "2018-04-06",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2019-04-02",
+              "entry_price": 4857.29,
+              "missed_first": 0.5124,
+              "max_dd": -0.0118,
+              "ret_180": 0.0,
+              "ret_365": 0.0384,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2018-04-15",
+              "entry_price": 8355.0,
+              "missed_first": 0.2656,
+              "max_dd": -0.6156,
+              "ret_180": -0.2208,
+              "ret_365": -0.3963,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2018-04-20",
+              "entry_price": 8856.98,
+              "missed_first": 0.3417,
+              "max_dd": -0.6374,
+              "ret_180": -0.265,
+              "ret_365": -0.4305,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4800.0,
+              "missed_first": 0.4945,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2018-04-06",
+              "entry_price": 6601.39,
+              "missed_first": 0.0,
+              "max_dd": -0.5135,
+              "ret_180": -0.0138,
+              "ret_365": -0.2359,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 2,
+          "start": "2018-11-20",
+          "end": "2019-02-17",
+          "start_px": 4558.86,
+          "dist_200_at_start": -0.3377,
+          "trough_date": "2018-12-15",
+          "trough_px": 3211.72,
+          "trough_from_start": -0.2955,
+          "mvrv_at_start": 0.89259762,
+          "mvrv_date": "2018-11-20",
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2019-04-02",
+              "entry_price": 4857.29,
+              "missed_first": 0.5124,
+              "max_dd": -0.0118,
+              "ret_180": 0.6776,
+              "ret_365": 0.6672,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2019-01-06",
+              "entry_price": 3987.6,
+              "missed_first": 0.2416,
+              "max_dd": -0.1478,
+              "ret_180": 1.0435,
+              "ret_365": 1.0308,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2019-01-06",
+              "entry_price": 3987.6,
+              "missed_first": 0.2416,
+              "max_dd": -0.1478,
+              "ret_180": 1.0435,
+              "ret_365": 1.0308,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4800.0,
+              "missed_first": 0.4945,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2018-11-20",
+              "entry_price": 4558.86,
+              "missed_first": 0.0,
+              "max_dd": -0.2955,
+              "ret_180": 0.7874,
+              "ret_365": 0.7763,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 64,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.938,
+                "actual_ret": 0.6671868469866944,
+                "actual_dd": -0.011794642691706714,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.098,
+                "pct_dd": 0.106,
+                "actual_ret": 1.0307979737185273,
+                "actual_dd": -0.14775804995485997,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.098,
+                "pct_dd": 0.106,
+                "actual_ret": 1.0307979737185273,
+                "actual_dd": -0.14775804995485997,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.969,
+                "actual_ret": 0.0,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": 0.7763234668316203,
+                "actual_dd": -0.2954993134248475,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 3,
+          "start": "2020-03-12",
+          "end": "2020-03-18",
+          "start_px": 4800.0,
+          "dist_200_at_start": -0.4432,
+          "trough_date": "2020-03-12",
+          "trough_px": 4800.0,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 0.87746909,
+          "mvrv_date": "2020-03-12",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.4417)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2020-04-29",
+              "entry_price": 8778.57,
+              "missed_first": 0.8289,
+              "max_dd": -0.0247,
+              "ret_180": 0.1536,
+              "ret_365": 5.5183,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2020-04-12",
+              "entry_price": 6903.79,
+              "missed_first": 0.4383,
+              "max_dd": -0.0409,
+              "ret_180": 0.4668,
+              "ret_365": 7.2884,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2020-04-16",
+              "entry_price": 7101.94,
+              "missed_first": 0.4796,
+              "max_dd": -0.0387,
+              "ret_180": 0.4259,
+              "ret_365": 7.0572,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 4800.0,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 1.1097,
+              "ret_365": 10.9212,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2020-03-12",
+              "entry_price": 4800.0,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 1.1097,
+              "ret_365": 10.9212,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 6,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.53,
+                "actual_ret": 5.518339547329463,
+                "actual_dd": -0.024724983681852386,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.312,
+                "actual_ret": 7.288447360073235,
+                "actual_dd": -0.04092679528201182,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.312,
+                "actual_ret": 7.057192823369389,
+                "actual_dd": -0.03873730276515985,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.765,
+                "actual_ret": 10.9211875,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.765,
+                "actual_ret": 10.9211875,
+                "actual_dd": 0.0,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 4,
+          "start": "2021-07-19",
+          "end": "2021-07-20",
+          "start_px": 30839.7,
+          "dist_200_at_start": -0.3091,
+          "trough_date": "2021-07-20",
+          "trough_px": 29790.3,
+          "trough_from_start": -0.034,
+          "mvrv_at_start": 1.597725750094,
+          "mvrv_date": "2021-07-19",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0185)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2021-08-09",
+              "entry_price": 46253.4,
+              "missed_first": 0.5526,
+              "max_dd": -0.6588,
+              "ret_180": -0.0685,
+              "ret_365": -0.4942,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2021-07-25",
+              "entry_price": 35381.0,
+              "missed_first": 0.1877,
+              "max_dd": -0.554,
+              "ret_180": 0.2177,
+              "ret_365": -0.3387,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2021-07-25",
+              "entry_price": 35381.0,
+              "missed_first": 0.1877,
+              "max_dd": -0.554,
+              "ret_180": 0.2177,
+              "ret_365": -0.3387,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2021-09-18",
+              "entry_price": 48292.7,
+              "missed_first": 0.6211,
+              "max_dd": -0.6732,
+              "ret_180": -0.1079,
+              "ret_365": -0.5155,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2021-07-19",
+              "entry_price": 30839.7,
+              "missed_first": 0.0,
+              "max_dd": -0.4883,
+              "ret_180": 0.397,
+              "ret_365": -0.2413,
+              "luw": 847,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 5,
+          "start": "2022-05-09",
+          "end": "2022-05-29",
+          "start_px": 30076.3,
+          "dist_200_at_start": -0.3491,
+          "trough_date": "2022-05-27",
+          "trough_px": 28629.8,
+          "trough_from_start": -0.0481,
+          "mvrv_at_start": 1.25746370058,
+          "mvrv_date": "2022-05-09",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0008)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2023-01-13",
+              "entry_price": 19930.0,
+              "missed_first": 0.2629,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.3863,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-08-13",
+              "entry_price": 24441.4,
+              "missed_first": 0.2884,
+              "max_dd": -0.3543,
+              "ret_180": -0.1286,
+              "ret_365": 0.1304,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2022-07-19",
+              "entry_price": 23396.6,
+              "missed_first": 0.2333,
+              "max_dd": -0.3255,
+              "ret_180": -0.0896,
+              "ret_365": 0.1809,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2022-07-28",
+              "entry_price": 23842.9,
+              "missed_first": 0.2568,
+              "max_dd": -0.3381,
+              "ret_180": -0.1067,
+              "ret_365": 0.1588,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-05-09",
+              "entry_price": 30076.3,
+              "missed_first": 0.0,
+              "max_dd": -0.4753,
+              "ret_180": -0.2918,
+              "ret_365": -0.0814,
+              "luw": 510,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 2,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.38626693426994474,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.1303894212279164,
+                "actual_dd": -0.3543209472452479,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.1808681603309883,
+                "actual_dd": -0.32548746399049433,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.1587642442823649,
+                "actual_dd": -0.3381132328701627,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.08139299049417648,
+                "actual_dd": -0.47529117610876337,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 6,
+          "start": "2022-11-09",
+          "end": "2022-11-09",
+          "start_px": 15922.8,
+          "dist_200_at_start": -0.3267,
+          "trough_date": "2022-11-09",
+          "trough_px": 15922.8,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 0.753958696179,
+          "mvrv_date": "2022-11-09",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0036)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2023-01-13",
+              "entry_price": 19930.0,
+              "missed_first": 0.2629,
+              "max_dd": 0.0,
+              "ret_180": 0.3883,
+              "ret_365": 0.8415,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-12-13",
+              "entry_price": 17774.7,
+              "missed_first": 0.1263,
+              "max_dd": -0.0752,
+              "ret_180": 0.5566,
+              "ret_365": 1.0648,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2023-01-04",
+              "entry_price": 16850.4,
+              "missed_first": 0.0677,
+              "max_dd": -0.0011,
+              "ret_180": 0.642,
+              "ret_365": 1.1781,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2023-01-14",
+              "entry_price": 20954.9,
+              "missed_first": 0.3278,
+              "max_dd": -0.0384,
+              "ret_180": 0.3204,
+              "ret_365": 0.7514,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-11-09",
+              "entry_price": 15922.8,
+              "missed_first": 0.0,
+              "max_dd": -0.0089,
+              "ret_180": 0.7377,
+              "ret_365": 1.3049,
+              "luw": 428,
+              "luw_censored": "2025-10-06",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 7,
+          "start": "2026-02-05",
+          "end": "2026-03-01",
+          "start_px": 62909.9,
+          "dist_200_at_start": -0.3895,
+          "trough_date": "2026-02-05",
+          "trough_px": 62909.9,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": 1.14979512069122,
+          "mvrv_date": "2026-02-05",
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0229)",
+          "d_detail": "吸筹 5/8 yes,0 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2026-08-19",
+              "entry_price": 69334.8,
+              "missed_first": 0.1827,
+              "max_dd": -0.3787,
+              "ret_180": 0.0,
+              "ret_365": -0.3174,
+              "luw": 78,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2026-03-15",
+              "entry_price": 72815.2,
+              "missed_first": 0.1575,
+              "max_dd": -0.4084,
+              "ret_180": -0.1196,
+              "ret_365": -0.35,
+              "luw": 134,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2026-03-15",
+              "entry_price": 72815.2,
+              "missed_first": 0.1575,
+              "max_dd": -0.4084,
+              "ret_180": -0.1196,
+              "ret_365": -0.35,
+              "luw": 134,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2026-03-10",
+              "entry_price": 69948.6,
+              "missed_first": 0.1119,
+              "max_dd": -0.3841,
+              "ret_180": -0.0835,
+              "ret_365": -0.3234,
+              "luw": 134,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-02-05",
+              "entry_price": 62909.9,
+              "missed_first": 0.0,
+              "max_dd": -0.3152,
+              "ret_180": 0.019,
+              "ret_365": -0.2477,
+              "luw": 134,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 24,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.188,
+                "pct_dd": 0.148,
+                "actual_ret": -0.3173976127428074,
+                "actual_dd": -0.3786857393401294,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.3500244454454564,
+                "actual_dd": -0.4083831397840012,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.3500244454454564,
+                "actual_dd": -0.4083831397840012,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 0.144,
+                "pct_dd": 0.104,
+                "actual_ret": -0.3233874587911696,
+                "actual_dd": -0.3841377811707455,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": -0.24768438671814774,
+                "actual_dd": -0.3152317838686758,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "BTC",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 8,
+          "start": "2026-12-04",
+          "end": "2026-12-08",
+          "start_px": 45500.0,
+          "dist_200_at_start": -0.3599,
+          "trough_date": "2026-12-05",
+          "trough_px": 43078.7,
+          "trough_from_start": -0.0532,
+          "mvrv_at_start": 0.867637469412061,
+          "mvrv_date": "2026-12-04",
+          "b_mode": "none",
+          "b_detail": "",
+          "d_detail": "",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-12-04",
+              "entry_price": 45500.0,
+              "missed_first": 0.0,
+              "max_dd": -0.0532,
+              "ret_180": 0.0402,
+              "ret_365": 0.0402,
+              "luw": 2,
+              "luw_censored": "2026-12-07",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 3,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "b_d1": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "c_50d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "d_accum": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.0,
+                "actual_ret": 0.040178021978021894,
+                "actual_dd": -0.053215384615384664,
+                "note": ""
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "asset": "ETH",
+      "source": "ohlcv_daily binance_hist",
+      "n_days": 3401,
+      "first": "2017-08-17",
+      "last": "2026-12-08",
+      "ma200_at_end": 2073.0,
+      "ma200_days_at_end": 2073.0,
+      "close_at_end": 1429.18,
+      "segments": [
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 1,
+          "start": "2018-03-29",
+          "end": "2018-04-11",
+          "start_px": 384.0,
+          "dist_200_at_start": -0.3674,
+          "trough_date": "2018-04-06",
+          "trough_px": 368.89,
+          "trough_from_start": -0.0393,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2018-04-23",
+              "entry_price": 645.09,
+              "missed_first": 0.7487,
+              "max_dd": -0.8702,
+              "ret_180": -0.6596,
+              "ret_365": -0.7779,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2018-04-15",
+              "entry_price": 533.88,
+              "missed_first": 0.4473,
+              "max_dd": -0.8431,
+              "ret_180": -0.5886,
+              "ret_365": -0.7317,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2018-04-19",
+              "entry_price": 568.14,
+              "missed_first": 0.5401,
+              "max_dd": -0.8526,
+              "ret_180": -0.6134,
+              "ret_365": -0.7479,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 107.82,
+              "missed_first": 0.2872,
+              "max_dd": 0.0,
+              "ret_180": 0.0,
+              "ret_365": 0.0,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2018-03-29",
+              "entry_price": 384.0,
+              "missed_first": 0.0,
+              "max_dd": -0.7819,
+              "ret_180": -0.4281,
+              "ret_365": -0.627,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 5,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.777937962144817,
+                "actual_dd": -0.8701576524205925,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.7316812766913914,
+                "actual_dd": -0.8431108114182962,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.7478614426021755,
+                "actual_dd": -0.852571549266026,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.0,
+                "actual_dd": 0.0,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": -0.626953125,
+                "actual_dd": -0.781875,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 2,
+          "start": "2019-11-22",
+          "end": "2019-11-22",
+          "start_px": 149.56,
+          "dist_200_at_start": -0.304,
+          "trough_date": "2019-11-22",
+          "trough_px": 149.56,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "structure_only",
+          "b_detail": "本段无稳定币数据 ⇒ 只用周线结构",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2020-01-30",
+              "entry_price": 184.69,
+              "missed_first": 0.5153,
+              "max_dd": -0.4162,
+              "ret_180": 0.1369,
+              "ret_365": 1.9907,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2019-11-22",
+              "entry_price": 149.56,
+              "missed_first": 0.0,
+              "max_dd": -0.2791,
+              "ret_180": 0.404,
+              "ret_365": 2.6932,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2020-01-06",
+              "entry_price": 144.15,
+              "missed_first": 0.1827,
+              "max_dd": -0.252,
+              "ret_180": 0.4567,
+              "ret_365": 2.8318,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2020-03-12",
+              "entry_price": 107.82,
+              "missed_first": 0.0,
+              "max_dd": 0.0,
+              "ret_180": 0.9475,
+              "ret_365": 4.1229,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2019-11-22",
+              "entry_price": 149.56,
+              "missed_first": 0.0,
+              "max_dd": -0.2791,
+              "ret_180": 0.404,
+              "ret_365": 2.6932,
+              "luw": 1383,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 3,
+          "start": "2022-01-22",
+          "end": "2022-01-22",
+          "start_px": 2412.18,
+          "dist_200_at_start": -0.3085,
+          "trough_date": "2022-01-22",
+          "trough_px": 2412.18,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0907)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2022-04-03",
+              "entry_price": 3521.91,
+              "missed_first": 0.4601,
+              "max_dd": -0.7174,
+              "ret_180": -0.5527,
+              "ret_365": -0.5379,
+              "luw": 701,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-02-06",
+              "entry_price": 3054.99,
+              "missed_first": 0.2665,
+              "max_dd": -0.6743,
+              "ret_180": -0.4843,
+              "ret_365": -0.4673,
+              "luw": 701,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2022-02-09",
+              "entry_price": 3243.94,
+              "missed_first": 0.3448,
+              "max_dd": -0.6932,
+              "ret_180": -0.5143,
+              "ret_365": -0.4983,
+              "luw": 701,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2022-07-28",
+              "entry_price": 1724.52,
+              "missed_first": 0.733,
+              "max_dd": -0.3606,
+              "ret_180": 0.0,
+              "ret_365": -0.0563,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-01-22",
+              "entry_price": 2412.18,
+              "missed_first": 0.0,
+              "max_dd": -0.5875,
+              "ret_180": -0.3469,
+              "ret_365": -0.3253,
+              "luw": 701,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 4,
+          "start": "2022-08-04",
+          "end": "2022-08-04",
+          "start_px": 1607.96,
+          "dist_200_at_start": -0.3014,
+          "trough_date": "2022-08-04",
+          "trough_px": 1607.96,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0008)",
+          "d_detail": "吸筹 5/8 yes,2 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2023-01-12",
+              "entry_price": 1415.92,
+              "missed_first": 0.284,
+              "max_dd": -0.0608,
+              "ret_180": 0.1196,
+              "ret_365": 0.2926,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2022-08-13",
+              "entry_price": 1983.55,
+              "missed_first": 0.2336,
+              "max_dd": -0.4441,
+              "ret_180": -0.2008,
+              "ret_365": -0.0773,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2022-08-04",
+              "entry_price": 1607.96,
+              "missed_first": 0.0,
+              "max_dd": -0.3142,
+              "ret_180": -0.0141,
+              "ret_365": 0.1382,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2022-08-06",
+              "entry_price": 1690.6,
+              "missed_first": 0.0514,
+              "max_dd": -0.3477,
+              "ret_180": -0.0623,
+              "ret_365": 0.0826,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2022-08-04",
+              "entry_price": 1607.96,
+              "missed_first": 0.0,
+              "max_dd": -0.3142,
+              "ret_180": -0.0141,
+              "ret_365": 0.1382,
+              "luw": 516,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 5,
+          "start": "2024-09-06",
+          "end": "2024-09-06",
+          "start_px": 2225.23,
+          "dist_200_at_start": -0.3135,
+          "trough_date": "2024-09-06",
+          "trough_px": 2225.23,
+          "trough_from_start": 0.0,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0199)",
+          "d_detail": "吸筹 5/8 yes,0 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2024-11-08",
+              "entry_price": 2961.75,
+              "missed_first": 0.331,
+              "max_dd": -0.551,
+              "ret_180": -0.2432,
+              "ret_365": 0.4428,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2024-09-15",
+              "entry_price": 2316.1,
+              "missed_first": 0.0408,
+              "max_dd": -0.4259,
+              "ret_180": -0.0322,
+              "ret_365": 0.845,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2024-09-20",
+              "entry_price": 2561.4,
+              "missed_first": 0.1511,
+              "max_dd": -0.4808,
+              "ret_180": -0.1249,
+              "ret_365": 0.6683,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2024-09-26",
+              "entry_price": 2632.26,
+              "missed_first": 0.1829,
+              "max_dd": -0.4948,
+              "ret_180": -0.1484,
+              "ret_365": 0.6234,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2024-09-06",
+              "entry_price": 2225.23,
+              "missed_first": 0.0,
+              "max_dd": -0.4024,
+              "ret_180": 0.0074,
+              "ret_365": 0.9203,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 0,
+            "horizon": "365",
+            "rules": {}
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 6,
+          "start": "2025-03-09",
+          "end": "2025-03-18",
+          "start_px": 2020.41,
+          "dist_200_at_start": -0.3062,
+          "trough_date": "2025-03-13",
+          "trough_px": 1864.59,
+          "trough_from_start": -0.0771,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0122)",
+          "d_detail": "吸筹 5/8 yes,0 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2025-06-09",
+              "entry_price": 2680.13,
+              "missed_first": 0.819,
+              "max_dd": -0.5038,
+              "ret_180": 0.6072,
+              "ret_365": -0.2564,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2025-04-13",
+              "entry_price": 1597.76,
+              "missed_first": 0.0844,
+              "max_dd": -0.1677,
+              "ret_180": 1.6959,
+              "ret_365": 0.2474,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2025-04-26",
+              "entry_price": 1820.88,
+              "missed_first": 0.2358,
+              "max_dd": -0.2697,
+              "ret_180": 1.3656,
+              "ret_365": 0.0945,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2025-04-29",
+              "entry_price": 1797.81,
+              "missed_first": 0.2202,
+              "max_dd": -0.2603,
+              "ret_180": 1.3959,
+              "ret_365": 0.1086,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2025-03-09",
+              "entry_price": 2020.41,
+              "missed_first": 0.0,
+              "max_dd": -0.3418,
+              "ret_180": 1.132,
+              "ret_365": -0.0136,
+              "luw": 473,
+              "luw_censored": "2025-08-22",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 5,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.25638681705738153,
+                "actual_dd": -0.5038375004197557,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.24735880232325247,
+                "actual_dd": -0.16772231123573,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.09451474012565342,
+                "actual_dd": -0.2697047581389219,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 1.0,
+                "pct_dd": 1.0,
+                "actual_ret": 0.10855985893948761,
+                "actual_dd": -0.2603334056435329,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.01357645230423532,
+                "actual_dd": -0.3418266589454616,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 7,
+          "start": "2026-01-31",
+          "end": "2026-03-15",
+          "start_px": 2451.95,
+          "dist_200_at_start": -0.3312,
+          "trough_date": "2026-02-05",
+          "trough_px": 1826.83,
+          "trough_from_start": -0.2549,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "full",
+          "b_detail": "周线结构修好 + 稳定币 30 日转正(+0.0229)",
+          "d_detail": "吸筹 5/8 yes,0 项读不到",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": "2026-08-19",
+              "entry_price": 2252.8,
+              "missed_first": 0.4369,
+              "max_dd": -0.4097,
+              "ret_180": 0.0,
+              "ret_365": -0.3656,
+              "luw": 78,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": "2026-03-15",
+              "entry_price": 2178.3,
+              "missed_first": 0.1924,
+              "max_dd": -0.3895,
+              "ret_180": -0.1194,
+              "ret_365": -0.3439,
+              "luw": 126,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": "2026-03-15",
+              "entry_price": 2178.3,
+              "missed_first": 0.1924,
+              "max_dd": -0.3895,
+              "ret_180": -0.1194,
+              "ret_365": -0.3439,
+              "luw": 126,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": "2026-03-10",
+              "entry_price": 2036.51,
+              "missed_first": 0.1148,
+              "max_dd": -0.347,
+              "ret_180": -0.058,
+              "ret_365": -0.2982,
+              "luw": 126,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-01-31",
+              "entry_price": 2451.95,
+              "missed_first": 0.0,
+              "max_dd": -0.4577,
+              "ret_180": -0.2176,
+              "ret_365": -0.4171,
+              "luw": 202,
+              "luw_censored": "2026-09-21",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": true
+            }
+          ],
+          "control": {
+            "pool_n": 38,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.36559836647727273,
+                "actual_dd": -0.4097212357954546,
+                "note": ""
+              },
+              "b_d1": {
+                "pct_ret": 0.014,
+                "pct_dd": 0.009,
+                "actual_ret": -0.34390120736354035,
+                "actual_dd": -0.3895331221594822,
+                "note": ""
+              },
+              "c_50d": {
+                "pct_ret": 0.014,
+                "pct_dd": 0.009,
+                "actual_ret": -0.34390120736354035,
+                "actual_dd": -0.3895331221594822,
+                "note": ""
+              },
+              "d_accum": {
+                "pct_ret": 0.403,
+                "pct_dd": 0.354,
+                "actual_ret": -0.2982209760816298,
+                "actual_dd": -0.34702996793534036,
+                "note": ""
+              },
+              "e_hold": {
+                "pct_ret": 0.0,
+                "pct_dd": 0.0,
+                "actual_ret": -0.4171251452925222,
+                "actual_dd": -0.4576643079997552,
+                "note": ""
+              }
+            }
+          }
+        },
+        {
+          "asset": "ETH",
+          "source": "ohlcv_daily binance_hist",
+          "seg_no": 8,
+          "start": "2026-12-04",
+          "end": "2026-12-08",
+          "start_px": 1414.43,
+          "dist_200_at_start": -0.3223,
+          "trough_date": "2026-12-05",
+          "trough_px": 1329.78,
+          "trough_from_start": -0.0598,
+          "mvrv_at_start": null,
+          "mvrv_date": null,
+          "b_mode": "none",
+          "b_detail": "",
+          "d_detail": "",
+          "rows": [
+            {
+              "rule": "a_200d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "b_d1",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "c_50d",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "d_accum",
+              "entry_date": null,
+              "entry_price": null,
+              "missed_first": null,
+              "max_dd": null,
+              "ret_180": null,
+              "ret_365": null,
+              "luw": null,
+              "luw_censored": null,
+              "recover_to_start": null,
+              "nav_payback": null,
+              "new_low_after": null
+            },
+            {
+              "rule": "e_hold",
+              "entry_date": "2026-12-04",
+              "entry_price": 1414.43,
+              "missed_first": 0.0,
+              "max_dd": -0.0598,
+              "ret_180": 0.0104,
+              "ret_365": 0.0104,
+              "luw": 2,
+              "luw_censored": "2026-12-07",
+              "recover_to_start": 0,
+              "nav_payback": 0,
+              "new_low_after": false
+            }
+          ],
+          "control": {
+            "pool_n": 3,
+            "horizon": "365",
+            "rules": {
+              "a_200d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "b_d1": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "c_50d": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "d_accum": {
+                "pct_ret": null,
+                "pct_dd": null,
+                "null_ret": null,
+                "note": "本规则未触发"
+              },
+              "e_hold": {
+                "pct_ret": 1.0,
+                "pct_dd": 0.0,
+                "actual_ret": 0.010428229039259662,
+                "actual_dd": -0.059847429706666344,
+                "note": ""
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "judgments": {
+    "J1": {
+      "verdict": false,
+      "median_ret365_c": -0.02985,
+      "median_ret365_a": 0.23845,
+      "median_dd_c": -0.36829999999999996,
+      "median_dd_a": -0.09675,
+      "note": "(c) 365 天中位 > (a) 且 (c) 回撤中位不比 (a) 差 10pp 以上"
+    },
+    "J2": {
+      "verdict": true,
+      "median_pct_a": 0.176,
+      "n_segments_with_pct": 5,
+      "note": "(a) 相对随机进场日的 365 天账户收益分位中位 < 0.5"
+    },
+    "J3": {
+      "verdict": 0.6363636363636364,
+      "n_new_low": 7,
+      "n_segments": 11,
+      "note": "(c) 进场后又创段内新低的段数 ÷ 总段数"
+    }
+  }
+}

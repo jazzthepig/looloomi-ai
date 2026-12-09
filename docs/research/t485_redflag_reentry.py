@@ -282,8 +282,10 @@ def nav_curve(dates: list, closes: dict, seg_start: str, entry: str | None, entr
 
 
 def first_recover(dates: list, closes: dict, level: float, frm: str) -> int | None:
-    """从 frm 起,第一次收盘 ≥ level 的天数;没有 ⇒ None。"""
-    i = bisect.bisect_left(dates, frm)
+    """从 frm 的**次日**起,第一次收盘 ≥ level 的天数(0 = 次日即达标);到数据末都没到 ⇒ None。
+
+    (从 frm 当天起算会永远得 0 —— 进场当天收盘就等于进场价,自己打自己。)"""
+    i = bisect.bisect_left(dates, frm) + 1
     for k in range(i, len(dates)):
         if closes[dates[k]] >= level:
             return (_d(dates[k]) - _d(frm)).days
@@ -292,7 +294,7 @@ def first_recover(dates: list, closes: dict, level: float, frm: str) -> int | No
 
 # ── 主流程 ────────────────────────────────────────────────────────────────────────────────
 def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: Rows,
-            mvrv: dict, source: str) -> dict:
+            mvrv: dict, source: str, weekly_from: str | None = None) -> dict:
     dates = sorted(closes)
     ma200 = ma_obs(closes, dates, MA200_D)
     ma200_days = ma_days(closes, dates, MA200_D)
@@ -329,6 +331,7 @@ def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: R
         # (b) / (d):生产 dossier_context
         b_fire, b_mode, b_detail = None, "none", ""
         d_fire, d_detail = None, ""
+        d_maybe, d_unreadable = None, []
         for d in dates:
             if d < sd:
                 continue
@@ -341,13 +344,25 @@ def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: R
                 elif ss > 0:
                     b_fire, b_mode, b_detail = d, "full", f"周线结构修好 + 稳定币 30 日转正({ss:+.4f})"
             acc = (ctx.get("checklists") or {}).get("accumulation") or {}
-            if d_fire is None and int(acc.get("yes", 0)) >= ACC_YES:
+            yes_n, unread_n = int(acc.get("yes", 0)), int(acc.get("unreadable", 0))
+            if d_fire is None and yes_n >= ACC_YES:
                 d_fire = d
-                d_detail = f"吸筹 {acc.get('yes')}/8 yes,{acc.get('unreadable')} 项读不到"
+                items = acc.get("items") or {}
+                d_unreadable = sorted(k for k, v in items.items() if v == "unreadable")
+                d_detail = (f"吸筹 {yes_n}/8 yes,{unread_n} 项读不到"
+                            + (f"({'、'.join(d_unreadable)})" if d_unreadable else ""))
+            elif d_fire is None and d_maybe is None and yes_n + unread_n >= ACC_YES:
+                # 读不到的项若都算 yes 也够线 ⇒ 「未触发」不可判定(不是真的 no)
+                d_maybe = d
             if b_fire is not None and d_fire is not None:
                 break
         entry["b_d1"] = b_fire
         entry["d_accum"] = d_fire
+        # 覆盖度:(b) 的周线结构要 10 根周日收盘才有 —— 段开在数据起点之前 ⇒ 这段 (b) 不可重建
+        b_recon = bool(weekly_from) and sd >= weekly_from
+        b_note = ("" if b_recon else
+                  f"周线结构数据从 {weekly_from} 起(需 10 根周日收盘)⇒ 本段 (b) **不可重建**,"
+                  f"其进场日 = 数据起点、不是信号")
 
         # ── 每条规则的账户口径 ──
         rows = []
@@ -372,7 +387,8 @@ def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: R
             r365 = account_return(closes, ed, d365, ep) if d365 else None
             pts = nav_curve(dates, closes, sd, ed, ep)
             uw = underwater(pts)
-            payback = first_recover(dates, closes, ep, ed)
+            payback = first_recover(dates, closes, ep, ed)       # 进场 → 收盘回到进场价(= 净值回到 1.0)
+            payback_start = first_recover(dates, closes, ep, sd)  # 开段日 → 净值回到 1.0(卡上的「回到开段日净值」)
             rec_start = first_recover(dates, closes, start_px, sd)
             after = dates[j:]
             new_low = any(closes[x] < trough_px for x in after)
@@ -382,6 +398,7 @@ def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: R
                          "ret_365": None if r365 is None else round(r365, 4),
                          "luw": uw["days"], "luw_censored": uw["censored_from"],
                          "recover_to_start": rec_start, "nav_payback": payback,
+                         "payback_from_start": payback_start,
                          "new_low_after": new_low})
 
         # ── 随机进场日对照 ──
@@ -439,6 +456,7 @@ def analyse(asset: str, closes: dict, sunday_closes: list, state: Rows, macro: R
             "trough_from_start": round(trough_px / start_px - 1.0, 4),
             "mvrv_at_start": m, "mvrv_date": (max(k for k in mvrv if k <= sd) if mvrv and any(k <= sd for k in mvrv) else None),
             "b_mode": b_mode, "b_detail": b_detail, "d_detail": d_detail,
+            "b_recon": b_recon, "b_note": b_note, "d_maybe": d_maybe, "d_unreadable": d_unreadable,
             "rows": rows, "control": ctrl,
         })
     return {"asset": asset, "source": source, "n_days": len(dates), "first": dates[0], "last": data_end,
@@ -470,6 +488,8 @@ def run() -> dict:
 
     # BTC 周日收盘(生产 weekly_structure 的输入)
     sunday = [(d, px) for d, px in sorted(btc_bin.items()) if _d(d).weekday() == 6]
+    # 周线结构要 10 根周日收盘才有 ⇒ 第一个可算日(= 第 10 个周日);段开在它之前 ⇒ (b) 不可重建
+    weekly_from = sunday[9][0] if len(sunday) >= 10 else None
 
     # 两源逐日差(BTC:macro_daily vs binance_hist)
     common = sorted(set(btc_macro) & set(btc_bin))
@@ -495,9 +515,10 @@ def run() -> dict:
         "overlap_btc_two_sources": overlap,
         "assets": [],
     }
-    res["assets"].append(analyse("BTC", btc_macro, sunday, state, macro, mvrv, "macro_daily.btc_price_usd"))
-    res["assets"].append(analyse("BTC", btc_bin, sunday, state, macro, mvrv, "ohlcv_daily binance_hist"))
-    res["assets"].append(analyse("ETH", eth_bin, sunday, state, macro, {}, "ohlcv_daily binance_hist"))
+    res["assets"].append(analyse("BTC", btc_macro, sunday, state, macro, mvrv, "macro_daily.btc_price_usd", weekly_from))
+    res["assets"].append(analyse("BTC", btc_bin, sunday, state, macro, mvrv, "ohlcv_daily binance_hist", weekly_from))
+    res["assets"].append(analyse("ETH", eth_bin, sunday, state, macro, {}, "ohlcv_daily binance_hist", weekly_from))
+    res["weekly_from"] = weekly_from
 
     # ── 判据判定 ──
     def all_rows(asset_filter):
@@ -574,6 +595,9 @@ def write_report(res: dict) -> None:
     L.append("- **回本时间**:用生产 `house_rules.underwater` 的水下天数(账户净值曲线:进场前 1.0,进场后 收盘/进场价)。")
     L.append("- **随机进场日对照**:同一段内「最低收盘日之后」的合格日,`apparatus.random_dates_like` 抽 500 次 → "
              "`null_distribution` → `percentile_of`。")
+    L.append(f"- **(b) 的周线结构数据从 {res.get('weekly_from')} 起**(要 10 根周日收盘;周日收盘取自 binance_hist,"
+             f"2017-08-17 起)⇒ 段开在这之前的,(b) **不可重建**:它那天的「进场日」= 数据起点、不是信号。")
+    L.append("- **(d) 的「未触发」有时不是真的 no**:读不到的项若都算 yes 也够 5/8 ⇒ 标「不可判定」并给最早可能触发日。")
     L.append("")
     L.append("| 资产 | 源 | 天数 | 区间 | 末日收盘 | 末日 200 日均线(最近200根) | 末日 200 日均线(生产口径) |")
     L.append("|---|---|---|---|---|---|---|")
@@ -590,44 +614,53 @@ def write_report(res: dict) -> None:
             L.append("- (无段)")
             L.append("")
             continue
-        L.append("| 段 | 开段日 | 段末 | 开段收盘 | 开段相对 200 日线 | 段内最低收盘(日期) | 自开段跌到最低 | MVRV(开段) |")
-        L.append("|---|---|---|---|---|---|---|---|")
+        L.append("| 段 | 开段日 | 段末 | 开段收盘 | 开段相对 200 日线 | 段内最低收盘(日期) | 自开段跌到最低 | MVRV(开段) | 价格回到开段日收盘(天) |")
+        L.append("|---|---|---|---|---|---|---|---|---|")
         for s in a["segments"]:
             mv = _num(s["mvrv_at_start"], 3) if s["mvrv_at_start"] is not None else "—(无该序列)"
+            rs = next((r["recover_to_start"] for r in s["rows"] if r["recover_to_start"] is not None), None)
             L.append(f"| {s['seg_no']} | {s['start']} | {s['end']} | {_num(s['start_px'])} | "
                      f"{_pct(s['dist_200_at_start'])} | {_num(s['trough_px'])}({s['trough_date']}) | "
-                     f"{_pct(s['trough_from_start'])} | {mv} |")
+                     f"{_pct(s['trough_from_start'])} | {mv} | {rs if rs is not None else '未回到'} |")
         L.append("")
     L.append("## ③ 逐段 × 五条规则")
     L.append("")
     L.append("列:进场日 / 进场价 · 错过的第一段(段内最低收盘 → 进场价)· 进场后最大回撤 · "
-             "开段日起 180 与 365 天账户收益 · 回本天数(净值口径;括号内 = 窗口末仍在水下)· 回到开段日收盘的天数 · "
-             "随机进场日分位(365 天账户收益 / 进场后回撤)")
+             "开段日起 180 与 365 天账户收益 · 回本天数(进场 → 净值回到 1.0 = 收盘回到进场价)/ "
+             "回本天数(开段日 → 净值回到 1.0;卡上的「回到开段日净值」)· 最长水下(`house_rules.underwater`;"
+             "括号内 = 末段起点,该段到数据末仍在水下)· 随机进场日分位(365 天账户收益 / 进场后回撤)")
     L.append("")
     for a in res["assets"]:
         if not a["segments"]:
             continue
         L.append(f"### {a['asset']} · {a['source']}")
         L.append("")
-        L.append("| 段 | 规则 | 进场日 | 进场价 | 错过的第一段 | 进场后最大回撤 | 180 天 | 365 天 | 回本天数 | 回到开段日 | 随机分位(收益/回撤) |")
-        L.append("|---|---|---|---|---|---|---|---|---|---|---|")
+        L.append("| 段 | 规则 | 进场日 | 进场价 | 错过的第一段 | 进场后最大回撤 | 180 天 | 365 天 | 回本(进场→1.0) | 回本(开段→1.0) | 最长水下 | 随机分位(收益/回撤) |")
+        L.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
         for s in a["segments"]:
             for r in s["rows"]:
                 ctrl = s["control"]["rules"].get(r["rule"], {})
                 pct = (f"{_num(ctrl.get('pct_ret'), 3)} / {_num(ctrl.get('pct_dd'), 3)}"
                        if ctrl.get("pct_ret") is not None or ctrl.get("pct_dd") is not None else "—")
-                luw = "—" if r["luw"] is None else f"{r['luw']}" + ("(未回本)" if r["luw_censored"] else "")
+                luw = "—" if r["luw"] is None else f"{r['luw']}" + (f"(末段起 {r['luw_censored']})" if r["luw_censored"] else "")
+                pb_e = "—" if r["nav_payback"] is None else str(r["nav_payback"])
+                pb_s = "—" if r["payback_from_start"] is None else str(r["payback_from_start"])
                 L.append(f"| {s['seg_no']} | {RULE_LABEL[r['rule']]} | {r['entry_date'] or '未触发'} | "
                          f"{_num(r['entry_price'])} | {_pct(r['missed_first'])} | {_pct(r['max_dd'])} | "
-                         f"{_pct(r['ret_180'])} | {_pct(r['ret_365'])} | {luw} | "
-                         f"{r['recover_to_start'] if r['recover_to_start'] is not None else '未回本'} | {pct} |")
+                         f"{_pct(r['ret_180'])} | {_pct(r['ret_365'])} | {pb_e} | {pb_s} | {luw} | {pct} |")
         L.append("")
         for s in a["segments"]:
             notes = []
+            if s.get("b_note"):
+                notes.append(s["b_note"])
             if s["b_mode"] == "structure_only":
+                notes.append(f"(b) {s['b_detail']}")
+            if s["b_mode"] == "full":
                 notes.append(f"(b) {s['b_detail']}")
             if s["d_detail"]:
                 notes.append(f"(d) {s['d_detail']}")
+            if not s["d_detail"] and s.get("d_maybe"):
+                notes.append(f"(d) 未触发,但最早可能触发日 {s['d_maybe']}(读不到的项若都算 yes 也够线)⇒ 「未触发」不可判定")
             if s["control"].get("pool_n") == 0:
                 notes.append("随机对照池为空(最低收盘就是段末)⇒ 本段不做分位")
             if notes:
@@ -648,9 +681,39 @@ def write_report(res: dict) -> None:
     L.append("")
     L.append("- 段数少 ⇒ 中位只是摘要,逐段列表是主产物;不作统计显著性主张。")
     L.append("- 200 日均线算在标的自己的收盘上;生产的 `dist_200` 算在 ① 面板 NAV 上(口径不同,见 ① 节)。")
-    L.append("- (b)/(d) 用生产的 `dossier_context` 时点重建;读不到的项记 unreadable,不��� no。")
+    L.append("- (b)/(d) 用生产的 `dossier_context` 时点重建;读不到的项记 unreadable,不当 no;"
+             "(d) 的「未触发」若属于「读不到也够线」的情形,已标「不可判定」。")
+    L.append("- (b) 的周线结构是 **BTC 级**读数(周日收盘取自 BTC),ETH 的段也用 BTC 的周线结构 —— 与生产 D1 清单同口径。")
     L.append("- 2011 年那段的 200 日均线只有 2011-01-01 起的数据可算 ⇒ 真 MA200 更高 ⇒ 那段的开段日是**上界**(真实可能更早)。")
-    L.append("- 收盘价口径,无成交成本、无滑点、无资金费(现货持有)。")
+    L.append("- 收盘价口径,无成交成本、无滑点、无资金费(现货持有);回本天数要**收盘**回到进场价才算数,盘中触达不算。")
+    L.append("- 随机对照池只取「段内最低收盘之后、且还在这一段里」的日子:最低收盘落在段末的段没有池子、不做分位。")
+    L.append("")
+    L.append("## ⑥ 读数(交 Jazz)")
+    L.append("")
+    prim = res["assets"][0]["segments"]
+    L.append(f"主源 BTC(macro_daily)共 {len(prim)} 段。逐规则中位(中位只是摘要,逐段列表才是主产物):")
+    L.append("")
+    L.append("| 规则 | 中位错过的第一段 | 中位进场后最大回撤 | 中位 365 天账户收益 | 中位回本天数(开段→1.0) | 随机分位中位(收益) |")
+    L.append("|---|---|---|---|---|---|")
+    for r in RULES:
+        rs = [x for s in prim for x in s["rows"] if x["rule"] == r and x["entry_date"]]
+        if not rs:
+            continue
+        pcts = [s["control"]["rules"].get(r, {}).get("pct_ret") for s in prim]
+        pcts = [p for p in pcts if p is not None]
+        L.append(f"| {RULE_LABEL[r]} | {_pct(_median([x['missed_first'] for x in rs]))} | "
+                 f"{_pct(_median([x['max_dd'] for x in rs]))} | {_pct(_median([x['ret_365'] for x in rs]))} | "
+                 f"{_median([x['payback_from_start'] for x in rs if x['payback_from_start'] is not None])} | "
+                 f"{_num(_median(pcts), 3) if pcts else '—'} |")
+    L.append("")
+    L.append("- **(a) 这道门挡掉的是风险还是第一段回升**:见 J2 —— (a) 的进场日相对「同段随机进场日」的 365 天收益分位中位"
+             f"{_num(j['J2']['median_pct_a'], 3)}(n={j['J2']['n_segments_with_pct']} 段有池子)。分位 < 0.5 ⇒ "
+             "深跌之后等红旗撤,比在同一段里随便挑一天进场更差。")
+    L.append("- **(c) 对照臂并没有全面更好**:J1 判据(365 天中位更高且回撤中位不比 (a) 差 10pp 以上)"
+             f"⇒ **{'成立' if j['J1']['verdict'] else '不成立'}**;J3 假突破成本 = "
+             f"{j['J3']['n_new_low']}/{j['J3']['n_segments']} 段 = {_pct(j['J3']['verdict'])}。")
+    L.append("- **只读**:不改任何规则、不写任何表、不进名册。结论交 Jazz —— 这是「这道门在这种状态下的账户口径代价」,"
+             "不是「怎么改门」。")
     L.append("")
     REPORT_REPO.write_text("\n".join(L) + "\n", encoding="utf-8")
     RESULTS_REPO.write_text(json.dumps(res, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
@@ -669,8 +732,9 @@ def _selftest() -> None:
     assert "2020-01-02" not in m
     print("  [ok] ma_obs:最近 n 根日线的均值,不足 n 根没有值")
 
-    # 2) 段:开段 / 冷却
-    dd = [f"d{i:03d}" for i in range(600)]
+    # 2) 段:开段 / 冷却(真实日历日 —— 冷却判定按日历天算,假日期串无法解析)
+    base = date(2015, 1, 1)
+    dd = [(base + timedelta(days=i)).isoformat() for i in range(600)]
     ser = {d: 100.0 for d in dd}
     for d in dd[100:150]:
         ser[d] = 60.0
@@ -679,14 +743,14 @@ def _selftest() -> None:
     ma = {d: 100.0 for d in dd}
     segs = find_segments(dd, ser, ma)
     assert len(segs) == 1, segs
-    assert segs[0]["start"] == "d100" and segs[0]["last"] == "d149", segs
+    assert segs[0]["start"] == dd[100] and segs[0]["last"] == dd[149], segs
     print("  [ok] find_segments:开段日 = 首次满足日;180 天冷却期内再触发不开新段")
 
     # 3) 段:冷却期之后再触发 ⇒ 开新段
     for d in dd[350:400]:
         ser[d] = 60.0
     segs2 = find_segments(dd, ser, ma)
-    assert len(segs2) == 2 and segs2[1]["start"] == "d350", segs2
+    assert len(segs2) == 2 and segs2[1]["start"] == dd[350], segs2
     print("  [ok] find_segments:冷却期(> 180 天)之外再触发 ⇒ 开新段")
 
     # 4) 账户口径:进场前持现金 = 0 收益
@@ -701,10 +765,15 @@ def _selftest() -> None:
     print("  [ok] max_dd_after:进场后最大回撤(收盘口径)")
 
     # 6) 回本:house_rules.underwater / luw_le 都在场
+    #    口径(生产实现):水下一段 = 从高点日到第一次回到 ≥ 高点的那天(日历天)
     pts = [("2020-01-01", 1.0), ("2020-01-02", 0.9), ("2020-01-03", 1.1)]
     uw = underwater(pts)
-    assert uw["days"] == 1 and uw["censored_from"] is None, uw
-    print("  [ok] house_rules.underwater:水下天数与截断标记")
+    assert uw["days"] == 2 and uw["censored_from"] is None, uw
+    # 末段还在水下 ⇒ censored_from = 该段高点日
+    pts2 = pts + [("2020-01-04", 0.8), ("2020-01-05", 0.85)]
+    uw2 = underwater(pts2)
+    assert uw2["days"] == 2 and uw2["censored_from"] == "2020-01-03", uw2
+    print("  [ok] house_rules.underwater:水下天数(高点日→回到高点日)与末段截断标记")
 
     # 7) HOUSE_RULES:回看窗口申报不得违反周期口径
     from src.data.evaluation.house_rules import lookback_problems
@@ -718,8 +787,9 @@ def _selftest() -> None:
         from src.data.evaluation.scenario_ledger import validate
         d = json.loads(sc.read_text(encoding="utf-8"))
         today = date.today()
+        # 入库口径:ingest_repo() 用**文件级 author** 注入每条再 validate(2026-11-12 的坑)
         for e in d.get("entries", []):
-            why = validate(e, today)
+            why = validate({**e, "author": d.get("author")}, today)
             assert not why, (e.get("id"), why)
         print(f"  [ok] 情景文件 {sc.name}:{len(d.get('entries', []))} 条 validate() 全空")
     else:
