@@ -10,7 +10,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import pytest  # noqa: E402
+
 from src.data.ops import news_feed as nf  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_live_model(monkeypatch):
+    """S-987(12-09):这份文件里测模板分支的用例没有关模型 —— 在配了模型地址的机器上,它们会去打真的模型端点,
+    `test_run_once_is_dry_without_channel_and_writes_every_new_item` 因此直接红(走了模型分支,模板断言不成立)。
+    门的结论不能取决于那台机器的环境变量。默认:没配模型;谁碰到 `_chat` 谁红。要测模型分支的用例照旧自己把这两个换成假的。"""
+    from src.data.narrative import llm_narrator as ln
+    monkeypatch.setattr(ln, "configured", lambda: False)
+
+    async def reached_the_model(*a, **k):
+        raise AssertionError("测试打到了真的模型端点 —— 要测模型分支就自己接假的 _chat")
+    monkeypatch.setattr(ln, "_chat", reached_the_model)
 
 
 def test_relevance_matches_whole_words_and_scores_sources():
