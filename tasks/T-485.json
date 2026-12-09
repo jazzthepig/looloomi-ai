@@ -1,0 +1,43 @@
+{
+ "id": "T-485",
+ "title": "深跌之后,「200 日线下不开新多」这条红旗挡掉的是风险,还是第一段回升?—— 按时点、逐段列出、同段随机进场日对照(检验 / 挖掘,只读)",
+ "lane": "lane-a",
+ "owner": "lane-a",
+ "status": "open",
+ "created": "2026-12-09",
+ "source": "Seth 2026-12-09 高维复盘派活。12-08 收盘 BTC 47,328:在 200 日线下 32.8%(线约 70,400)、MVRV 0.923、恐惧贪婪 5、HL 面板 7 日资金费转负 −1.0%、美国现货 ETF 12-08 / 12-09 连续两天净流入(+2.1 亿 / +4.2 亿)。按 Jazz 12-01「200 日线 = 红旗线,大盘红旗亮不开新多」,多头一侧要等价格再涨约 49% 才解禁;D1 盯盘清单回到持有要「周线结构修好 且 稳定币 30 日转正」。问题:在「线下 ≥ 30%」这种深跌状态里,这两道门各自让账户错过多少、又挡掉多少。",
+ "assigned_by": "seth",
+ "assigned_at": "2026-12-09T11:20:00Z",
+ "acceptance": {
+  "check": "① 数据:BTC 用 macro_daily 的 btc_price_usd(2011 起)与 ohlcv_daily(source='binance_hist',2017-08 起)两源,ETH 用 binance_hist;重叠段两源逐日差先报。② 段的定义(写死,不调):收盘相对 200 日均线 ≤ −30% 的第一天开一段,此前 180 天内没有开过段;逐段列出日期、当日回撤、MVRV(有则给)。③ 从开段日起账户在现金,五条回场规则各算一遍:(a) 收盘站回 200 日线(现行红旗);(b) D1 清单回到持有 —— import 生产的 src/data/execution/dossier_context.weekly_structure,稳定币条件只在有数据的段里加、没有的段单列「只有结构」;(c) 收盘站上 50 日均线(唯一一条回看 ≤ 60 天的对照臂,不扫参数);(d) 吸筹清单 ≥ 5 / 8(dossier_context.checklists 能按时点重建就算,不能就写「不可重建」及缺哪几条);(e) 开段日起一直持有。④ 每段每条规则报:进场日与进场价、从段内最低收盘到进场已涨多少(= 错过的第一段)、进场后最大回撤、开段日起 180 / 365 天的账户收益、回到开段日净值用的天数(回本时间,Jazz 11-11 的风险判据)。⑤ 零信号对照:同一段内「最低收盘日之后」随机进场日 500 次(apparatus 的零分布,固定种子),每条规则给它在随机分布里的分位。⑥ 判据写在报告开头、算之前:J1 = (c) 的 365 天账户收益中位高于 (a) 且进场后最大回撤中位不比 (a) 差 10 个点以上;J2 = (a) 相对随机进场日的分位中位 < 0.5(红旗在深跌后比随便挑一天还差);J3 = 假突破成本:(c) 进场后又创段内新低的段数 / 总段数。⑦ 段数会很少(预计 5–8 段)⇒ 逐段列表是主产物,中位只作摘要;本卡不改任何规则、不外推,结论交 Jazz。⑧ 研究脚本声明 HOUSE_RULES(layer = ③ / ⓪、lookbacks 逐个申报:200 日 = 被检验的那道门,50 日 = 对照臂),带 --selftest;前向预期 3–5 条写进 docs/research/scenarios/lane-a-T-485.json(台账格式,写在跑之前)。卡 in_review,推 lane-a/T-485;12-12 前交第一版。",
+  "expect": "报告 docs/research/T-485_redflag_reentry.md 开头有算之前写下的 J1 / J2 / J3;逐段列表(每段 × 五条规则)齐;随机进场日对照的分位齐;--selftest 全过;前向预期文件每条 validate() 为空;卡 in_review,分支 lane-a/T-485 已推。"
+ },
+ "prior_value": "问题 0:这落在 ③ 敞口层与 ⓪ 的交界,读的是反射(价格相对均线),不是因 —— 所以它最多回答「现行这道门在这种状态下的代价」,不产生新信号。按 0c 不挑规则机器:被检验的是一条已经裁定的规则(12-01 红旗线)在一个具体状态(线下 ≥ 30%)里的账户口径代价,对照臂只有一条、事先写死。之所以现在做:12-09 复盘的三格情境里,反弹那一格(BTC 01-06 > 54,000,28%)系统在任何一层都没有表达 —— 多头被红旗挡到约 70,400,清单要等 10 周均线与稳定币;这一格若成立,代价是多少,现在没有一个数。Seth 凭记忆的先验(未核,不许引用):2018-12、2020-03、2022-11 三个底之后,价格站回 200 日线时已离最低收盘约 +25% 到 +60%。",
+ "depends_on": [],
+ "allowed_paths": [
+  "docs/research/t485_redflag_reentry.py",
+  "docs/research/T-485_redflag_reentry.md",
+  "docs/research/T-485_redflag_reentry_results.json",
+  "docs/research/scenarios/lane-a-T-485.json",
+  "tasks/T-485.json",
+  "tasks/BOARD.md"
+ ],
+ "forbidden_paths": [
+  "src/",
+  "docs/DECISIONS.md",
+  "MINIMAX_SYNC.md",
+  "Shadow/",
+  ".seth_bot/",
+  ".lane_bot/",
+  "scripts/lane_bot/",
+  "scripts/seth_bot/"
+ ],
+ "deliverables": [
+  "docs/research/t485_redflag_reentry.py",
+  "docs/research/T-485_redflag_reentry.md",
+  "docs/research/T-485_redflag_reentry_results.json",
+  "docs/research/scenarios/lane-a-T-485.json"
+ ],
+ "notes": "Seth 派活备注:先切新分支 `git fetch origin && git switch -c lane-a/T-485 origin/main`。T-482 的 CHANGES(§Seth-1209c)先收口再开这张;两张不要混在一个分支。第 30 步前推第一版(哪怕只有 selftest 与段的列表),上下文到 80% 先降落再续。T-476 的取数与票据守恒自检可以照搬思路,不要 import 那个脚本。",
+ "verified": null
+}
