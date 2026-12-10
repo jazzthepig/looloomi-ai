@@ -1,0 +1,44 @@
+{
+  "id": "T-488",
+  "title": "融合场(53 键)的近邻,对 BTC 之后 7 天的波动与方向,比基率 / 比尾随波动回归多知道什么?—— 用 S-1003 定过标的仪器,只读",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "open",
+  "created": "2026-12-10",
+  "source": "seth 12-10(Jazz「向量库够不够」→「开始吧」→「继续」)。S-1001 / S-1003 量了 24 维的 market_state_vectors:经近邻读出来有波动信息(少于尾随波动回归)、没有可测的方向信息。没测的是融合场(feature_matrix_daily,线上第四条描述臂 seth:exposure-knn-fused 读的那张)。仪器已经在仓库里并定过标:docs/research/s1003_readout.py。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-10T14:44:35Z",
+  "acceptance": {
+    "check": "python3 docs/research/t488_fused_readout.py --selftest 然后 --run(长跑后台 nohup,产物落 /Volumes/CometCloudAI/cometcloud-local/research/t488/,再把结果 JSON 放进仓库)。读库只经 anon:feature_matrix_daily、ohlcv_daily(BTC,source=binance_hist)。**仪器不许改、不许复制重写**:评分与目标从 docs/research/s1003_readout.py import(crps / mixture / segments / targets / known_before / persistence / pearson / corr_ci / paired;同目录脚本用 sys.path.insert(0, HERE) 引);向量与距离从 src/data/state/fused_knn.py import(pit_vectors / distance / KEYS / K / MIN_HIST / MIN_OVERLAP)。研究脚本声明 HOUSE_RULES。**不写任何生产表、不改 src/。**",
+    "expect": "① 向量 = fused_knn.pit_vectors(feature_matrix_daily 全史),与线上融合近邻臂同一份按时点 z;邻居 = fused_knn.distance 最近的 150 个;候选 = 决定日之前 31 天以上、且 7 天结果在决定日之前已经出来(s1003 的 known_before)。凑不满 150 个的决定日跳过,报跳过了几个。② 决定日 = 2021-01-03 起每 7 天一个(互不重叠);融合场历史不够的话从够的第一天起,报实际区间与 n。③ 目标两个:V = 之后 7 天已实现波动的对数,D = 7 天对数收益。臂:F(融合近邻)、U(基率)、P(尾随波动回归,只对 V)。读出两个:CRPS 的配对差(F 对 U、F 对 P;自助 10,000 次、种子 1003、95% 区间)与邻居均值对实际结果的相关(自助区间 + 秩相关)。④ 对照三个,做法照 s1003:D 上埋相关 0.26 / 0.15 的假信号、按日期打乱向量;埋法写清楚。**0.26 那个对照看不见 ⇒ 仪器在这个场上没定标,主结果不下结论,照实写。**⑤ 报告 docs/research/T-488_fused_readout.md(检验 / 挖掘两半),逐条答三个问题,每条带数与区间:1 仪器在这个场上能不能用(V 上 F 胜 U);2 V 上 F 胜不胜 P;3 D 上相关的区间跨不跨 0。旁边并排列出 24 维那张表的同一组数(读 docs/research/s1003_results.json,不重算)。⑥ 前向预期 3–5 条写在跑之前(docs/research/scenarios/lane-c-T-488.json),每条都要机器可结算。**Seth 写在跑之前的预期:**1 成立;2 不成立(F 胜不过 P);3 跨 0。哪一条与预期相反,都只是「值得立一条前向臂」,不是发现,报告里不要写成发现。",
+    "verify_query": "select count(*), min(d), max(d) from feature_matrix_daily"
+  },
+  "prior_value": "S-1003(24 维状态向量,309 个周决定日):邻居均值对实际结果的相关 —— V 上 旧尺 0.29 / 掩码 0.20 / 七组 0.16,尾随波动回归 0.39;D 上 +0.01 / −0.06 / −0.07(区间 ±0.13);埋 0.26 读出 0.16 – 0.18,埋 0.15 看不见。CRPS:V 上旧尺对基率 −0.0106 [−0.0174, −0.0040],对回归 +0.0123 [−0.0013, +0.0261]。",
+  "depends_on": [],
+  "allowed_paths": [
+    "docs/research/t488_fused_readout.py",
+    "docs/research/T-488_fused_readout.md",
+    "docs/research/T-488_fused_readout_results.json",
+    "docs/research/scenarios/lane-c-T-488.json",
+    "tasks/T-488.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t488_fused_readout.py",
+    "docs/research/T-488_fused_readout.md",
+    "docs/research/T-488_fused_readout_results.json",
+    "docs/research/scenarios/lane-c-T-488.json"
+  ],
+  "notes": "",
+  "verified": null
+}
