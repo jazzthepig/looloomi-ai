@@ -137,7 +137,7 @@ ATTRIBUTION (R62), never for neutralizing a book. Report total return vs hold-th
 
 5. **`bash scripts/preflight.sh` before EVERY push.** Railway auto-deploys on push; preflight is
    the ONLY prod gate. `py_compile` is NOT sufficient (2026-07-13: import-time error 502'd prod).
-   Preflight = compile + boot smoke + discipline suite + contract SCHEMA_VERSION echo.
+   Preflight = compile + boot + discipline + schema echo;只动状态文档 ⇒ 短闸 `docs_gate.py`(12-10)。
 
 5a. **每轮收尾自查 MINIMAX_SYNC 字符数,≥76,000 当场归档** —— 别等 preflight 报红
    (一天超限六次,四方共写+全局上限 ⇒ 挡的永远是跑 preflight 的人,不是写的人)。

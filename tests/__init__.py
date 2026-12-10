@@ -108,6 +108,16 @@ def net_who(current_test, argv) -> str:
     return a0 or "(unknown)"
 
 
+def doc_read_rel(path: str, root: str, cwd: str):
+    """纯函数。被打开的路径 → 相对仓库根的写法(正斜杠);不在仓库里 ⇒ None。相对路径按当前目录算。"""
+    p = path if _os.path.isabs(path) else _os.path.join(cwd, path)
+    p = _os.path.normpath(p)
+    root = _os.path.normpath(root) + _os.sep
+    if not p.startswith(root):
+        return None
+    return p[len(root):].replace(_os.sep, "/")
+
+
 def net_allowed(who: str) -> bool:
     """纯函数。只认 ONLINE_BY_DESIGN:整条 nodeid,或者模块式测试的文件名。"""
     return who in ONLINE_BY_DESIGN
@@ -156,3 +166,42 @@ if _os.environ.get("DISABLE_BACKGROUND_LOOPS", "").lower() in ("1", "true", "yes
 
     _socket.getaddrinfo = _gated_getaddrinfo
     _socket.socket.connect = _gated_connect
+
+    # ── S-996:谁读了状态文档 ────────────────────────────────────────────────────────────────────
+    # 只改状态文档的提交走短闸(scripts/docs_gate.py),短闸只跑「读这些文件的那几条」。那份读者清单不能靠猜:
+    # 门模式下把每一次对状态文档的读记到 _reports/preflight_doc_reads.jsonl,全闸最后一步对清单。只记录,不拦。
+    try:
+        from scripts.docs_gate import eligible_file as _doc_eligible
+    except Exception:                                        # noqa: BLE001 —— 清单读不到就不记;全闸照常
+        _doc_eligible = None
+    if _doc_eligible is not None:
+        _DOC_ROOT = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))) + _os.sep
+        _DOC_LOG = _os.path.join(_DOC_ROOT, "_reports", "preflight_doc_reads.jsonl")
+        _doc_seen: set = set()
+        _doc_busy = [False]
+
+        def _doc_hook(event, args):
+            if event != "open" or _doc_busy[0]:
+                return
+            try:
+                path = args[0]
+                if not isinstance(path, str):
+                    return
+                rel = doc_read_rel(path, _DOC_ROOT, _os.getcwd())
+                if rel is None or not _doc_eligible(rel):
+                    return
+                who = net_who(_os.environ.get("PYTEST_CURRENT_TEST"), _sys.argv)
+                if (who, rel) in _doc_seen:
+                    return
+                _doc_seen.add((who, rel))
+                _doc_busy[0] = True
+                try:
+                    _os.makedirs(_os.path.dirname(_DOC_LOG), exist_ok=True)
+                    with open(_DOC_LOG, "a", encoding="utf-8") as f:
+                        f.write(_json.dumps({"who": who, "path": rel}, ensure_ascii=False) + "\n")
+                finally:
+                    _doc_busy[0] = False
+            except Exception:                                # noqa: BLE001 —— 记录失败不影响任何测试
+                _doc_busy[0] = False
+
+        _sys.addaudithook(_doc_hook)
