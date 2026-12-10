@@ -181,14 +181,17 @@ def t_plan_states_the_upper_bound_not_a_guess():
 def t_summary_reports_the_shortest_not_just_the_average():
     """横截面窗口由最短的那批决定,不由平均决定。"""
     from src.data.market.deep_walk import DeepResult
+    # depth_days 量的是「到今天(UTC)」的天数 ⇒ 起点必须从真实的今天往回数,不能从冻结的 TODAY:
+    # 冻结版在 2026-12-11(TODAY + 100 天)起把 200 天读成 ≥ 300,「最短也报出来」自己变红(12-10,Mac 在 JST 先到)。
+    now = dt.datetime.now(dt.timezone.utc).date()
     rs = [DeepResult(f"s{i}", f"c{i}", REACHED_GENESIS, "", "2013-01-01",
-                     (TODAY - dt.timedelta(days=d)).isoformat(), 100, 5, 1)
+                     (now - dt.timedelta(days=d)).isoformat(), 100, 5, 1)
           for i, d in enumerate([4000] * 200 + [200] * 62)]
     s = summarise(rs)
     _check("中位数落在长的那批", s["median_depth_days"] > 3000,
            str(s["median_depth_days"]))
     _check("p10 暴露出短的那批", s["p10_depth_days"] < 1000, str(s["p10_depth_days"]))
-    _check("最短也报出来", s["min_depth_days"] < 300, str(s["min_depth_days"]))
+    _check("最短也报出来", s["min_depth_days"] == 200, str(s["min_depth_days"]))
     _check("说明点破窗口由最短决定", "最短的那批决定" in s["reason"], s["reason"])
 
     empty = summarise([DeepResult("x", "y", NO_DATA, "", "2013-01-01")])

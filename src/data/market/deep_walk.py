@@ -96,7 +96,7 @@ class DeepResult:
     def depth_days(self) -> Optional[int]:
         if not self.earliest_reached:
             return None
-        return (dt.date.today() - dt.date.fromisoformat(self.earliest_reached)).days
+        return (dt.datetime.now(dt.timezone.utc).date() - dt.date.fromisoformat(self.earliest_reached)).days
 
     @property
     def shortfall_days(self) -> Optional[int]:
@@ -160,7 +160,7 @@ async def walk_symbol(
     HTTP,所以它可以被完全离线地测试。**注入不是为了优雅,是为了这层的判断
     (何时停)能在没有网络的情况下被验证。**
     """
-    end = end or dt.date.today()
+    end = end or dt.datetime.now(dt.timezone.utc).date()
     all_candles: list = []
     earliest: Optional[dt.date] = None
     consecutive_empty = 0
