@@ -50,7 +50,7 @@ ALLOWED_TOOLS = [
 # 工具白名单逐项作为独立参数传(模式里有空格):zsh 的 ${(@s:,:)…} 按逗号拆、每项保持一个词。
 # unset INTERNAL_TOKEN:lane 不需要它;它出现在 shell 环境里时,preflight 的 schema-drift 检查会对线上 401(10-07 B 撞上)。
 #: 2026-10-20(service_role 泄露后 Jazz 裁定):lane 只拿 publishable key。登录 shell 读完 rc 之后先清掉一切可能带进来的
-#: 写权限 key,再只放回 lane_bot 交给它的那一把(lane_db_env 已验过是 sb_publishable_)。
+#: 写权限 key,再只放回 lane_bot 交给它的那一把(lane_db_env 已验过:sb_publishable_,或这条 lane 自己的 lr_ 读 token)。
 _SCRUB = ("unset INTERNAL_TOKEN EXECUTOR_TOKEN SUPABASE_SERVICE_KEY SUPABASE_SERVICE_ROLE_KEY SUPABASE_SECRET_KEY "
           "SUPABASE_KEY SUPABASE_URL HL_API_WALLET_PRIVATE_KEY; "
           '[ -n "$LANE_SUPABASE_KEY" ] && export SUPABASE_URL="$LANE_SUPABASE_URL" SUPABASE_KEY="$LANE_SUPABASE_KEY"; '
@@ -285,13 +285,32 @@ def data_root(fallback: str) -> str:
 LANE_ENV_FILE = Path(os.environ.get("LANE_ENV_FILE", "~/.cometcloud/lane.env")).expanduser()
 
 
-def lane_db_env(path: Path = LANE_ENV_FILE) -> dict[str, str]:
-    """→ {LANE_SUPABASE_URL, LANE_SUPABASE_KEY},只在 key 是 sb_publishable_ 时给;否则 {}(lane 照跑,只是连不上库)。
-    宁可连不上,也不把一把能写库的 key 交给跑在第三方中转上的 lane。值不进日志。"""
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return {}
+#: 12-10(S-990):每个读的人自己的 token(`src/api/routers/lane_read.py`,Jazz 11-13「不能 anonymous」)。
+#: lane.env 里**同时**有 `LANE_READ_URL` 与这个读者的 `LANE_READ_TOKEN_<名字>` ⇒ 这个读者走有名字的入口,读的每一次都记在 data_access_log;
+#: 缺任何一样 ⇒ 仍是 publishable key 的老路。两样都由 `scripts/lane_tokens.py` 写:token 先写,地址要等线上逐把验通之后才写,
+#: 所以「Railway 那头还没配好」的时候没有一条 lane 会被切到一个只会回 401 的入口上。
+READ_TOKEN_PREFIX = "lr_"
+READ_TOKEN_MIN = 24
+READ_URL_SUFFIX = "/lane"
+
+
+def read_token_var(reader: str) -> str:
+    """纯函数。读者名 → lane.env 里的变量名(`lane-a` → `LANE_READ_TOKEN_LANE_A`)。"""
+    return "LANE_READ_TOKEN_" + re.sub(r"[^A-Z0-9]", "_", reader.upper())
+
+
+def read_token_ok(tok: str) -> bool:
+    """纯函数。只认 `lr_` 开头、够长、不含分隔符的 token —— Supabase 的任何一把 key(sb_… / JWT)都过不了这一关。"""
+    return tok.startswith(READ_TOKEN_PREFIX) and len(tok) >= READ_TOKEN_MIN and not re.search(r"[\s,:'\"]", tok)
+
+
+def read_url_ok(url: str) -> bool:
+    """纯函数。https、以 /lane 结尾(脚本拼的是 `<地址>/rest/v1/<表>`)。"""
+    return url.startswith("https://") and url.rstrip("/").endswith(READ_URL_SUFFIX) and not re.search(r"\s", url)
+
+
+def parse_env(text: str) -> dict[str, str]:
+    """纯函数。`KEY=VALUE` 逐行;注释、空行、没有等号的行不算。"""
     kv: dict[str, str] = {}
     for line in text.splitlines():
         line = line.strip()
@@ -299,6 +318,22 @@ def lane_db_env(path: Path = LANE_ENV_FILE) -> dict[str, str]:
             continue
         k, v = line.removeprefix("export ").split("=", 1)
         kv[k.strip()] = v.strip().strip("'\"")
+    return kv
+
+
+def lane_db_env(path: Path = LANE_ENV_FILE, reader: str = "") -> dict[str, str]:
+    """→ {LANE_SUPABASE_URL, LANE_SUPABASE_KEY}。给了读者名、且 lane.env 里有地址 + 这个读者自己的 token ⇒ 给那一把(别人的不给);
+    否则只在 key 是 sb_publishable_ 时给;都不合格 ⇒ {}(lane 照跑,只是连不上库)。
+    宁可连不上,也不把一把能写库的 key 交给跑在第三方中转上的 lane。值不进日志。"""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    kv = parse_env(text)
+    if reader:
+        rurl, rtok = kv.get("LANE_READ_URL", ""), kv.get(read_token_var(reader), "")
+        if read_url_ok(rurl) and read_token_ok(rtok):
+            return {"LANE_SUPABASE_URL": rurl.rstrip("/"), "LANE_SUPABASE_KEY": rtok}
     url, key = kv.get("SUPABASE_URL", ""), kv.get("SUPABASE_KEY", "")
     if not url.startswith("https://") or not key.startswith("sb_publishable_"):
         log(f"lane.env 不合格(要 https URL + sb_publishable_ key)—— 不给 lane 任何库凭证:{path}")
@@ -310,6 +345,8 @@ def lane_db_env(path: Path = LANE_ENV_FILE) -> dict[str, str]:
 #: 只给 publishable key(SUPABASE_URL / SUPABASE_KEY 两个名字,脚本照 T-142 的写法读),环境里其余一律不带:
 #: lane_bot 自己的进程可能带着别的 key,脚本是 lane 写、Seth 合并的代码,不该看到它们。
 WEEKLY_TIMEOUT_S = 1800
+#: 每周脚本在 data_access_log 里的名字(不是某一条 lane)。
+WEEKLY_READER = "weekly"
 
 
 FALLBACK_ENV_FILE = Path(os.environ.get("LANE_FALLBACK_ENV_FILE", "~/.cometcloud/lane_fallback.env")).expanduser()
@@ -468,9 +505,9 @@ def run_weekly(cfg: dict, st: dict, at: dt.datetime) -> None:
             log(f"✗ weekly {job['name']}:脚本不在仓库里 —— {job['script']}")
             st[key] = at.isoformat()
             continue
-        db = lane_db_env()
+        db = lane_db_env(reader=WEEKLY_READER)
         if not db:
-            log(f"✗ weekly {job['name']}:没有合格的 publishable key,不跑(下一次检查再试)")
+            log(f"✗ weekly {job['name']}:没有合格的读库凭证,不跑(下一次检查再试)")
             continue
         try:
             p = subprocess.run([sys.executable, "-I", str(script)], cwd=ROOT, env=weekly_env(db),
@@ -569,7 +606,7 @@ def run_lane(lane: str, cfg: dict, reason: str, dry: bool = False, task: str = "
                LANE_TOOLS=",".join(ALLOWED_TOOLS), LANE_WORKTREE=wt, LANE_MAIN=str(ROOT),
                LANE_DATA=data_root(wt),
                LANE_SETTINGS=str(guard_settings(lane, (wt, str(ROOT), data_root(wt)), fb_settings)),
-               **lane_db_env(), **fb)
+               **lane_db_env(reader=lane), **fb)
     RUNS.mkdir(parents=True, exist_ok=True)
     started = now()
     p = subprocess.Popen(launch_argv(cfg), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
