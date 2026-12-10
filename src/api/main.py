@@ -6427,6 +6427,13 @@ async def beta_core_curve(limit: int = 400):
         return JSONResponse(status_code=503, content={"error": str(e)[:160]})
 
 
+@app.get("/livez")
+async def livez():
+    """部署切换用的存活探针(S-989):进程能接请求就回 200,**不看数据层**。Railway 等它回 2xx 才把流量切到新进程
+    (`railway.json` 的 `deploy.healthcheckPath`,清单在 `scripts/deploy_paths.py`)。数据层的好坏看下面的 `/health`。"""
+    return {"ok": True}
+
+
 @app.get("/health")
 async def health():
     payload = _health_with_data_layer()

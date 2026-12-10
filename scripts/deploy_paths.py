@@ -51,8 +51,18 @@ def touches_runtime(paths: Iterable[str]) -> bool:
     return any(matches(p, pat) for p in paths for pat in PATTERNS)
 
 
+#: 部署切换用的存活探针(S-989,Jazz 12-10)。Railway 等它回 2xx 才把流量切到新进程,旧进程在那之前继续接请求。
+#: 必须是「进程能接请求就回 200」的路由 —— 不能是 `/health`(数据层降级时回 503,那样库一出问题连修复都部署不上去)。
+HEALTHCHECK_PATH = "/livez"
+#: 探针等多久算部署失败(秒)。开机到能接请求约 10–15 秒;失败 = 新版不上线,旧版继续跑。
+HEALTHCHECK_TIMEOUT_S = 120
+#: Railway 打探针时用的 Host 头(它的文档写明;按主机名限制入站的应用要放行它 —— 我们没有这种限制,测试里带着它打)。
+HEALTHCHECK_HOST = "healthcheck.railway.app"
+
+
 def railway_config() -> dict:
-    return {"$schema": "https://railway.com/railway.schema.json", "build": {"watchPatterns": list(PATTERNS)}}
+    return {"$schema": "https://railway.com/railway.schema.json", "build": {"watchPatterns": list(PATTERNS)},
+            "deploy": {"healthcheckPath": HEALTHCHECK_PATH, "healthcheckTimeout": HEALTHCHECK_TIMEOUT_S}}
 
 
 def changed_between(a: str, b: str = "HEAD", root: Optional[Path] = None) -> Optional[list[str]]:

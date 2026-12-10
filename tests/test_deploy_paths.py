@@ -139,3 +139,33 @@ def test_the_bot_commits_runtime_changes_last_and_the_wait_script_uses_the_same_
     for rel in ("scripts/wait_for_deploy.sh", "scripts/postdeploy_verify.sh"):
         assert "deploy_paths.py --is-current" in (ROOT / rel).read_text(encoding="utf-8"), rel
     assert "_runtime_current(live)" in (ROOT / "scripts/deploy_health_gate.py").read_text(encoding="utf-8")
+
+
+def test_the_deploy_healthcheck_is_a_liveness_route_not_a_data_health_route(monkeypatch):
+    """S-989:Railway 等探针回 2xx 才把流量切到新进程;超时 = 这次部署失败、旧版继续跑。所以探针必须是
+    「进程能接请求就回 200」:① 它是真路由(不是被 SPA 兜底接住的页面);② 带着 Railway 探针的 Host 头也回 200;
+    ③ **数据层降级、`/health` 回 503 的时候它仍然回 200** —— 否则库一出问题,连修复都部署不上去;④ 不被限流。"""
+    from fastapi.testclient import TestClient
+
+    import src.api.main as main
+    from src.api.middleware import rate_limit
+    cfg = dp.railway_config()["deploy"]
+    assert cfg == {"healthcheckPath": dp.HEALTHCHECK_PATH, "healthcheckTimeout": dp.HEALTHCHECK_TIMEOUT_S}
+    assert 30 <= dp.HEALTHCHECK_TIMEOUT_S <= 300, "太短 = 慢一点的开机被判失败;超过 300 没有意义(Railway 的默认上限)"
+    assert dp.HEALTHCHECK_PATH not in ("/health", "/api/v1/health"), "这两条在数据层降级时回 503"
+    assert rate_limit._is_exempt(dp.HEALTHCHECK_PATH), "探针被限流 = 部署失败"
+    routes = {getattr(r, "path", None) for r in main.app.routes}
+    assert dp.HEALTHCHECK_PATH in routes, "探针路径不是一条注册的路由"
+
+    c = TestClient(main.app)
+    monkeypatch.setattr(main, "_health_with_data_layer", lambda: {"status": "degraded", "why": "test"})
+    assert c.get("/health").status_code == 503
+    r = c.get(dp.HEALTHCHECK_PATH, headers={"host": dp.HEALTHCHECK_HOST})
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert r.headers["content-type"].startswith("application/json"), "回的是页面而不是探针 —— 被 SPA 兜底接住了"
+
+
+def test_the_gate_probes_the_same_path_railway_will():
+    smoke = (ROOT / "scripts" / "smoke_test.py").read_text(encoding="utf-8")
+    assert "from scripts.deploy_paths import HEALTHCHECK_HOST, HEALTHCHECK_PATH" in smoke
+    assert "client.get(HEALTHCHECK_PATH" in smoke and "h.status_code == 200" in smoke, "开机冒烟不再打部署探针"

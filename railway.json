@@ -15,5 +15,9 @@
       "/nixpacks.toml",
       "/railway.json"
     ]
+  },
+  "deploy": {
+    "healthcheckPath": "/livez",
+    "healthcheckTimeout": 120
   }
 }

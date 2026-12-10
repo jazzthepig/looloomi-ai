@@ -43,6 +43,7 @@ _UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
 
 # Paths that bypass rate limiting entirely
 _EXEMPT_PREFIXES = (
+    "/livez",           # S-989:部署切换的存活探针 —— 被限流挡掉 = 部署失败
     "/health",
     "/api/v1/health",
     "/.well-known",

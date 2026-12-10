@@ -117,6 +117,12 @@ def _boot_and_probe():
                 f"put the wait inside a task (S-984)")
             r = client.get("/internal/build-state")
             assert r.status_code == 200, f"/internal/build-state → {r.status_code}"
+            # S-989:Railway 等这个探针回 2xx 才切流量。它坏了 = 以后每次部署都失败、线上静静停在旧版 —— 所以在门里打一次,
+            # 带着 Railway 探针用的 Host 头。
+            from scripts.deploy_paths import HEALTHCHECK_HOST, HEALTHCHECK_PATH
+            h = client.get(HEALTHCHECK_PATH, headers={"host": HEALTHCHECK_HOST})
+            assert h.status_code == 200, f"deploy healthcheck {HEALTHCHECK_PATH} → {h.status_code}: the next deploy would never go live"
+            print(f"    · deploy healthcheck {HEALTHCHECK_PATH} → 200")
     finally:
         if restore is not None:
             asyncio.create_task = restore
