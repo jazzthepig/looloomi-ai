@@ -12,11 +12,16 @@
   * regime 分段:用**打分表自带的 regime**(重建段 = cis_rebuild_daily v1.3 的 regime;官方段 =
     cis_official_daily 的 regime);每 regime ≥ 6 个有效窗才报。regime_daily 只留作「有标签/无标签」
     两段的**探索性**切分。
-  * 零分布(本底)两行并列:
-      (1) 逐日打乱:每天在名字之间打乱该分项分数(保留每日分布)≥ 500 次;
-      (2) 固定置换:抽一个**名字级置换,全段每天同一个**(拆掉名字↔分数的对应,保留跨天的时间结构)
-          ≥ 500 次。
-    分位用 apparatus.percentile_of。**判语按固定置换那行写**(逐日打乱那行并列报出来)。
+  * 零分布(本底)**四条并列**(每条 ≥ 500 抽,同一 seed 家族):
+      (1) 逐日打乱:每天在名字之间打乱该分项分数(保留每日分布);
+      (2) 名字级固定置换:抽一个**名字级置换,全段每天同一个** —— 强加**完全持久的名次**
+          (拆掉名字↔分数的对应,但每个名字的名次全段钉死);
+      (3) 整列一次性:整条列的格子在**全段所有日子之间**一次性打乱;
+      (4) 名字级**序列互换**(Seth 12-09 指定的判语口径):名字 j 拿名字 π(j) 的**整条**分数序列,
+          分数自己的时间变化原样保留 —— 拆掉的是「这条分数序列属于哪个名字」。
+    分位用 apparatus.percentile_of。**判语按序列互换那行写**(另三行并列报出来)。
+  * regime 分段出**两套**:①**打分表自带**的 regime(主口径)②**regime_daily 当日标签**
+    (卡上字面的标签源)—— 两套并排,并报两套标签的逐日一致率。
   * 判据(写死):某臂「全段分位 ≥ 0.95」且「至少两个**已报**的 regime 里实际值与全段同号」⇒ 这一项有挑的信息。
 
 用法:
@@ -70,19 +75,23 @@ HOUSE_RULES = {
         "重建段终点 2026-10-09": "官方段从 2026-10-10 开始,重建段截在它前一天 ⇒ 两段不重叠",
         "composite 的列口径": "已发布段取 cis_official_daily.cis_score;重建段取 cis_rebuild_daily.raw_score"
                               "(两者同为「未经 regime 调整的综合分」;rebuild.score ≡ 官方 regime_adjusted_score,不用)",
-        "regime 来源": "**打分表自带的 regime**:重建段 = cis_rebuild_daily(code_ref=cis-standard-v1.3)的 "
+        "regime 来源": "**两套并排**:①**打分表自带的 regime**(主口径):重建段 = cis_rebuild_daily(code_ref=cis-standard-v1.3)的 "
                        "regime 字段(当天全表一个值,1,378 天都有);官方段 = cis_official_daily 的 regime 字段。"
-                       "regime_daily 只留作「有标签 / 无标签」两段的**探索性**切分(它的覆盖是 2025-05-03 起)",
+                       "②**regime_daily 当日标签**(卡上字面的标签源):regime_daily.regime_db,覆盖 2025-05-03 起。"
+                       "两套各算一遍分 regime 的 35 格,并报两套标签的**逐日一致率**",
         "固定置换本底": "第二个本底:**一次抽一个名字级置换,全段每天同一个** —— 拆掉「名字↔分数」的对应,"
-                        "保留跨天的时间结构(名字的分数水平是持久的)。它量的是「名字级噪声」:"
-                        "把名字随机分到分数档里,单靠这一层噪声能把挑选力顶到多大。"
-                        "**判语按这一行写**;另两条并列报出来",
-        "整列一次性本底": "第三个本底(Seth 12-09 要求与固定置换**并列报**):整条列的格子在**全段所有日子之间**"
-                          "一次性打乱 —— 连每日分布都不保留,是三条里最宽的一条。只保留「分数都来自同一列」。"
-                          "并列报是为了看结论是不是只靠某一条本底的构造",
-        "三条本底为什么不一致": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都"
-                                "落在它外面,分位不是 1.000 就是 0.000);固定置换保持跨天结构 ⇒ 本底宽得多;"
-                                "整列一次性把每日分布也拆了 ⇒ 更宽。量到的才是「这一项挑得动的幅度有没有超出名字级噪声」",
+                        "但每个名字的**名次全段钉死**(强加完全持久的名次)。它量的是「名字级噪声」:"
+                        "把名字随机分到分数档里,单靠这一层噪声能把挑选力顶到多大。**并列读数**",
+        "整列一次性本底": "第三个本底:整条列的格子在**全段所有日子之间**一次性打乱 —— 连每日分布都不保留,"
+                          "只保留「分数都来自同一列」。**并列读数**",
+        "序列互换本底(判语口径)": "**第四个本底,Seth 12-09 指定为判语口径**:名字 j 拿名字 π(j) 的**整条**分数序列 —— "
+                                  "分数自己的时间变化原样保留(被换过去的那条序列一格不改),拆掉的是「这条序列属于哪个名字」。"
+                                  "≥500 抽、固定种子。**判语按这一行写**;另三条并列报出来",
+        "四条本底的关系": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都"
+                          "落在它外面,分位不是 1.000 就是 0.000);固定置换钉死名次 ⇒ 本底宽得多;"
+                          "整列一次性把每日分布也拆了 ⇒ 更宽;序列互换保留「整条分数序列」(含它自己的时间变化)"
+                          "⇒ 拆的是归属、不是形状。**以代码为准**:逐日打乱 = 每天各自重抽;"
+                          "整列一次性 = 全段一次性(不是逐日重抽);两条本底分位接近是**量出来的巧合**,不是同一构造",
         "regime 同号只数已报的": "有效窗 < 6 的 regime **不可判**(报天数、不给符号、不计入「两个 regime 同号」;"
                                  "Seth 12-09)。已发布段 29 天切不出任何一个够窗的 regime ⇒ 该段整条 regime 分层都不可判",
         "组合臂只有一条": "F + O 等权(截面内秩归一后平均),不调权重、不搜参数 —— 防「在分项之间挑一个好看的组合」",
@@ -100,7 +109,9 @@ HOUSE_RULES = {
                         "逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布);"
                         "固定置换 = 对**名字全集**调用一次 apparatus.shuffle_within(一次抽一个置换,全段复用),"
                         "再用它给每个日子定「谁拿哪个分数」;"
-                        "整列一次性 = 对整条列调用一次 apparatus.shuffle_within(单组、跨所有日子)",
+                        "整列一次性 = 对整条列调用一次 apparatus.shuffle_within(单组、跨所有日子);"
+                        "序列互换 = 同样用 apparatus.shuffle_within 抽名字级置换(一次抽一个,全段复用),"
+                        "再把整条分数序列按名字换过去",
     },
     "lookbacks": {
         "published": "2026-10-10 → 2026-11-07(29 天;outcome 需 d+30 ≤ 最新收盘)",
@@ -132,6 +143,7 @@ MIN_REGIME_WINDOWS = 6          # 每 regime 至少 6 个窗才报
 N_NULL = 500                   # 逐日打乱
 N_NULL_FIXED = 500             # 固定置换(名字级,全段每天同一个)
 N_NULL_WHOLE = 500             # 整列一次性置换(整列格子在所有日子之间一次性打乱)
+N_NULL_SEQ = 500               # 名字级序列互换(判语口径:Seth 12-09 指定)
 SEED = 20261209
 REGIME_MIN_PERCENTILE = 0.95   # regime 内分位也要 ≥ 0.95 才算「同号且站得住」
 REBUILD_CODE_REF = "cis-standard-v1.3"   # cis_rebuild_daily 有四个版本,必须过滤
@@ -281,6 +293,9 @@ class Segment:
         self.symbols = syms
         sidx = {s: i for i, s in enumerate(syms)}
         self.sym_index = np.array([sidx[r["symbol"]] for r in rows], dtype=int)
+        # 日子索引:序列互换本底要按「(名字, 日子)」取整条序列
+        self.day_pos = {d: i for i, d in enumerate(self.days)}
+        self.row_day_idx = np.array([self.day_pos[r["d"]] for r in rows], dtype=int)
 
     def day_scores(self, cols, shuffled=None):
         """{d: 该臂当日的分数向量}。多列臂(fo)= 各列**组内秩归一**后等权平均。"""
@@ -373,6 +388,65 @@ def shuffle_whole_col(seg, cols, rng):
         sh = np.asarray(shuffle_within(flat, [0] * len(flat), rng), dtype=float)
         out.append(sh)
     return out
+
+
+def name_day_matrix(seg, col):
+    """M[名字, 日子] = 该名字该天的分数;该名字那天不在面板里 ⇒ NaN。"""
+    cache = getattr(seg, "_ndm", None)
+    if cache is None:
+        cache = {}
+        seg._ndm = cache
+    if col in cache:
+        return cache[col]
+    M = np.full((len(seg.symbols), len(seg.days)), np.nan)
+    for (s, e, d) in seg.blocks:
+        di = seg.day_pos[d]
+        M[seg.sym_index[s:e], di] = seg.cols[col][s:e]
+    cache[col] = M
+    return M
+
+
+def draw_name_perm(seg, rng):
+    """抽一个**名字级**的置换(一次抽一个,全段复用):名字 j 拿名字 perm[j] 的分数。
+
+    置换本身走 apparatus.shuffle_within(对名字全集调用一次)。
+    """
+    n = len(seg.symbols)
+    return np.asarray(shuffle_within(list(range(n)), [0] * n, rng), dtype=int)
+
+
+def seq_swap_cols(seg, cols, perm):
+    """**名字级序列互换**本底(判语口径,Seth 12-09 指定)。
+
+    名字 j 拿名字 perm[j] 的**整条**分数序列:分数自己的时间变化原样保留
+    (被换过去的那条序列一格不改),拆掉的是「这条分数序列属于哪个名字」。
+    某个名字在某个日子缺席 ⇒ 那一格退回它自己的分(不引入别的列的值、不改当日多重集)。
+    """
+    out = []
+    miss_total = 0
+    for c in cols:
+        M = name_day_matrix(seg, c)
+        cand = M[perm, :][seg.sym_index, seg.row_day_idx]   # 名字 j 拿名字 perm[j] 的分
+        own = M[seg.sym_index, seg.row_day_idx]
+        miss = ~np.isfinite(cand)
+        out.append(np.where(miss, own, cand))
+        miss_total += int(miss.sum())
+    seg._seq_swap_fallback_frac = miss_total / max(1, len(cols) * seg.n)
+    return out
+
+
+# 本底四条(每条 ≥500 抽,同一 seed 家族,seed = seed_base + offset + 臂序)
+NULL_SPECS = [
+    ("daily_shuffle", "逐日打乱", N_NULL, 0,
+     lambda seg, cols, rng: shuffle_cols(seg, cols, rng)),
+    ("fixed_perm", "名字级固定置换(强加完全持久的名次)", N_NULL_FIXED, 5000,
+     lambda seg, cols, rng: fixed_perm_cols(seg, cols, draw_perm_keys(seg, rng))),
+    ("whole_col", "整列一次性(全段所有日子之间一次)", N_NULL_WHOLE, 9000,
+     lambda seg, cols, rng: shuffle_whole_col(seg, cols, rng)),
+    ("seq_swap", "名字级序列互换(判语口径)", N_NULL_SEQ, 13000,
+     lambda seg, cols, rng: seq_swap_cols(seg, cols, draw_name_perm(seg, rng))),
+]
+RULING_NULL = "seq_swap"      # 判语列(Seth 12-09)
 
 
 def aggregate(daily, day_regime):
@@ -600,114 +674,124 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
         lab_full = float(np.mean(lab_vals)) if lab_vals else None
         ear_full = float(np.mean(ear_vals)) if ear_vals else None
 
-        # 零分布:每天在名字之间打乱该臂的分数
-        side = []
+        # ── 零分布(本底):四条并列 ─────────────────────────────────────────────
+        # (1) 逐日打乱:每天各自重抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄;
+        # (2) 名字级固定置换:强加**完全持久的名次**(每个名字的名次全段钉死);
+        # (3) 整列一次性:整条列的格子在全段所有日子之间一次性打乱;
+        # (4) **名字级序列互换(判语口径)**:名字 j 拿名字 π(j) 的**整条**分数序列,
+        #     分数自己的时间变化原样保留 —— 拆掉的是「这条序列属于哪个名字」。
+        nulls = {}
+        for _key, _label, _n, _soff, _shuf in NULL_SPECS:
+            _side = []
 
-        def fn(rng, _s=s, _cols=cols, _side=side, _dr=day_regime, _lab=labeled_days):
-            sh = shuffle_cols(_s, _cols, rng)
-            ds = _s.daily(_cols, shuffled=sh)
-            f, pr = aggregate(ds, _dr)
-            lv = [v for d, v in ds.items() if d in _lab]
-            ev = [v for d, v in ds.items() if d not in _lab]
-            _side.append((f, pr,
-                          float(np.mean(lv)) if lv else None,
-                          float(np.mean(ev)) if ev else None))
-            return f
+            def fn(rng, _s=s, _cols=cols, _side=_side, _dr=day_regime,
+                   _db=day_regime_daily, _shuf=_shuf, _lab=labeled_days):
+                sh = _shuf(_s, _cols, rng)
+                ds = _s.daily(_cols, shuffled=sh)
+                f, pr = aggregate(ds, _dr)
+                _f_db, pr_db = aggregate(ds, _db)
+                lv = [v for d, v in ds.items() if d in _lab]
+                ev = [v for d, v in ds.items() if d not in _lab]
+                _side.append((f, pr, pr_db,
+                              float(np.mean(lv)) if lv else None,
+                              float(np.mean(ev)) if ev else None))
+                return f
 
-        null = None
-        null_err = None
-        try:
-            null = null_distribution(fn, N_NULL, seed=seed_base + ai)
-        except NoOpNull as e:
-            null_err = str(e)
-        if null is not None:
-            side = side[:N_NULL]
-        else:
-            side = []
+            _null = None
+            _err = None
+            try:
+                _null = null_distribution(fn, _n, seed=seed_base + _soff + ai)
+            except NoOpNull as e:
+                _err = str(e)
+            _side = _side[:_n] if _null is not None else []
+            nulls[_key] = {"label": _label, "null": _null, "err": _err, "side": _side,
+                           "pct": (percentile_of(full, _null) if _null is not None else None)}
 
-        full_pct = percentile_of(full, null) if null is not None else None
-        null_lab = [x[2] for x in side if x[2] is not None]
-        null_ear = [x[3] for x in side if x[3] is not None]
+        side = nulls["daily_shuffle"]["side"]
+        null = nulls["daily_shuffle"]["null"]
+        null_err = nulls["daily_shuffle"]["err"]
+        full_pct = nulls["daily_shuffle"]["pct"]
+        fside = nulls["fixed_perm"]["side"]
+        null_fixed = nulls["fixed_perm"]["null"]
+        null_fixed_err = nulls["fixed_perm"]["err"]
+        full_pct_fixed = nulls["fixed_perm"]["pct"]
+        wside = nulls["whole_col"]["side"]
+        null_whole = nulls["whole_col"]["null"]
+        null_whole_err = nulls["whole_col"]["err"]
+        full_pct_whole = nulls["whole_col"]["pct"]
+        qside = nulls["seq_swap"]["side"]
+        null_seq = nulls["seq_swap"]["null"]
+        null_seq_err = nulls["seq_swap"]["err"]
+        full_pct_seq = nulls["seq_swap"]["pct"]      # ← 判语口径(Seth 12-09)
+
+        null_lab = [x[3] for x in side if x[3] is not None]
+        null_ear = [x[4] for x in side if x[4] is not None]
         lab_pct = percentile_of(lab_full, null_lab) if null_lab else None
         ear_pct = percentile_of(ear_full, null_ear) if null_ear else None
-
-        # ── 本底 2:固定置换(名字级,全段每天同一个)──────────────────────────
-        # 逐日打乱每天重抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底太窄;
-        # 固定置换保持跨天结构 ⇒ 本底宽,量的是「名字级噪声」能顶到多大。
-        fside = []
-
-        def fn2(rng, _s=s, _cols=cols, _side=fside, _dr=day_regime):
-            keys = draw_perm_keys(_s, rng)
-            sh = fixed_perm_cols(_s, _cols, keys)
-            ds = _s.daily(_cols, shuffled=sh)
-            f, pr = aggregate(ds, _dr)
-            _side.append((f, pr))
-            return f
-
-        null_fixed = None
-        null_fixed_err = None
-        try:
-            null_fixed = null_distribution(fn2, N_NULL_FIXED, seed=seed_base + 5000 + ai)
-        except NoOpNull as e:
-            null_fixed_err = str(e)
-        fside = fside[:N_NULL_FIXED] if null_fixed is not None else []
-        full_pct_fixed = percentile_of(full, null_fixed) if null_fixed is not None else None
-
-        # ── 本底 3:整列一次性置换(整条列在所有日子之间一次性打乱)────────
-        wside = []
-
-        def fn3(rng, _s=s, _cols=cols, _side=wside, _dr=day_regime):
-            sh = shuffle_whole_col(_s, _cols, rng)
-            ds = _s.daily(_cols, shuffled=sh)
-            f, pr = aggregate(ds, _dr)
-            _side.append((f, pr))
-            return f
-
-        null_whole = None
-        null_whole_err = None
-        try:
-            null_whole = null_distribution(fn3, N_NULL_WHOLE, seed=seed_base + 9000 + ai)
-        except NoOpNull as e:
-            null_whole_err = str(e)
-        wside = wside[:N_NULL_WHOLE] if null_whole is not None else []
-        full_pct_whole = percentile_of(full, null_whole) if null_whole is not None else None
+        # 子期分位:四条本底各算一遍(判语口径那一条为主)
+        sub_pct = {}
+        for _key, _sd in nulls.items():
+            _side = _sd["side"]
+            _lv = [x[3] for x in _side if x[3] is not None]
+            _ev = [x[4] for x in _side if x[4] is not None]
+            sub_pct[_key] = {
+                "labeled": (percentile_of(lab_full, _lv) if _lv else None),
+                "unlabeled": (percentile_of(ear_full, _ev) if _ev else None),
+            }
         print(f"   [{seg}/{name}] arms done: full={None if full is None else round(full * 100, 4)}pp "
               f"pct_daily={full_pct} pct_fixed={full_pct_fixed} pct_whole={full_pct_whole} "
+              f"pct_seq={full_pct_seq} "
               f"labeled={None if lab_full is None else round(lab_full * 100, 4)}pp "
               f"lpct={lab_pct} early={None if ear_full is None else round(ear_full * 100, 4)}pp "
               f"epct={ear_pct} elapsed={round(time.time() - _T0, 1)}s", flush=True)
 
-        reg_out = {}
-        for r in regimes:
-            actual_r = per_reg.get(r)
-            null_r = [x[1][r] for x in side if r in (x[1] or {})]
-            null_r_fixed = [x[1][r] for x in fside if r in (x[1] or {})]
-            reg_windows = window_values(daily, day_regime, s.start, regime=r,
-                                        min_days=MIN_DAYS_PER_REGIME_WINDOW)
-            null_r_whole = [x[1][r] for x in wside if r in (x[1] or {})]
-            reported = len(reg_windows) >= MIN_REGIME_WINDOWS
-            n_days_r = len([d for d in daily if day_regime.get(d) == r])
-            reg_out[r] = {
-                "actual_pct": (actual_r * 100.0) if actual_r is not None else None,
-                "null_percentile": percentile_of(actual_r, null_r_fixed) if null_r_fixed else None,
-                "null_percentile_daily_shuffle": percentile_of(actual_r, null_r) if null_r else None,
-                "null_percentile_fixed_perm": (percentile_of(actual_r, null_r_fixed)
-                                               if null_r_fixed else None),
-                "null_percentile_whole_col": (percentile_of(actual_r, null_r_whole)
-                                              if null_r_whole else None),
-                # 不够窗下限的 regime:**不给符号**(Seth 12-09:不可判),不计入「两个 regime 同号」
-                "same_sign_as_full": (None if not reported else
-                                      (actual_r is not None and full is not None
-                                       and math.copysign(1, actual_r) == math.copysign(1, full))),
-                "n_days": n_days_r,
-                "n_windows": len(reg_windows),
-                "windows": summarize_windows(reg_windows),
-                "reported": reported,
-                "undecidable": (not reported),
-                "undecidable_reason": (None if reported else
-                                        f"不可判({n_days_r} 天,有效窗 {len(reg_windows)} "
-                                        f"< {MIN_REGIME_WINDOWS})"),
-            }
+        sides = {"daily_shuffle": side, "fixed_perm": fside,
+                 "whole_col": wside, "seq_swap": qside}
+
+        def _reg_grid(daily_vals, labels, side_idx):
+            """分 regime 的格子:实际 pp · 各本底分位 · 窗级统计。
+
+            side_idx=1 → 按**打分表自带**的 regime 分组;side_idx=2 → 按 **regime_daily 当日标签**分组。
+            """
+            grid = {}
+            regs = sorted({labels[d] for d in daily_vals if labels.get(d)})
+            for r in regs:
+                actual_r = float(np.mean([v for d, v in daily_vals.items()
+                                          if labels.get(d) == r]))
+                pct_by_null = {}
+                for _key, _sd in sides.items():
+                    vals = [x[side_idx][r] for x in _sd if r in (x[side_idx] or {})]
+                    pct_by_null[_key] = (percentile_of(actual_r, vals) if vals else None)
+                reg_windows = window_values(daily_vals, labels, s.start, regime=r,
+                                            min_days=MIN_DAYS_PER_REGIME_WINDOW)
+                reported = len(reg_windows) >= MIN_REGIME_WINDOWS
+                n_days_r = len([d for d in daily_vals if labels.get(d) == r])
+                grid[r] = {
+                    "actual_pct": actual_r * 100.0,
+                    # 判语列 = 序列互换;其余三条并列
+                    "null_percentile": pct_by_null.get(RULING_NULL),
+                    "null_percentile_by_null": pct_by_null,
+                    "null_percentile_seq_swap": pct_by_null.get("seq_swap"),
+                    "null_percentile_fixed_perm": pct_by_null.get("fixed_perm"),
+                    "null_percentile_daily_shuffle": pct_by_null.get("daily_shuffle"),
+                    "null_percentile_whole_col": pct_by_null.get("whole_col"),
+                    # 不够窗下限的 regime:**不给符号**(Seth 12-09:不可判),不计入「两个 regime 同号」
+                    "same_sign_as_full": (None if not reported else
+                                          (actual_r is not None and full is not None
+                                           and math.copysign(1, actual_r) == math.copysign(1, full))),
+                    "n_days": n_days_r,
+                    "n_windows": len(reg_windows),
+                    "windows": summarize_windows(reg_windows),
+                    "reported": reported,
+                    "undecidable": (not reported),
+                    "undecidable_reason": (None if reported else
+                                            f"不可判({n_days_r} 天,有效窗 {len(reg_windows)} "
+                                            f"< {MIN_REGIME_WINDOWS})"),
+                }
+            return grid
+
+        reg_out = _reg_grid(daily, day_regime, 1)              # 打分表自带 regime(主口径)
+        reg_out_db = _reg_grid(daily, day_regime_daily, 2)      # regime_daily 当日标签(卡上字面的标签源)
 
         win_all = window_values(daily, day_regime, s.start, regime=None,
                                 min_days=MIN_DAYS_PER_WINDOW)
@@ -724,21 +808,32 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
         # 「同号」只数**已报**的 regime(有效窗 ≥ MIN_REGIME_WINDOWS);不报的不参与
         n_same_sign_only = sum(1 for v in reg_out.values()
                                if v["same_sign_as_full"] and v["reported"])
+        # 同一判据在另三条本底下各数一遍(并列读数;reg_out["null_percentile"] = 判语口径 = 序列互换)
+        n_same_by_null = {}
+        for _key in ("daily_shuffle", "fixed_perm", "whole_col", "seq_swap"):
+            n_same_by_null[_key] = sum(
+                1 for v in reg_out.values()
+                if v["reported"] and v["same_sign_as_full"]
+                and v["null_percentile_by_null"].get(_key) is not None
+                and v["null_percentile_by_null"][_key] >= REGIME_MIN_PERCENTILE)
+        n_same_fixed_perm = n_same_by_null["fixed_perm"]
         # 卡上写死的判据(T-483 acceptance):全段分位 ≥ 0.95 且**至少两个已报 regime 里同号** ⇒「有挑的信息」。
-        # 判语按**固定置换**那行分位写(逐日打乱那行只作并列参考)。
+        # 判语按**序列互换**那行分位写(Seth 12-09 指定的判语口径);另三条本底并列报。
         # 严格版(额外要求该 regime 自己的分位也 ≥ 0.95)另报,不替换预注册判据。
-        verdict = bool(full_pct_fixed is not None and full_pct_fixed >= REGIME_MIN_PERCENTILE
+        verdict = bool(full_pct_seq is not None and full_pct_seq >= REGIME_MIN_PERCENTILE
                        and n_same_sign_only >= 2)
-        verdict_strict = bool(full_pct_fixed is not None and full_pct_fixed >= REGIME_MIN_PERCENTILE
+        verdict_strict = bool(full_pct_seq is not None and full_pct_seq >= REGIME_MIN_PERCENTILE
                               and n_same >= 2)
-        verdict_inv = bool(full_pct_fixed is not None and full_pct_fixed <= (1.0 - REGIME_MIN_PERCENTILE)
+        verdict_inv = bool(full_pct_seq is not None and full_pct_seq <= (1.0 - REGIME_MIN_PERCENTILE)
                            and n_same_sign_only >= 2)
-        verdict_inv_strict = bool(full_pct_fixed is not None and full_pct_fixed <= (1.0 - REGIME_MIN_PERCENTILE)
+        verdict_inv_strict = bool(full_pct_seq is not None and full_pct_seq <= (1.0 - REGIME_MIN_PERCENTILE)
                                   and n_same_inv >= 2)
-        # 逐日打乱口径下的同一判据(并列报,不替换上面的判语)
+        # 另三条本底口径下的同一判据(并列报,不替换上面的判语)
+        verdict_fixed_perm = bool(full_pct_fixed is not None
+                                  and full_pct_fixed >= REGIME_MIN_PERCENTILE
+                                  and n_same_sign_only >= 2)
         verdict_daily_shuffle = bool(full_pct is not None and full_pct >= REGIME_MIN_PERCENTILE
                                      and n_same_sign_only >= 2)
-        # 整列一次性口径下的同一判据(并列报,不替换上面的判语)
         verdict_whole_col = bool(full_pct_whole is not None
                                  and full_pct_whole >= REGIME_MIN_PERCENTILE
                                  and n_same_sign_only >= 2)
@@ -748,7 +843,10 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             "n_days": len(daily),
             "daily_pp": {d: round(v * 100.0, 4) for d, v in sorted(daily.items())},
             "full_mean_pct": (full * 100.0) if full is not None else None,
-            "null_percentile": full_pct_fixed,
+            # 判语列 = 名字级序列互换(Seth 12-09);另三条本底并列
+            "null_percentile": full_pct_seq,
+            "null_percentile_ruling_source": RULING_NULL,
+            "null_percentile_seq_swap": full_pct_seq,
             "null_percentile_fixed_perm": full_pct_fixed,
             "null_percentile_daily_shuffle": full_pct,
             "null_percentile_whole_col": full_pct_whole,
@@ -758,31 +856,44 @@ def run_segment(seg, rows, day_regime, day_regime_daily, seed_base):
             "null_mean_pct": (float(np.mean(null)) * 100.0) if null is not None else None,
             "null_mean_pct_fixed_perm": ((float(np.mean(null_fixed)) * 100.0)
                                          if null_fixed is not None else None),
+            "null_mean_pct_seq_swap": ((float(np.mean(null_seq)) * 100.0)
+                                       if null_seq is not None else None),
             "null_p5_pct_fixed_perm": (float(np.percentile(null_fixed, 5)) * 100.0
                                        if null_fixed is not None else None),
             "null_p95_pct_fixed_perm": (float(np.percentile(null_fixed, 95)) * 100.0
                                         if null_fixed is not None else None),
+            "null_p5_pct_seq_swap": (float(np.percentile(null_seq, 5)) * 100.0
+                                     if null_seq is not None else None),
+            "null_p95_pct_seq_swap": (float(np.percentile(null_seq, 95)) * 100.0
+                                      if null_seq is not None else None),
             "null_err": null_err,
             "null_fixed_err": null_fixed_err,
+            "null_seq_err": null_seq_err,
+            "seq_swap_fallback_frac": getattr(s, "_seq_swap_fallback_frac", None),
             "windows": win_sig,
             "per_regime": reg_out,
+            "per_regime_regime_daily": reg_out_db,
             "n_regimes_same_sign_and_passing": n_same,
             "n_regimes_same_sign_and_passing_inverse": n_same_inv,
+            "n_regimes_same_sign_and_passing_by_null": n_same_by_null,
             "n_regimes_same_sign": n_same_sign_only,
             "labeled_period": {
                 "n_days": len(lab_vals),
                 "mean_pct": (lab_full * 100.0) if lab_full is not None else None,
-                "null_percentile": lab_pct,
+                "null_percentile": sub_pct[RULING_NULL]["labeled"],
+                "null_percentile_by_null": {k: v["labeled"] for k, v in sub_pct.items()},
             },
             "unlabeled_period": {
                 "n_days": len(ear_vals),
                 "mean_pct": (ear_full * 100.0) if ear_full is not None else None,
-                "null_percentile": ear_pct,
+                "null_percentile": sub_pct[RULING_NULL]["unlabeled"],
+                "null_percentile_by_null": {k: v["unlabeled"] for k, v in sub_pct.items()},
             },
             "verdict_has_selection": verdict,
             "verdict_has_selection_strict": verdict_strict,
             "verdict_has_selection_inverse": verdict_inv,
             "verdict_has_selection_inverse_strict": verdict_inv_strict,
+            "verdict_has_selection_fixed_perm": verdict_fixed_perm,
             "verdict_has_selection_daily_shuffle": verdict_daily_shuffle,
             "verdict_has_selection_whole_col": verdict_whole_col,
         }
@@ -863,7 +974,28 @@ def selftest():
         kept += int(a == b)
     assert kept < len(seg.blocks), "整列一次性置换不该保留每日分布"
 
-    print("SELFTEST OK: 8 组断言全过")
+    # 9) 名字级序列互换:互换后每个名字的序列逐日等于另一个名字的原序列
+    perm = draw_name_perm(seg, rng)
+    sw = seq_swap_cols(seg, ["f"], perm)[0]
+    M = name_day_matrix(seg, "f")
+    for j in range(len(seg.symbols)):
+        rows_j = np.where(seg.sym_index == j)[0]
+        assert len(rows_j) > 0, "每个名字都该有行"
+        for i in rows_j:
+            di = seg.row_day_idx[i]
+            expect = M[perm[j], di]
+            got = sw[i]
+            if np.isnan(expect):
+                assert np.isclose(got, M[j, di]), "搭档缺席的那一格必须退回自己的分"
+            else:
+                assert np.isclose(got, expect), \
+                    "序列互换后,name j 的序列必须逐日等于 name perm[j] 的原序列"
+    for (s, e, d) in seg.blocks:
+        a = sorted(float(rows[i]["f"]) for i in range(s, e))
+        b = sorted(float(v) for v in sw[s:e])
+        assert a == b, "序列互换必须保留当日分数分布"
+
+    print("SELFTEST OK: 9 组断言全过")
     return True
 
 
@@ -901,6 +1033,16 @@ def cmd_run(force=False):
     seg_regime = {"published": day_regime_pub, "rebuilt": day_regime_reb}
 
     # 一致性核对:regime_daily 与打分表自带的 regime 在重叠日是否一致(只报数,不改口径)
+    def _agree(a, b):
+        ov = [d for d in b if d in a and a[d] and b[d]]
+        ag = sum(1 for d in ov if a[d] == b[d])
+        return {"overlap_days": len(ov), "agree_days": ag,
+                "agree_rate": (round(ag / len(ov), 4) if ov else None)}
+
+    label_agreement = {
+        "published": _agree(reg_official, reg_db),
+        "rebuilt": _agree(reg_rebuild, reg_db),
+    }
     overlap = [d for d in reg_db if d in reg_rebuild]
     agree = sum(1 for d in overlap if reg_db[d] == reg_rebuild[d])
     reg_days = sorted(reg_db)
@@ -931,6 +1073,8 @@ def cmd_run(force=False):
             },
             "regime_daily_vs_rebuild_overlap_days": len(overlap),
             "regime_daily_vs_rebuild_agree": agree,
+            # 两套 regime 标签的逐日一致率(打分表自带 vs regime_daily 当日标签)
+            "regime_label_agreement": label_agreement,
             "published_from": PUBLISHED_FROM,
             "rebuilt_to": REBUILT_TO,
         },
@@ -971,7 +1115,9 @@ def cmd_merge():
         for arm, v in sv["arms"].items():
             fm = v["full_mean_pct"]
             print(f"  {arm:9s} full={fm if fm is None else round(fm, 3)}pp  "
-                  f"null_pct={v['null_percentile']}  "
+                  f"null_pct(判语·序列互换)={v['null_percentile_seq_swap']}  "
+                  f"null_pct_fixed={v['null_percentile_fixed_perm']}  "
+                  f"null_pct_daily={v['null_percentile_daily_shuffle']}  "
                   f"null_pct_whole={v['null_percentile_whole_col']}  "
                   f"n_regime_same_and_pass={v['n_regimes_same_sign_and_passing']}  "
                   f"VERDICT={'有挑的信息' if v['verdict_has_selection'] else '没有'}")
@@ -986,7 +1132,9 @@ def cmd_report():
               f"({sv['first_day']} → {sv['last_day']}) ===")
         for arm, v in sv["arms"].items():
             w = v["windows"]
-            print(f"\n-- {arm}: 全段 {v['full_mean_pct']:.3f}pp  分位 {v['null_percentile']}  "
+            print(f"\n-- {arm}: 全段 {v['full_mean_pct']:.3f}pp  "
+                  f"分位(判语·序列互换) {v['null_percentile_seq_swap']}  "
+                  f"固定置换分位 {v['null_percentile_fixed_perm']}  "
                   f"逐日分位 {v['null_percentile_daily_shuffle']}  "
                   f"整列分位 {v['null_percentile_whole_col']}  "
                   f"同号 regime {v['n_regimes_same_sign']}  "
@@ -1012,6 +1160,20 @@ def cmd_report():
                       f"同号={rv['same_sign_as_full']} n_days={rv['n_days']} 窗={rw['n_windows']} "
                       f"mean={None if rw['mean'] is None else round(rw['mean'] * 100, 3)}pp "
                       f"t(NW)={rw['t']} t(OLS)={rw['t_ols']} 正窗={rw['positive_frac']}")
+            print("   —— 同一格,改用 regime_daily 当日标签分组(卡上字面的标签源)——")
+            for r, rv in sorted(v.get("per_regime_regime_daily", {}).items()):
+                if not rv["reported"]:
+                    print(f"   [rd-regime {r}] {rv['undecidable_reason']} "
+                          f"实际={None if rv['actual_pct'] is None else round(rv['actual_pct'], 3)}pp "
+                          f"n_days={rv['n_days']}")
+                    continue
+                rw = rv["windows"]
+                print(f"   [rd-regime {r}] 实际={rv['actual_pct']:.3f}pp 分位={rv['null_percentile']} "
+                      f"固定={rv['null_percentile_fixed_perm']} 逐日={rv['null_percentile_daily_shuffle']} "
+                      f"整列={rv['null_percentile_whole_col']} "
+                      f"同号={rv['same_sign_as_full']} n_days={rv['n_days']} 窗={rw['n_windows']} "
+                      f"mean={None if rw['mean'] is None else round(rw['mean'] * 100, 3)}pp "
+                      f"t(NW)={rw['t']} 正窗={rw['positive_frac']}")
 
 
 if __name__ == "__main__":
