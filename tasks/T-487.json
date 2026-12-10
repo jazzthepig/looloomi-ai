@@ -1,0 +1,46 @@
+{
+  "id": "T-487",
+  "title": "T-483 返工:判语口径(名字级序列互换)进脚本、按 regime_daily 标签重算 35 格、报告与前向账四处更正",
+  "lane": "lane-b",
+  "owner": "lane-b",
+  "status": "open",
+  "created": "2026-12-10",
+  "source": "lane-a 12-10 交叉复核(MINIMAX_SYNC §A-auto-1210-1214)①③④⑤ 成立的部分;Seth 12-10 裁(台账 S-1002)。T-483 的判语不变(无一臂过);缺的是:Seth 指定的判语口径(序列互换)只在他的一次 SQL 里,仓库里跑不出来。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-10T14:29:31Z",
+  "acceptance": {
+    "check": "python3 docs/research/t483_pillar_selection.py --selftest 然后 --run / --merge(与 T-483 同一跑法,产物落 /Volumes/CometCloudAI/cometcloud-local/research/t483/)。读库只经 anon:cis_rebuild_daily、cis_official_daily、cis_standard_outcomes、regime_daily。**不写任何生产表、不改 src/。**",
+    "expect": "① 脚本新增名字级**序列互换**本底:名字 j 拿名字 π(j) 的整条分数序列,分数自己的时间变化原样保留;≥ 500 抽、固定种子;--selftest 里加一条断言(互换后每个名字的序列逐日等于另一个名字的原序列)。报告里它是**判语列**;现有三条(固定名次 fixed_perm_cols / 逐日打乱 / 整列一次性)改为并列读数,fixed_perm_cols 那一列的说明改成「强加完全持久的名次」。② 按 regime_daily 当日标签重算 §3③ 的 35 格(T-483 卡上字面写的就是这个标签源),与现有「打分表自带 regime」的 35 格并排,并报两套标签的逐日一致率。③ 报告 §1 表与「三条本底的关系」那一句对齐:哪条是逐日重抽、哪条是全段一次性,以代码为准。④ scenarios/lane-b-T-483.json:6 / 7 加注「第一次跑之后写的(a7279568,12-09 22:24 UTC)」;3 / 4 / 5 各加 settle_by(哪条命令、截到哪天、读哪个字段),让任何一条 lane 照着能结算出同一个数;1 / 2 一个字不动。⑤ 不加新结论、不加新的组合臂、不改判据。**Seth 写在跑之前的预期:**序列互换下 O 与 A 的全段分位落在 0.70 – 0.90(我 12-09 在库里 100 抽量到 0.80 / 0.80),都 < 0.95 ⇒ 判语不变。任何一臂 ≥ 0.95 ⇒ 判语要改,并且要查清我那次 SQL 错在哪 —— 那种情况不要自己改判语,写进最终回复 @seth。",
+    "verify_query": "select provenance, count(*), min(d), max(d) from cis_standard_outcomes group by 1"
+  },
+  "prior_value": "T-483(合并 06cdbee9):固定名次本底 O 0.726 / A 0.708(500 抽,在仓库里);Seth 库内序列互换 O 0.80 / A 0.80(100 抽,**不在仓库里**);不重叠 46 窗 NW t:七臂 |t| ≤ 1.31(在仓库里)。",
+  "depends_on": [
+    "T-483"
+  ],
+  "allowed_paths": [
+    "docs/research/t483_pillar_selection.py",
+    "docs/research/T-483_pillar_selection.md",
+    "docs/research/T-483_pillar_selection_results.json",
+    "docs/research/scenarios/lane-b-T-483.json",
+    "tasks/T-487.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t483_pillar_selection.py",
+    "docs/research/T-483_pillar_selection.md",
+    "docs/research/T-483_pillar_selection_results.json",
+    "docs/research/scenarios/lane-b-T-483.json"
+  ],
+  "notes": "",
+  "verified": null
+}
