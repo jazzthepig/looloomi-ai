@@ -2,7 +2,10 @@
 Market router — prices, DeFi, MMI, signals
 Endpoints: /api/v1/market/*, /api/v1/defi/*, /api/v1/mmi/*, /api/v1/signals
 """
+import math
 import re
+from typing import Optional
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Response
 from datetime import datetime
 import asyncio
@@ -221,6 +224,18 @@ async def fear_greed(limit: int = 30):
 
 # ── Signals ───────────────────────────────────────────────────────────────────
 
+def _reading(x) -> Optional[float]:
+    """一个读数:是有限的数就回它;读不到(None / 不是数 / NaN)回 None。调用处据此**不出这一条信号** ——
+    不把它当成 0,也不让比较运算抛错(12-10,S-993)。"""
+    if isinstance(x, bool):
+        return None
+    try:
+        v = float(x)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
 async def _safe(coro):
     """Await a coroutine, return None on any exception."""
     try:
@@ -309,8 +324,10 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
     universe_syms: frozenset[str] = frozenset(_live) if _live else _STATIC_UNIVERSE
 
     # ── 1. Fear & Greed → S + A vector ───────────────────────────────────────
-    if fng and fng.get("current"):
-        fng_val  = fng["current"].get("value", 50)
+    # 12-10(S-993):读数读不到(None / 不是数)就整段不出,不拿 50 顶替 —— 50 落在「中性」那一档,会出一条编出来的信号。
+    _fng = _reading(fng["current"].get("value")) if fng and fng.get("current") else None
+    if _fng is not None:
+        fng_val  = int(_fng) if _fng == int(_fng) else _fng
         fng_time = fng["current"].get("update_time", "") or now.isoformat()
 
         if fng_val <= 20:
@@ -825,12 +842,15 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
 
     # ── 8. CoinGecko Global → BTC dominance + market cap vector ──────────────
     if cg_global and not cg_global.get("error"):
-        btc_dom    = cg_global.get("btc_dominance", 0)
-        mcap_chg   = cg_global.get("mcap_change_pct_24h", 0)
-        defi_ratio = cg_global.get("defi_to_total_ratio", 0)
+        # 12-10(S-993):三个读数各自读不到就各自不出信号。12-09 23:07 UTC CoinGecko 当日额度用完,这份全局数据来自 CMC 兜底,
+        # 其中 DeFi 占比固定是 None(那边没有这个数)—— `.get(k, 0)` 挡不住「键在、值是 None」,`None >= 8` 让整个接口回了两次 500。
+        # 反过来,键真的缺失时默认的 0 会让「BTC 占比 ≤ 45%」成立,凭空出一条「山寨季」。
+        btc_dom    = _reading(cg_global.get("btc_dominance"))
+        mcap_chg   = _reading(cg_global.get("mcap_change_pct_24h"))
+        defi_ratio = _reading(cg_global.get("defi_to_total_ratio"))
 
         # BTC dominance level: high dom = alt headwinds
-        if btc_dom >= 58:
+        if btc_dom is not None and btc_dom >= 58:
             pi = {"F": 0, "M": -12, "O": -5, "S": -10, "A": +8}
             signals.append(_mk({
                 "id": "cg_btc_dom_high", "timestamp": now.isoformat(),
@@ -843,7 +863,7 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
             "Relative positioning: BTC OUTPERFORM vs alts until a BTC.D reversal is confirmed. "
             "BTC.D breaking below 55% would mark an alt-cycle turn.",
             "7D"))
-        elif btc_dom <= 45:
+        elif btc_dom is not None and btc_dom <= 45:
             pi = {"F": 0, "M": +15, "O": +5, "S": +12, "A": +5}
             signals.append(_mk({
                 "id": "cg_btc_dom_low", "timestamp": now.isoformat(),
@@ -857,7 +877,7 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
             "7D"))
 
         # Market cap 24h change — aggregate direction
-        if mcap_chg >= 4:
+        if mcap_chg is not None and mcap_chg >= 4:
             pi = {"F": +5, "M": +18, "O": +8, "S": +15, "A": -8}
             signals.append(_mk({
                 "id": "cg_mcap_surge", "timestamp": now.isoformat(),
@@ -871,7 +891,7 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
             "A pillar compressed (-8): in broad rallies, alpha diminishes — "
             "favor CIS A+ assets over low-grade speculation.",
             "24H"))
-        elif mcap_chg <= -4:
+        elif mcap_chg is not None and mcap_chg <= -4:
             pi = {"F": -5, "M": -18, "O": -10, "S": -15, "A": +5}
             signals.append(_mk({
                 "id": "cg_mcap_crash", "timestamp": now.isoformat(),
@@ -886,7 +906,7 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
             "24H"))
 
         # DeFi ratio expanding = ETH and DeFi sector tailwind
-        if defi_ratio >= 8:
+        if defi_ratio is not None and defi_ratio >= 8:
             pi = {"F": +12, "M": +5, "O": +10, "S": +5, "A": 0}
             signals.append(_mk({
                 "id": "cg_defi_ratio", "timestamp": now.isoformat(),
@@ -911,7 +931,10 @@ async def get_signals(background_tasks: BackgroundTasks, response: Response = No
             sym   = coin.get("symbol", "")
             if sym.upper() not in universe_syms:
                 continue
-            score = coin.get("score", 7)           # 0=top, 6=bottom
+            score = _reading(coin.get("score"))    # 0=top, 6=bottom
+            if score is None:                      # 没有名次的不出(原来拿 7 顶替,会写成「trending #8」)
+                continue
+            score = int(score)
             rank  = coin.get("market_cap_rank") or 999
             chg24 = coin.get("price_change_24h", 0) or 0
             # Score 0 = top trending; convert to signal strength
