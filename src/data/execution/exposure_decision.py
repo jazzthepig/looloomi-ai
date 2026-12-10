@@ -397,6 +397,14 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
             inputs["knn_fused_error"] = fr["why"]
     except Exception as e:                                                # noqa: BLE001
         inputs["probs_knn_fused"], inputs["knn_fused_error"] = None, f"{type(e).__name__}: {str(e)[:120]}"
+    rk_subs: list = []
+    try:                                                                  # 12-10(S-1001):三把尺 × 两种期限的前向对照 —— 只记不动;旧近邻臂的 30 天命题原样,贴文一个字不加
+        from src.data.state import ruler_knn as _rk
+        rk = await _rk.daily(d, closes, await _vectors(), k=KNN_K, shrink_k=SHRINK_K, exclude_days=KNN_EXCLUDE_DAYS)
+        inputs["rulers"] = rk
+        rk_subs = _rk.submissions(d, closes[d], rk["arms"])
+    except Exception as e:                                                # noqa: BLE001 —— 对照臂读不到不挡决定
+        inputs["rulers"] = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     try:                                                                  # 11-13(S-844 / S-848):背景栏 —— 边际流动性 · 减半相位与估值 · 信用;只描述,规则与概率都不读它
         from src.data.execution.dossier_context import context as _ctx
         inputs["context"] = await _ctx(d)
@@ -414,6 +422,17 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         from src.data.state.fused_knn import AUTHOR as AUTHOR_KNN_FUSED
         sub3 = await submit(scenario_entries(d, closes[d], pf, prefix="F"), AUTHOR_KNN_FUSED, now)
         ids += list(sub3.get("ids") or [])
+    rk_ids: list[str] = []
+    for _author, _entries in rk_subs:                                     # S-1001:对照臂的命题 —— 写不进去不挡决定;id 记在 inputs 里,不进 scenario_ids
+        try:
+            _s = await submit(_entries, _author, now)
+            rk_ids += list(_s.get("ids") or []) if _s.get("ok") else []
+            if not _s.get("ok"):
+                inputs["rulers"].setdefault("submit_problems", {})[_author] = str(_s.get("why"))[:160]
+        except Exception as e:                                            # noqa: BLE001
+            inputs["rulers"].setdefault("submit_problems", {})[_author] = f"{type(e).__name__}: {str(e)[:120]}"
+    if rk_subs:
+        inputs["rulers"]["ids"] = rk_ids
     row = {"d": d, "sleeve": SLEEVE, "rule_exposure": exposure, "mult_arm": MULT_ARM, "mult_m": _f(mult[0].get("m")) if mult else None,
            "inputs": inputs, "bucket": used, "probs": probs, "n_bucket": n, "flag": flag, "rationale": text, "scenario_ids": ids,
            "posted_at": None, "code_ref": CODE_REF}
