@@ -161,8 +161,30 @@ def test_the_deploy_healthcheck_is_a_liveness_route_not_a_data_health_route(monk
     monkeypatch.setattr(main, "_health_with_data_layer", lambda: {"status": "degraded", "why": "test"})
     assert c.get("/health").status_code == 503
     r = c.get(dp.HEALTHCHECK_PATH, headers={"host": dp.HEALTHCHECK_HOST})
-    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert r.status_code == 200 and r.json()["ok"] is True
     assert r.headers["content-type"].startswith("application/json"), "回的是页面而不是探针 —— 被 SPA 兜底接住了"
+
+
+def test_the_probe_says_which_build_answered_on_both_roads(monkeypatch):
+    """每次部署的切换测量(scripts/deploy_switch.py)靠探针回答里的 `build` 分辨新旧进程:
+    它必须与 loop_attempt 记的构建是同一个值;经 Cloudflare 的那条路(/api/v1/livez)回答相同、同样不被限流。"""
+    from fastapi.testclient import TestClient
+
+    import src.api.main as main
+    from scripts import deploy_switch as ds
+    from src.api import loop_beat
+    from src.api.middleware import rate_limit
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "0123456789abcdef0123")
+    c = TestClient(main.app)
+    monkeypatch.setattr(main, "_health_with_data_layer", lambda: {"status": "degraded", "why": "test"})
+    for name, url in ds.DEFAULT_TARGETS:
+        path = "/" + url.split("/", 3)[3]
+        assert rate_limit._is_exempt(path), f"{name}:{path} 每秒被问一次,不能进限流"
+        r = c.get(path)
+        assert r.status_code == 200 and r.json() == {"ok": True, "build": "01234567"} == {"ok": True, "build": loop_beat.build_sha()}, name
+    proxied = {p.name for p in (ROOT / "functions").iterdir() if p.is_dir()}
+    edge = dict(ds.DEFAULT_TARGETS)["edge"]
+    assert edge.startswith("https://looloomi.ai/") and edge.split("/")[3] in proxied, "经 Cloudflare 的那条路必须落在 Pages 转发的前缀下,否则问到的是首页"
 
 
 def test_the_gate_probes_the_same_path_railway_will():
