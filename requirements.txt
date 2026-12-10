@@ -1,36 +1,156 @@
+# 由 scripts/deps_lock.py 从 requirements.in(人写的范围)与 requirements.lock(生产实际装的版本)生成 —— 不要手改。
+# linux + Python 3.12(生产与 CI)按 lock 的版本装;其它环境按 .in 的范围装。改法见 scripts/deps_lock.py 的文档。
 # CometCloud Requirements - 2026-03-21
-fastapi>=0.100.0
-uvicorn>=0.23.0
-ccxt>=4.0.0
-pandas>=2.0.0
-numpy>=1.24.0
-scikit-learn>=1.3.0
-skfolio>=0.2.0
-requests>=2.31.0
-python-dotenv>=1.0.0
-aiofiles>=23.0.0
-httpx>=0.25.0
+fastapi==0.166.0 ; sys_platform == "linux" and python_version == "3.12"
+fastapi>=0.100.0 ; sys_platform != "linux" or python_version != "3.12"
+uvicorn==0.56.0 ; sys_platform == "linux" and python_version == "3.12"
+uvicorn>=0.23.0 ; sys_platform != "linux" or python_version != "3.12"
+ccxt==4.5.97 ; sys_platform == "linux" and python_version == "3.12"
+ccxt>=4.0.0 ; sys_platform != "linux" or python_version != "3.12"
+pandas==3.1.2 ; sys_platform == "linux" and python_version == "3.12"
+pandas>=2.0.0 ; sys_platform != "linux" or python_version != "3.12"
+numpy==2.5.5 ; sys_platform == "linux" and python_version == "3.12"
+numpy>=1.24.0 ; sys_platform != "linux" or python_version != "3.12"
+scikit-learn==1.10.0 ; sys_platform == "linux" and python_version == "3.12"
+scikit-learn>=1.3.0 ; sys_platform != "linux" or python_version != "3.12"
+skfolio==1.15.10 ; sys_platform == "linux" and python_version == "3.12"
+skfolio>=0.2.0 ; sys_platform != "linux" or python_version != "3.12"
+requests==2.34.2 ; sys_platform == "linux" and python_version == "3.12"
+requests>=2.31.0 ; sys_platform != "linux" or python_version != "3.12"
+python-dotenv==1.2.4 ; sys_platform == "linux" and python_version == "3.12"
+python-dotenv>=1.0.0 ; sys_platform != "linux" or python_version != "3.12"
+aiofiles==25.1.0 ; sys_platform == "linux" and python_version == "3.12"
+aiofiles>=23.0.0 ; sys_platform != "linux" or python_version != "3.12"
+httpx==0.29.0 ; sys_platform == "linux" and python_version == "3.12"
+httpx>=0.25.0 ; sys_platform != "linux" or python_version != "3.12"
 slowapi==0.1.9
 # moralis>=0.1.49  # unused — direct HTTP calls to moralis API instead
-yfinance>=0.2.0
-PyNaCl>=1.5.0
-base58>=2.1.0
-email-validator>=2.0.0
-Pillow>=10.0.0
+yfinance==1.8.0 ; sys_platform == "linux" and python_version == "3.12"
+yfinance>=0.2.0 ; sys_platform != "linux" or python_version != "3.12"
+PyNaCl==1.6.2 ; sys_platform == "linux" and python_version == "3.12"
+PyNaCl>=1.5.0 ; sys_platform != "linux" or python_version != "3.12"
+base58==2.1.1 ; sys_platform == "linux" and python_version == "3.12"
+base58>=2.1.0 ; sys_platform != "linux" or python_version != "3.12"
+email-validator==2.4.0 ; sys_platform == "linux" and python_version == "3.12"
+email-validator>=2.0.0 ; sys_platform != "linux" or python_version != "3.12"
+Pillow==13.0.0 ; sys_platform == "linux" and python_version == "3.12"
+Pillow>=10.0.0 ; sys_platform != "linux" or python_version != "3.12"
 # MCP Server — ROADMAP_A2A Phase 2.2
-mcp[cli]>=1.6.0,<2   # 11-02:2.x 改名 FastMCP → MCPServer;不钉死 Railway 就装到 2.x,/mcp 整个不挂、agent_call_log 0 行
-cachetools>=5.0.0
-tenacity>=8.0.0
+mcp[cli]==1.30.0 ; sys_platform == "linux" and python_version == "3.12"
+mcp[cli]>=1.6.0,<2 ; sys_platform != "linux" or python_version != "3.12"   # 11-02:2.x 改名 FastMCP → MCPServer;不钉死 Railway 就装到 2.x,/mcp 整个不挂、agent_call_log 0 行
+cachetools==8.0.5 ; sys_platform == "linux" and python_version == "3.12"
+cachetools>=5.0.0 ; sys_platform != "linux" or python_version != "3.12"
+tenacity==9.2.1 ; sys_platform == "linux" and python_version == "3.12"
+tenacity>=8.0.0 ; sys_platform != "linux" or python_version != "3.12"
 # Buy-side performance metrics — open-source institutional-grade
-empyrical-reloaded>=0.5.7
-scipy>=1.10.0
+empyrical-reloaded==0.7.3 ; sys_platform == "linux" and python_version == "3.12"
+empyrical-reloaded>=0.5.7 ; sys_platform != "linux" or python_version != "3.12"
+scipy==1.18.1 ; sys_platform == "linux" and python_version == "3.12"
+scipy>=1.10.0 ; sys_platform != "linux" or python_version != "3.12"
 # Strategy research framework — statistical inference + multiple-testing correction
 # (gates 3-5 of STRATEGY_VALIDATION.md: walk-forward p-values, Holm/BH-FDR)
-statsmodels>=0.14.0
+statsmodels==0.15.0 ; sys_platform == "linux" and python_version == "3.12"
+statsmodels>=0.14.0 ; sys_platform != "linux" or python_version != "3.12"
 # NautilusTrader — engine for parity verification of freqtrade strategies (Minimax-B)
 # `python -m pip install -r requirements.txt` to set up `venv/`
-nautilus_trader>=1.229
-xlrd>=2.0.1
+nautilus_trader==1.231.0 ; sys_platform == "linux" and python_version == "3.12"
+nautilus_trader>=1.229 ; sys_platform != "linux" or python_version != "3.12"
+xlrd==2.0.2 ; sys_platform == "linux" and python_version == "3.12"
+xlrd>=2.0.1 ; sys_platform != "linux" or python_version != "3.12"
 # Text vectors (VDB 文字空间, 11-07): local ONNX embeddings — MiniMax account has no embeddings quota (0 RPM).
 # fastembed = onnxruntime + tokenizers, no torch; model BAAI/bge-small-en-v1.5 (67MB) downloaded on first use, released after each run.
-fastembed>=0.7,<0.10
+fastembed==0.9.1 ; sys_platform == "linux" and python_version == "3.12"
+fastembed>=0.7,<0.10 ; sys_platform != "linux" or python_version != "3.12"
+# —— 传递依赖:只在生产 / CI 上钉(别的环境由各自的解析器决定)——
+aiohappyeyeballs==2.7.1 ; sys_platform == "linux" and python_version == "3.12"
+aiohttp==3.14.5 ; sys_platform == "linux" and python_version == "3.12"
+aiohttp-fast-zlib==0.3.0 ; sys_platform == "linux" and python_version == "3.12"
+aiosignal==1.4.0 ; sys_platform == "linux" and python_version == "3.12"
+annotated-doc==0.0.7 ; sys_platform == "linux" and python_version == "3.12"
+annotated-types==0.8.0 ; sys_platform == "linux" and python_version == "3.12"
+anyio==4.16.0 ; sys_platform == "linux" and python_version == "3.12"
+attrs==26.1.0 ; sys_platform == "linux" and python_version == "3.12"
+beautifulsoup4==4.15.0 ; sys_platform == "linux" and python_version == "3.12"
+bottleneck==1.6.1 ; sys_platform == "linux" and python_version == "3.12"
+certifi==2026.11.20 ; sys_platform == "linux" and python_version == "3.12"
+cffi==2.1.1 ; sys_platform == "linux" and python_version == "3.12"
+charset_normalizer==3.4.7 ; sys_platform == "linux" and python_version == "3.12"
+clarabel==0.11.1 ; sys_platform == "linux" and python_version == "3.12"
+click==8.5.1 ; sys_platform == "linux" and python_version == "3.12"
+cloudpickle==3.1.3 ; sys_platform == "linux" and python_version == "3.12"
+coincurve==21.0.0 ; sys_platform == "linux" and python_version == "3.12"
+cryptography==50.0.2 ; sys_platform == "linux" and python_version == "3.12"
+curl_cffi==0.17.1 ; sys_platform == "linux" and python_version == "3.12"
+cvxpy-base==1.9.4 ; sys_platform == "linux" and python_version == "3.12"
+deprecated==3.0.1 ; sys_platform == "linux" and python_version == "3.12"
+dnspython==2.9.2 ; sys_platform == "linux" and python_version == "3.12"
+filelock==4.4.2 ; sys_platform == "linux" and python_version == "3.12"
+flatbuffers==25.12.19 ; sys_platform == "linux" and python_version == "3.12"
+formulaic==1.2.2 ; sys_platform == "linux" and python_version == "3.12"
+frozenlist==1.8.0 ; sys_platform == "linux" and python_version == "3.12"
+fsspec==2026.2.0 ; sys_platform == "linux" and python_version == "3.12"
+h11==0.16.0 ; sys_platform == "linux" and python_version == "3.12"
+hf-xet==1.8.2 ; sys_platform == "linux" and python_version == "3.12"
+httpcore==1.0.9 ; sys_platform == "linux" and python_version == "3.12"
+httpx-sse==0.4.3 ; sys_platform == "linux" and python_version == "3.12"
+huggingface-hub==1.33.0 ; sys_platform == "linux" and python_version == "3.12"
+idna==3.18 ; sys_platform == "linux" and python_version == "3.12"
+interface-meta==2.0.1 ; sys_platform == "linux" and python_version == "3.12"
+joblib==1.6.0 ; sys_platform == "linux" and python_version == "3.12"
+jsonschema==4.26.0 ; sys_platform == "linux" and python_version == "3.12"
+jsonschema-specifications==2025.9.1 ; sys_platform == "linux" and python_version == "3.12"
+limits==5.8.0 ; sys_platform == "linux" and python_version == "3.12"
+loguru==0.7.3 ; sys_platform == "linux" and python_version == "3.12"
+lxml==6.2.1 ; sys_platform == "linux" and python_version == "3.12"
+markdown-it-py==4.3.0 ; sys_platform == "linux" and python_version == "3.12"
+mdurl==0.1.2 ; sys_platform == "linux" and python_version == "3.12"
+mmh3==5.3.2 ; sys_platform == "linux" and python_version == "3.12"
+msgspec==0.23.0 ; sys_platform == "linux" and python_version == "3.12"
+multidict==6.9.1 ; sys_platform == "linux" and python_version == "3.12"
+narwhals==2.31.0 ; sys_platform == "linux" and python_version == "3.12"
+onnxruntime==1.32.0 ; sys_platform == "linux" and python_version == "3.12"
+opentelemetry-api==1.46.1 ; sys_platform == "linux" and python_version == "3.12"
+orjson==3.13.0 ; sys_platform == "linux" and python_version == "3.12"
+packaging==26.4 ; sys_platform == "linux" and python_version == "3.12"
+patsy==1.0.3 ; sys_platform == "linux" and python_version == "3.12"
+peewee==3.17.3 ; sys_platform == "linux" and python_version == "3.12"
+platformdirs==4.14.10 ; sys_platform == "linux" and python_version == "3.12"
+plotly==7.2.0 ; sys_platform == "linux" and python_version == "3.12"
+portion==2.6.3 ; sys_platform == "linux" and python_version == "3.12"
+propcache==0.5.2 ; sys_platform == "linux" and python_version == "3.12"
+protobuf==7.37.0 ; sys_platform == "linux" and python_version == "3.12"
+py-rust-stemmers==0.1.8 ; sys_platform == "linux" and python_version == "3.12"
+pyarrow==26.0.1 ; sys_platform == "linux" and python_version == "3.12"
+pycparser==3.0 ; sys_platform == "linux" and python_version == "3.12"
+pydantic==2.14.4 ; sys_platform == "linux" and python_version == "3.12"
+pydantic-core==2.50.5 ; sys_platform == "linux" and python_version == "3.12"
+pydantic-settings==2.16.4 ; sys_platform == "linux" and python_version == "3.12"
+pygments==2.21.0 ; sys_platform == "linux" and python_version == "3.12"
+pyjwt==2.15.1 ; sys_platform == "linux" and python_version == "3.12"
+python-dateutil==4.0.0 ; sys_platform == "linux" and python_version == "3.12"
+python-multipart==0.0.34 ; sys_platform == "linux" and python_version == "3.12"
+pytz==2026.6 ; sys_platform == "linux" and python_version == "3.12"
+pyyaml==6.0.4 ; sys_platform == "linux" and python_version == "3.12"
+qdldl==0.1.9.post1 ; sys_platform == "linux" and python_version == "3.12"
+referencing==0.37.0 ; sys_platform == "linux" and python_version == "3.12"
+rich==15.0.0 ; sys_platform == "linux" and python_version == "3.12"
+rpds-py==2026.9.1 ; sys_platform == "linux" and python_version == "3.12"
+shellingham==1.5.4 ; sys_platform == "linux" and python_version == "3.12"
+sortedcontainers==2.4.0 ; sys_platform == "linux" and python_version == "3.12"
+soupsieve==4.1.4 ; sys_platform == "linux" and python_version == "3.12"
+sparsediffpy==0.10.0 ; sys_platform == "linux" and python_version == "3.12"
+sse-starlette==3.7.1 ; sys_platform == "linux" and python_version == "3.12"
+starlette==1.10.0 ; sys_platform == "linux" and python_version == "3.12"
+threadpoolctl==3.8.0 ; sys_platform == "linux" and python_version == "3.12"
+tokenizers==0.23.3 ; sys_platform == "linux" and python_version == "3.12"
+tqdm==4.70.1 ; sys_platform == "linux" and python_version == "3.12"
+typer==0.29.3 ; sys_platform == "linux" and python_version == "3.12"
+typing-extensions==4.16.0 ; sys_platform == "linux" and python_version == "3.12"
+typing-inspection==0.4.5 ; sys_platform == "linux" and python_version == "3.12"
+tzdata==2026.6 ; sys_platform == "linux" and python_version == "3.12"
+urllib3==2.8.0 ; sys_platform == "linux" and python_version == "3.12"
+uvloop==0.22.1 ; sys_platform == "linux" and python_version == "3.12"
+websockets==17.4 ; sys_platform == "linux" and python_version == "3.12"
+wrapt==2.5.2 ; sys_platform == "linux" and python_version == "3.12"
+yarl==1.25.1 ; sys_platform == "linux" and python_version == "3.12"
+zlib-ng==1.0.0 ; sys_platform == "linux" and python_version == "3.12"

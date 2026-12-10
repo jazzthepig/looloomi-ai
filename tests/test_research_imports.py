@@ -74,8 +74,11 @@ _MODULE_LEVEL_IO = {
 
 
 def _declared_requirements() -> set[str]:
-    """requirements.txt 里声明过的顶层包名(小写)。"""
-    req = ROOT / "requirements.txt"
+    """人声明过的顶层包名(小写)。12-10(S-998)起 requirements.txt 是生成的,里面还钉着一百来个传递依赖 ——
+    那些不是谁「声明」的;声明读 requirements.in(没有它就退回 requirements.txt)。"""
+    req = ROOT / "requirements.in"
+    if not req.exists():
+        req = ROOT / "requirements.txt"
     if not req.exists():
         return set()
     out: set[str] = set()
