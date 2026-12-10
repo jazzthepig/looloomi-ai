@@ -7,7 +7,9 @@
 
 清单按「运行时读不读」定,不按「重要不重要」定:
 - `/src/**`、`/dashboard/**`(构建时要编前端)、`/strategies/**`(开源策略的代码接口直接读)、`/paper_trading/**`、`/data/**`
-- `/scripts/*.py`、`/scripts/*.sql`(路由 import `scripts.compute_regime_fitness`;子目录里的机器人和 .sh 不是运行时)
+- `/scripts/` 下**只有** `RUNTIME_SCRIPTS` 点名的那几个(12-10,S-997):`src/` 里的代码 import 的、或写在代码字符串里的脚本路径。
+  原来是整层 `/scripts/*.py`,理由「路由 import `scripts.compute_regime_fitness`」在 T-062 之后已经不成立;而门、执行器、运维的工具
+  都放在这一层,改它们一行就重启一次生产(14 天 11 个这样的提交)。子目录里的机器人和 .sh 本来就不是运行时。
 - `/docs/research/scenarios/**`(部署后 `ingest_repo` 把情景命题入账 —— 漏了它,合并进来的命题不会入账)
 - 构建与启动:`/requirements.txt`、`/Procfile`、`/nixpacks.toml`、`/railway.json`
 不在清单里、而运行时确实读的只有一处:每日摘要数 `PROJECT_STATE.md` 里未关闭风险的条数 —— 它会是上一次部署时的数。
@@ -21,20 +23,82 @@
 """
 from __future__ import annotations
 
+import ast
 import fnmatch
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import Iterable, Optional
 
 ROOT = Path(__file__).resolve().parent.parent
+#: `src/` 里的代码点名的顶层脚本(S-997)。偏多不偏少:报错文案、给人看的命令行里提到的也算。清单之外的顶层脚本改了不部署。
+#: `tests/test_deploy_paths.py` 每轮用 `runtime_script_refs()` 重扫 `src/`,扫到清单之外的就红 —— 把一个脚本接进运行时要先在这里登记。
+RUNTIME_SCRIPTS = (
+    "backfill_strategies.py", "build_btc_band_snapshot.py", "compute_cis_conviction.py", "fetch_hyperliquid_funding.py",
+    "fetch_ohlcv_11yr_binance.py", "fetch_ohlcv_to_local.py", "regime_call.py", "regime_smoother.py",
+    "supabase_forward_return_backfill.sql", "trending_collector.py",
+)
 PATTERNS = (
     "/src/**", "/dashboard/**", "/strategies/**", "/paper_trading/**", "/data/**",
-    "/scripts/*.py", "/scripts/*.sql",
+    *(f"/scripts/{name}" for name in RUNTIME_SCRIPTS),
     "/docs/research/scenarios/**",
     "/requirements.txt", "/Procfile", "/nixpacks.toml", "/railway.json",
 )
+_SCRIPT_PATH = re.compile(r"(?<![\w/.-])scripts/([\w.-]+\.(?:py|sql))")
+
+
+def _script_refs_in(source: str, scripts_dir: Path, sibling_imports: bool) -> set[str]:
+    """一个 Python 源文件点名了哪些顶层脚本:`import scripts.x` / `from scripts.x import` / `from scripts import x`,
+    以及不是文档字符串的字符串常量里的 `scripts/<名字>.py|.sql`。`sibling_imports`:文件自己就在 scripts/ 里时,`import x` 也算。"""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return set()
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+            first = node.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                docstrings.add(id(first.value))
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                parts = a.name.split(".")
+                if parts[0] == "scripts" and len(parts) > 1:
+                    names.add(parts[1] + ".py")
+                elif sibling_imports:
+                    names.add(parts[0] + ".py")
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            parts = node.module.split(".")
+            if parts[0] == "scripts":
+                names |= {parts[1] + ".py"} if len(parts) > 1 else {a.name + ".py" for a in node.names}
+            elif sibling_imports:
+                names.add(parts[0] + ".py")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+            names |= set(_SCRIPT_PATH.findall(node.value))
+    return {n for n in names if (scripts_dir / n).is_file()}
+
+
+def runtime_script_refs(root: Optional[Path] = None) -> dict[str, list[str]]:
+    """扫 `src/`:{顶层脚本名: [点名它的文件]},再沿这些脚本彼此的 import 走到闭包(被点名的脚本 import 的兄弟脚本也算)。"""
+    root = root or ROOT
+    scripts_dir = root / "scripts"
+    out: dict[str, set[str]] = {}
+    for p in sorted((root / "src").rglob("*.py")):
+        for n in _script_refs_in(p.read_text(encoding="utf-8", errors="ignore"), scripts_dir, False):
+            out.setdefault(n, set()).add(p.relative_to(root).as_posix())
+    todo = [n for n in out if n.endswith(".py")]
+    while todo:
+        n = todo.pop()
+        for m in _script_refs_in((scripts_dir / n).read_text(encoding="utf-8", errors="ignore"), scripts_dir, True):
+            if m not in out and m != n:
+                todo.append(m)
+            if m != n:
+                out.setdefault(m, set()).add(f"scripts/{n}")
+    return {k: sorted(v) for k, v in sorted(out.items())}
 
 
 def matches(path: str, pattern: str) -> bool:
