@@ -102,6 +102,29 @@ NEUTRAL_FILL = 0.0
 UNWIRED_DIMS: frozenset[str] = frozenset()
 assert UNWIRED_DIMS <= set(DIMS), "UNWIRED_DIMS 必须是 DIMS 的子集"
 
+#: 【声明过的空维】(S-1000,2026-12-10)。可达维里**整段历史一个读数都没有**、而且原因已知的那几维。
+#:
+#: 和 `UNWIRED_DIMS` 的区别:它**不动** `source_completeness` 的分母 —— 这几维按契约该有读数,缺着就该显示为缺着
+#: (全表完整度的最大值因此是 19/22,不是 1.0)。它只做一件事:让写者分得清「已知的空」和「今天突然空了」。
+#: 写者落库前检查(`market_state_writer.context_problems`):名单之外的可达维整段没有读数,或者任何一个背景维
+#: 读不到 ⇒ **这一轮不写**。因为每一轮都把全部历史行重写一遍,一维没读到不是今天一行缺一个数,
+#: 而是那一维在全部历史行里一起变成空 —— 近邻的距离当天换一把尺,第二天读到了又换回来。
+#:
+#:   funding_mean / funding_disp —— 源有(`funding_history` 274 万行)。`msv_funding_xs` 每轮从 2019 年算起,读库的
+#:     客户端 10 秒超时、结果分 3 页而每页把整个函数重算一遍:线上 7 天 71 次重算里 69 次超时。读得通与否取决于
+#:     那一刻库忙不忙 —— 也就是说向量是 19 维还是 21 维由负载决定。测过(S-1000 补注 2/3):填上之后平时 150 个近邻
+#:     里 144 个不变,资金费离散极端的日子只剩 55 个。在定下「进不进、近邻臂的前向记录怎么分段」之前按住不读。
+#:   stability_OS —— 写者里没有读它的代码;`state_l1.py` 登记的源是 Mac 本地的 `cis_history.db`。
+#:
+#: ⚠️ 名单**只能减**,和 `UNWIRED_DIMS` 同一个纪律:接通一维就从这里删掉(资金费那两维要一起删)。
+HELD_DIMS: dict[str, str] = {
+    "funding_mean": "S-1000 按住:读得通与否取决于库的负载,口径待定",
+    "funding_disp": "S-1000 按住:读得通与否取决于库的负载,口径待定",
+    "stability_OS": "S-1000:写者里没有读它的代码(登记的源在 Mac 本地)",
+}
+assert set(HELD_DIMS) <= set(DIMS) and not (set(HELD_DIMS) & UNWIRED_DIMS), \
+    "HELD_DIMS 必须是 DIMS 的子集,且不与 UNWIRED_DIMS 重叠"
+
 
 @dataclass
 class StateVector:

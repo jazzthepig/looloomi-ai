@@ -4639,7 +4639,7 @@ async def _market_state_loop():
                   f"{('· ' + res.reason) if res.reason else ''}")
             await _beat("_market_state_loop", ok=res.ok, refused=res.refused,
                         error=res.reason or None,
-                        detail={"rows": res.rows, "zscore_pass": res.zscore_pass})
+                        detail=res.loop_detail())
             # A-408-4: per-iteration record (success / refused / error path).
             # `res` is a StoreResult (typed object, not dict): .ok / .refused /
             # .reason / .rows / .zscore_pass. Same shape as `_cg_panel_loop`.
@@ -4647,10 +4647,7 @@ async def _market_state_loop():
                 "_market_state_loop",
                 "ok" if res.ok else "refused" if res.refused else "error",
                 reason=str(res.reason)[:400] if res.reason else None,
-                detail={"ok":           res.ok,
-                        "refused":      res.refused,
-                        "rows":         res.rows,
-                        "zscore_pass":  res.zscore_pass},
+                detail=res.loop_detail(),                # S-1000:每个背景维读到了多少 / 哪个没读到,也在里面
                 writer="src.api.main._market_state_loop")
         except Exception as _e:
             print(f"[MSV] ⚠️  daily recompute failed: {_e}")
