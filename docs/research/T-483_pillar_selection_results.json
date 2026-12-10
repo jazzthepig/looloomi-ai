@@ -1,6 +1,6 @@
 {
  "card": "T-483",
- "generated_at": "2026-12-09T15:16:15.659910+00:00",
+ "generated_at": "2026-12-10T15:17:04.434630+00:00",
  "house_rules": {
   "layer": "② 面板内倾斜(CIS 的活就在这一层)的**分项解剖**;不新增 sleeve、不新增敞口,只回答「CIS 的哪一根分项在面板内挑得动」。层 ① 的 beta 与 ③④ 的敞口/pure-alpha 都没碰。",
   "ruler": "对每个分项:每日截面顶 1/3 组 − 底 1/3 组的 30 天超额(对同日等权加密面板),全段均值 / 不重叠 30 天窗的 t 与正窗占比 / 随机标签本底的分位(≥500 次)。判据写死:全段分位 ≥ 0.95 且至少两个 regime 里同号 ⇒ 有挑的信息。",
@@ -12,10 +12,11 @@
    "已发布段 vs 重建段": "已发布段(cis_official_daily)是发布出去的那一份;重建段(cis_rebuild_daily)是按当前标准回算的,**含设计时看过的数据** ⇒ 重建段的证据力弱于已发布段,两段分开写",
    "重建段终点 2026-10-09": "官方段从 2026-10-10 开始,重建段截在它前一天 ⇒ 两段不重叠",
    "composite 的列口径": "已发布段取 cis_official_daily.cis_score;重建段取 cis_rebuild_daily.raw_score(两者同为「未经 regime 调整的综合分」;rebuild.score ≡ 官方 regime_adjusted_score,不用)",
-   "regime 来源": "**打分表自带的 regime**:重建段 = cis_rebuild_daily(code_ref=cis-standard-v1.3)的 regime 字段(当天全表一个值,1,378 天都有);官方段 = cis_official_daily 的 regime 字段。regime_daily 只留作「有标签 / 无标签」两段的**探索性**切分(它的覆盖是 2025-05-03 起)",
-   "固定置换本底": "第二个本底:**一次抽一个名字级置换,全段每天同一个** —— 拆掉「名字↔分数」的对应,保留跨天的时间结构(名字的分数水平是持久的)。它量的是「名字级噪声」:把名字随机分到分数档里,单靠这一层噪声能把挑选力顶到多大。**判语按这一行写**;另两条并列报出来",
-   "整列一次性本底": "第三个本底(Seth 12-09 要求与固定置换**并列报**):整条列的格子在**全段所有日子之间**一次性打乱 —— 连每日分布都不保留,是三条里最宽的一条。只保留「分数都来自同一列」。并列报是为了看结论是不是只靠某一条本底的构造",
-   "三条本底为什么不一致": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都落在它外面,分位不是 1.000 就是 0.000);固定置换保持跨天结构 ⇒ 本底宽得多;整列一次性把每日分布也拆了 ⇒ 更宽。量到的才是「这一项挑得动的幅度有没有超出名字级噪声」",
+   "regime 来源": "**两套并排**:①**打分表自带的 regime**(主口径):重建段 = cis_rebuild_daily(code_ref=cis-standard-v1.3)的 regime 字段(当天全表一个值,1,378 天都有);官方段 = cis_official_daily 的 regime 字段。②**regime_daily 当日标签**(卡上字面的标签源):regime_daily.regime_db,覆盖 2025-05-03 起。两套各算一遍分 regime 的 35 格,并报两套标签的**逐日一致率**",
+   "固定置换本底": "第二个本底:**一次抽一个名字级置换,全段每天同一个** —— 拆掉「名字↔分数」的对应,但每个名字的**名次全段钉死**(强加完全持久的名次)。它量的是「名字级噪声」:把名字随机分到分数档里,单靠这一层噪声能把挑选力顶到多大。**并列读数**",
+   "整列一次性本底": "第三个本底:整条列的格子在**全段所有日子之间**一次性打乱 —— 连每日分布都不保留,只保留「分数都来自同一列」。**并列读数**",
+   "序列互换本底(判语口径)": "**第四个本底,Seth 12-09 指定为判语口径**:名字 j 拿名字 π(j) 的**整条**分数序列 —— 分数自己的时间变化原样保留(被换过去的那条序列一格不改),拆掉的是「这条序列属于哪个名字」。≥500 抽、固定种子。**判语按这一行写**;另三条并列报出来",
+   "四条本底的关系": "逐日打乱每天重新抽 ⇒ 每日统计量彼此独立 ⇒ 段均值的本底极窄(任何真实效应都落在它外面,分位不是 1.000 就是 0.000);固定置换钉死名次 ⇒ 本底宽得多;整列一次性把每日分布也拆了 ⇒ 更宽;序列互换保留「整条分数序列」(含它自己的时间变化)⇒ 拆的是归属、不是形状。**以代码为准**:逐日打乱 = 每天各自重抽;整列一次性 = 全段一次性(不是逐日重抽);两条本底分位接近是**量出来的巧合**,不是同一构造",
    "regime 同号只数已报的": "有效窗 < 6 的 regime **不可判**(报天数、不给符号、不计入「两个 regime 同号」;Seth 12-09)。已发布段 29 天切不出任何一个够窗的 regime ⇒ 该段整条 regime 分层都不可判",
    "组合臂只有一条": "F + O 等权(截面内秩归一后平均),不调权重、不搜参数 —— 防「在分项之间挑一个好看的组合」",
    "负向挑选也报": "预注册判据(分位 ≥ 0.95)只认「顶组更好」这一向;卡上的 prior_value(S-977:综合 −2.36、M −4.57、S −6.65、A −8.41)预告了负向读数,故另报**镜像判据**(分位 ≤ 0.05 且同号) —— 预注册判据本身不变,镜像那一栏单列、标明是它的镜像"
@@ -26,7 +27,7 @@
    "空单是票、要 ⓪ 签名": "没碰:全篇只做多空两组的**比较**(顶 − 底),不做空头敞口",
    "不提前止盈": "没碰",
    "不写生产表、不改 src/": "没碰:只读 anon、只写 docs/research/ 下的产物与 Mac 数据根的中间产物",
-   "不自写零分布": "没碰:零分布走 apparatus.null_distribution,分位走 apparatus.percentile_of;逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布);固定置换 = 对**名字全集**调用一次 apparatus.shuffle_within(一次抽一个置换,全段复用),再用它给每个日子定「谁拿哪个分数」;整列一次性 = 对整条列调用一次 apparatus.shuffle_within(单组、跨所有日子)"
+   "不自写零分布": "没碰:零分布走 apparatus.null_distribution,分位走 apparatus.percentile_of;逐日打乱 = 对每个日期块调用一次 apparatus.shuffle_within(同一块内均匀置换,保留当日分布);固定置换 = 对**名字全集**调用一次 apparatus.shuffle_within(一次抽一个置换,全段复用),再用它给每个日子定「谁拿哪个分数」;整列一次性 = 对整条列调用一次 apparatus.shuffle_within(单组、跨所有日子);序列互换 = 同样用 apparatus.shuffle_within 抽名字级置换(一次抽一个,全段复用),再把整条分数序列按名字换过去"
   },
   "lookbacks": {
    "published": "2026-10-10 → 2026-11-07(29 天;outcome 需 d+30 ≤ 最新收盘)",
@@ -88,6 +89,18 @@
   },
   "regime_daily_vs_rebuild_overlap_days": 496,
   "regime_daily_vs_rebuild_agree": 242,
+  "regime_label_agreement": {
+   "published": {
+    "overlap_days": 57,
+    "agree_days": 3,
+    "agree_rate": 0.0526
+   },
+   "rebuilt": {
+    "overlap_days": 493,
+    "agree_days": 242,
+    "agree_rate": 0.4909
+   }
+  },
   "published_from": "2026-10-10",
   "rebuilt_to": "2026-10-09"
  },
@@ -143,7 +156,9 @@
       "2026-11-07": -8.5191
      },
      "full_mean_pct": 3.667872413793103,
-     "null_percentile": 0.884,
+     "null_percentile": 0.89,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.89,
      "null_percentile_fixed_perm": 0.884,
      "null_percentile_daily_shuffle": 1.0,
      "null_percentile_whole_col": 1.0,
@@ -151,10 +166,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.06115669913793102,
      "null_mean_pct_fixed_perm": 0.14121552068965512,
+     "null_mean_pct_seq_swap": 0.11653016120689658,
      "null_p5_pct_fixed_perm": -4.875764224137932,
      "null_p95_pct_fixed_perm": 4.961617435344825,
+     "null_p5_pct_seq_swap": -4.560676551724139,
+     "null_p95_pct_seq_swap": 4.953579418103446,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": 0.03667872413793103,
@@ -170,9 +190,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 4.167271875,
-       "null_percentile": 0.842,
-       "null_percentile_daily_shuffle": 0.974,
+       "null_percentile": 0.84,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.974,
+        "fixed_perm": 0.842,
+        "whole_col": 0.964,
+        "seq_swap": 0.84
+       },
+       "null_percentile_seq_swap": 0.84,
        "null_percentile_fixed_perm": 0.842,
+       "null_percentile_daily_shuffle": 0.974,
        "null_percentile_whole_col": 0.964,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -193,9 +220,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 4.26073359375,
-       "null_percentile": 0.914,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.908,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.914,
+        "whole_col": 1.0,
+        "seq_swap": 0.908
+       },
+       "null_percentile_seq_swap": 0.908,
        "null_percentile_fixed_perm": 0.914,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -218,9 +252,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -2.240731249999999,
-       "null_percentile": 0.332,
-       "null_percentile_daily_shuffle": 0.282,
+       "null_percentile": 0.338,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.282,
+        "fixed_perm": 0.332,
+        "whole_col": 0.338,
+        "seq_swap": 0.338
+       },
+       "null_percentile_seq_swap": 0.338,
        "null_percentile_fixed_perm": 0.332,
+       "null_percentile_daily_shuffle": 0.282,
        "null_percentile_whole_col": 0.338,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -241,9 +282,16 @@
       },
       "RISK_ON": {
        "actual_pct": 5.6095275,
-       "null_percentile": 0.808,
-       "null_percentile_daily_shuffle": 0.984,
+       "null_percentile": 0.85,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.984,
+        "fixed_perm": 0.808,
+        "whole_col": 0.99,
+        "seq_swap": 0.85
+       },
+       "null_percentile_seq_swap": 0.85,
        "null_percentile_fixed_perm": 0.808,
+       "null_percentile_daily_shuffle": 0.984,
        "null_percentile_whole_col": 0.99,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -264,9 +312,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -1.0193499999999986,
-       "null_percentile": 0.406,
-       "null_percentile_daily_shuffle": 0.434,
+       "null_percentile": 0.414,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.434,
+        "fixed_perm": 0.406,
+        "whole_col": 0.406,
+        "seq_swap": 0.414
+       },
+       "null_percentile_seq_swap": 0.414,
        "null_percentile_fixed_perm": 0.406,
+       "null_percentile_daily_shuffle": 0.434,
        "null_percentile_whole_col": 0.406,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -286,23 +341,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": 3.667872413793103,
+       "null_percentile": 0.89,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.884,
+        "whole_col": 1.0,
+        "seq_swap": 0.89
+       },
+       "null_percentile_seq_swap": 0.89,
+       "null_percentile_fixed_perm": 0.884,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.03667872413793103,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.036679
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": 3.667872413793103,
-      "null_percentile": 1.0
+      "null_percentile": 0.89,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.884,
+       "whole_col": 1.0,
+       "seq_swap": 0.89
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -343,7 +451,9 @@
       "2026-11-07": -1.7426
      },
      "full_mean_pct": -4.5298120689655175,
-     "null_percentile": 0.072,
+     "null_percentile": 0.044,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.044,
      "null_percentile_fixed_perm": 0.072,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -351,10 +461,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.046919393103448254,
      "null_mean_pct_fixed_perm": 0.025332629310344874,
+     "null_mean_pct_seq_swap": -0.12028273706896553,
      "null_p5_pct_fixed_perm": -5.094864806034482,
      "null_p95_pct_fixed_perm": 4.871613771551721,
+     "null_p5_pct_seq_swap": -4.341142090517241,
+     "null_p95_pct_seq_swap": 4.060151831896548,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": -0.04529812068965518,
@@ -370,9 +485,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -7.261978125,
-       "null_percentile": 0.036,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.02,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.036,
+        "whole_col": 0.0,
+        "seq_swap": 0.02
+       },
+       "null_percentile_seq_swap": 0.02,
        "null_percentile_fixed_perm": 0.036,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -393,9 +515,16 @@
       },
       "NEUTRAL": {
        "actual_pct": -3.21945546875,
-       "null_percentile": 0.15,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.114,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.15,
+        "whole_col": 0.002,
+        "seq_swap": 0.114
+       },
+       "null_percentile_seq_swap": 0.114,
        "null_percentile_fixed_perm": 0.15,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.002,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -418,9 +547,16 @@
       },
       "RISK_OFF": {
        "actual_pct": 1.2784,
-       "null_percentile": 0.59,
-       "null_percentile_daily_shuffle": 0.58,
+       "null_percentile": 0.612,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.58,
+        "fixed_perm": 0.59,
+        "whole_col": 0.626,
+        "seq_swap": 0.612
+       },
+       "null_percentile_seq_swap": 0.612,
        "null_percentile_fixed_perm": 0.59,
+       "null_percentile_daily_shuffle": 0.58,
        "null_percentile_whole_col": 0.626,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -441,9 +577,16 @@
       },
       "RISK_ON": {
        "actual_pct": -10.86281,
-       "null_percentile": 0.026,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.004,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.026,
+        "whole_col": 0.0,
+        "seq_swap": 0.004
+       },
+       "null_percentile_seq_swap": 0.004,
        "null_percentile_fixed_perm": 0.026,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -464,9 +607,16 @@
       },
       "TIGHTENING": {
        "actual_pct": 0.4759500000000003,
-       "null_percentile": 0.522,
-       "null_percentile_daily_shuffle": 0.496,
+       "null_percentile": 0.546,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.496,
+        "fixed_perm": 0.522,
+        "whole_col": 0.55,
+        "seq_swap": 0.546
+       },
+       "null_percentile_seq_swap": 0.546,
        "null_percentile_fixed_perm": 0.522,
+       "null_percentile_daily_shuffle": 0.496,
        "null_percentile_whole_col": 0.55,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -486,23 +636,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": -4.5298120689655175,
+       "null_percentile": 0.044,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.072,
+        "whole_col": 0.0,
+        "seq_swap": 0.044
+       },
+       "null_percentile_seq_swap": 0.044,
+       "null_percentile_fixed_perm": 0.072,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.04529812068965518,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.045298
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": -4.5298120689655175,
-      "null_percentile": 0.0
+      "null_percentile": 0.044,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.072,
+       "whole_col": 0.0,
+       "seq_swap": 0.044
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -543,7 +746,9 @@
       "2026-11-07": -8.4735
      },
      "full_mean_pct": 6.17068318965517,
-     "null_percentile": 0.968,
+     "null_percentile": 0.992,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.992,
      "null_percentile_fixed_perm": 0.968,
      "null_percentile_daily_shuffle": 1.0,
      "null_percentile_whole_col": 1.0,
@@ -551,10 +756,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.049642655172413806,
      "null_mean_pct_fixed_perm": 0.2588235034482759,
+     "null_mean_pct_seq_swap": -0.12564211810344825,
      "null_p5_pct_fixed_perm": -5.0359402586206885,
      "null_p95_pct_fixed_perm": 5.267776249999996,
+     "null_p5_pct_seq_swap": -4.163587693965518,
+     "null_p95_pct_seq_swap": 4.413613275862068,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": 0.061706831896551705,
@@ -570,9 +780,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 8.9620125,
-       "null_percentile": 0.994,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.998,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.994,
+        "whole_col": 1.0,
+        "seq_swap": 0.998
+       },
+       "null_percentile_seq_swap": 0.998,
        "null_percentile_fixed_perm": 0.994,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -593,9 +810,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 6.39016484375,
-       "null_percentile": 0.968,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.994,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.968,
+        "whole_col": 1.0,
+        "seq_swap": 0.994
+       },
+       "null_percentile_seq_swap": 0.994,
        "null_percentile_fixed_perm": 0.968,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -618,9 +842,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -5.214524999999999,
-       "null_percentile": 0.132,
-       "null_percentile_daily_shuffle": 0.106,
+       "null_percentile": 0.126,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.106,
+        "fixed_perm": 0.132,
+        "whole_col": 0.128,
+        "seq_swap": 0.126
+       },
+       "null_percentile_seq_swap": 0.126,
        "null_percentile_fixed_perm": 0.132,
+       "null_percentile_daily_shuffle": 0.106,
        "null_percentile_whole_col": 0.128,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -641,9 +872,16 @@
       },
       "RISK_ON": {
        "actual_pct": 10.839477500000001,
-       "null_percentile": 0.988,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.994,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.988,
+        "whole_col": 1.0,
+        "seq_swap": 0.994
+       },
+       "null_percentile_seq_swap": 0.994,
        "null_percentile_fixed_perm": 0.988,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -664,9 +902,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -1.4546062499999985,
-       "null_percentile": 0.378,
-       "null_percentile_daily_shuffle": 0.408,
+       "null_percentile": 0.362,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.408,
+        "fixed_perm": 0.378,
+        "whole_col": 0.404,
+        "seq_swap": 0.362
+       },
+       "null_percentile_seq_swap": 0.362,
        "null_percentile_fixed_perm": 0.378,
+       "null_percentile_daily_shuffle": 0.408,
        "null_percentile_whole_col": 0.404,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -686,23 +931,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": 6.17068318965517,
+       "null_percentile": 0.992,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.968,
+        "whole_col": 1.0,
+        "seq_swap": 0.992
+       },
+       "null_percentile_seq_swap": 0.992,
+       "null_percentile_fixed_perm": 0.968,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.061706831896551705,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.061707
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": 6.17068318965517,
-      "null_percentile": 1.0
+      "null_percentile": 0.992,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.968,
+       "whole_col": 1.0,
+       "seq_swap": 0.992
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -743,7 +1041,9 @@
       "2026-11-07": -9.2708
      },
      "full_mean_pct": -6.663052586206897,
-     "null_percentile": 0.012,
+     "null_percentile": 0.004,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.004,
      "null_percentile_fixed_perm": 0.012,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -751,10 +1051,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.06555576896551725,
      "null_mean_pct_fixed_perm": 0.13355509827586204,
+     "null_mean_pct_seq_swap": -0.1304218931034483,
      "null_p5_pct_fixed_perm": -4.861716702586208,
      "null_p95_pct_fixed_perm": 4.743047909482757,
+     "null_p5_pct_seq_swap": -4.098448512931035,
+     "null_p95_pct_seq_swap": 4.193622586206897,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": -0.06663052586206897,
@@ -770,9 +1075,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -7.993168749999999,
-       "null_percentile": 0.028,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.004,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.028,
+        "whole_col": 0.0,
+        "seq_swap": 0.004
+       },
+       "null_percentile_seq_swap": 0.004,
        "null_percentile_fixed_perm": 0.028,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -793,9 +1105,16 @@
       },
       "NEUTRAL": {
        "actual_pct": -4.231955468750001,
-       "null_percentile": 0.07,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.036,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.07,
+        "whole_col": 0.0,
+        "seq_swap": 0.036
+       },
+       "null_percentile_seq_swap": 0.036,
        "null_percentile_fixed_perm": 0.07,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -818,9 +1137,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -5.988224999999999,
-       "null_percentile": 0.136,
-       "null_percentile_daily_shuffle": 0.092,
+       "null_percentile": 0.122,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.092,
+        "fixed_perm": 0.136,
+        "whole_col": 0.07,
+        "seq_swap": 0.122
+       },
+       "null_percentile_seq_swap": 0.122,
        "null_percentile_fixed_perm": 0.136,
+       "null_percentile_daily_shuffle": 0.092,
        "null_percentile_whole_col": 0.07,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -841,9 +1167,16 @@
       },
       "RISK_ON": {
        "actual_pct": -13.757587499999998,
-       "null_percentile": 0.006,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.006,
+        "whole_col": 0.0,
+        "seq_swap": 0.0
+       },
+       "null_percentile_seq_swap": 0.0,
        "null_percentile_fixed_perm": 0.006,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -865,8 +1198,15 @@
       "TIGHTENING": {
        "actual_pct": -6.3900875,
        "null_percentile": 0.064,
-       "null_percentile_daily_shuffle": 0.07,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.07,
+        "fixed_perm": 0.064,
+        "whole_col": 0.056,
+        "seq_swap": 0.064
+       },
+       "null_percentile_seq_swap": 0.064,
        "null_percentile_fixed_perm": 0.064,
+       "null_percentile_daily_shuffle": 0.07,
        "null_percentile_whole_col": 0.056,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -886,23 +1226,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": -6.663052586206897,
+       "null_percentile": 0.004,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.012,
+        "whole_col": 0.0,
+        "seq_swap": 0.004
+       },
+       "null_percentile_seq_swap": 0.004,
+       "null_percentile_fixed_perm": 0.012,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.06663052586206897,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.066631
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": -6.663052586206897,
-      "null_percentile": 0.0
+      "null_percentile": 0.004,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.012,
+       "whole_col": 0.0,
+       "seq_swap": 0.004
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -943,7 +1336,9 @@
       "2026-11-07": -14.4198
      },
      "full_mean_pct": -8.507671120689656,
-     "null_percentile": 0.002,
+     "null_percentile": 0.0,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.0,
      "null_percentile_fixed_perm": 0.002,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -951,10 +1346,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.005034428448275843,
      "null_mean_pct_fixed_perm": -0.017420268965517193,
+     "null_mean_pct_seq_swap": 0.00445803620689651,
      "null_p5_pct_fixed_perm": -4.624607801724138,
      "null_p95_pct_fixed_perm": 4.744081077586204,
+     "null_p5_pct_seq_swap": -4.142067435344828,
+     "null_p95_pct_seq_swap": 4.014523728448275,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": -0.08507671120689655,
@@ -970,9 +1370,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -11.663715624999998,
-       "null_percentile": 0.004,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.004,
+        "whole_col": 0.0,
+        "seq_swap": 0.0
+       },
+       "null_percentile_seq_swap": 0.0,
        "null_percentile_fixed_perm": 0.004,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -993,9 +1400,16 @@
       },
       "NEUTRAL": {
        "actual_pct": -6.7530453125,
-       "null_percentile": 0.008,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.002,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.008,
+        "whole_col": 0.0,
+        "seq_swap": 0.002
+       },
+       "null_percentile_seq_swap": 0.002,
        "null_percentile_fixed_perm": 0.008,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -1018,9 +1432,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -7.9139875,
-       "null_percentile": 0.022,
-       "null_percentile_daily_shuffle": 0.014,
+       "null_percentile": 0.026,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.014,
+        "fixed_perm": 0.022,
+        "whole_col": 0.016,
+        "seq_swap": 0.026
+       },
+       "null_percentile_seq_swap": 0.026,
        "null_percentile_fixed_perm": 0.022,
+       "null_percentile_daily_shuffle": 0.014,
        "null_percentile_whole_col": 0.016,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1042,8 +1463,15 @@
       "RISK_ON": {
        "actual_pct": -15.0321125,
        "null_percentile": 0.0,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.0,
+        "whole_col": 0.0,
+        "seq_swap": 0.0
+       },
+       "null_percentile_seq_swap": 0.0,
        "null_percentile_fixed_perm": 0.0,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -1064,9 +1492,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -0.5151687500000002,
-       "null_percentile": 0.46,
-       "null_percentile_daily_shuffle": 0.46,
+       "null_percentile": 0.444,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.46,
+        "fixed_perm": 0.46,
+        "whole_col": 0.46,
+        "seq_swap": 0.444
+       },
+       "null_percentile_seq_swap": 0.444,
        "null_percentile_fixed_perm": 0.46,
+       "null_percentile_daily_shuffle": 0.46,
        "null_percentile_whole_col": 0.46,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1086,23 +1521,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": -8.507671120689656,
+       "null_percentile": 0.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.002,
+        "whole_col": 0.0,
+        "seq_swap": 0.0
+       },
+       "null_percentile_seq_swap": 0.0,
+       "null_percentile_fixed_perm": 0.002,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.08507671120689655,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.085077
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": -8.507671120689656,
-      "null_percentile": 0.0
+      "null_percentile": 0.0,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.002,
+       "whole_col": 0.0,
+       "seq_swap": 0.0
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -1143,7 +1631,9 @@
       "2026-11-07": -8.3227
      },
      "full_mean_pct": -2.163002586206896,
-     "null_percentile": 0.276,
+     "null_percentile": 0.182,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.182,
      "null_percentile_fixed_perm": 0.276,
      "null_percentile_daily_shuffle": 0.012,
      "null_percentile_whole_col": 0.008,
@@ -1151,10 +1641,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.04115165344827587,
      "null_mean_pct_fixed_perm": -0.15972342844827583,
+     "null_mean_pct_seq_swap": -0.06297355086206896,
      "null_p5_pct_fixed_perm": -5.125060237068966,
      "null_p95_pct_fixed_perm": 4.721237672413794,
+     "null_p5_pct_seq_swap": -3.8594771336206897,
+     "null_p95_pct_seq_swap": 3.9962098706896527,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": -0.021630025862068962,
@@ -1170,9 +1665,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -6.876421874999999,
-       "null_percentile": 0.048,
-       "null_percentile_daily_shuffle": 0.002,
+       "null_percentile": 0.016,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.002,
+        "fixed_perm": 0.048,
+        "whole_col": 0.0,
+        "seq_swap": 0.016
+       },
+       "null_percentile_seq_swap": 0.016,
        "null_percentile_fixed_perm": 0.048,
+       "null_percentile_daily_shuffle": 0.002,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -1193,9 +1695,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 1.1597773437500003,
-       "null_percentile": 0.636,
-       "null_percentile_daily_shuffle": 0.85,
+       "null_percentile": 0.684,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.85,
+        "fixed_perm": 0.636,
+        "whole_col": 0.854,
+        "seq_swap": 0.684
+       },
+       "null_percentile_seq_swap": 0.684,
        "null_percentile_fixed_perm": 0.636,
+       "null_percentile_daily_shuffle": 0.85,
        "null_percentile_whole_col": 0.854,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -1218,9 +1727,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -1.9271999999999998,
-       "null_percentile": 0.324,
-       "null_percentile_daily_shuffle": 0.332,
+       "null_percentile": 0.34,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.332,
+        "fixed_perm": 0.324,
+        "whole_col": 0.354,
+        "seq_swap": 0.34
+       },
+       "null_percentile_seq_swap": 0.34,
        "null_percentile_fixed_perm": 0.324,
+       "null_percentile_daily_shuffle": 0.332,
        "null_percentile_whole_col": 0.354,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1241,9 +1757,16 @@
       },
       "RISK_ON": {
        "actual_pct": -9.862237499999999,
-       "null_percentile": 0.04,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.018,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.04,
+        "whole_col": 0.0,
+        "seq_swap": 0.018
+       },
+       "null_percentile_seq_swap": 0.018,
        "null_percentile_fixed_perm": 0.04,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -1264,9 +1787,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -0.30611875,
-       "null_percentile": 0.444,
-       "null_percentile_daily_shuffle": 0.488,
+       "null_percentile": 0.48,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.488,
+        "fixed_perm": 0.444,
+        "whole_col": 0.47,
+        "seq_swap": 0.48
+       },
+       "null_percentile_seq_swap": 0.48,
        "null_percentile_fixed_perm": 0.444,
+       "null_percentile_daily_shuffle": 0.488,
        "null_percentile_whole_col": 0.47,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1286,23 +1816,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": -2.163002586206896,
+       "null_percentile": 0.182,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.012,
+        "fixed_perm": 0.276,
+        "whole_col": 0.008,
+        "seq_swap": 0.182
+       },
+       "null_percentile_seq_swap": 0.182,
+       "null_percentile_fixed_perm": 0.276,
+       "null_percentile_daily_shuffle": 0.012,
+       "null_percentile_whole_col": 0.008,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": -0.021630025862068962,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         -0.02163
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": -2.163002586206896,
-      "null_percentile": 0.012
+      "null_percentile": 0.182,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.012,
+       "fixed_perm": 0.276,
+       "whole_col": 0.008,
+       "seq_swap": 0.182
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -1344,7 +1927,9 @@
       "2026-11-07": -7.4521
      },
      "full_mean_pct": 5.579533189655173,
-     "null_percentile": 0.96,
+     "null_percentile": 0.966,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.966,
      "null_percentile_fixed_perm": 0.96,
      "null_percentile_daily_shuffle": 1.0,
      "null_percentile_whole_col": 1.0,
@@ -1352,10 +1937,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.058680788793103456,
      "null_mean_pct_fixed_perm": 0.022979799137931002,
+     "null_mean_pct_seq_swap": 0.139549474137931,
      "null_p5_pct_fixed_perm": -5.022720172413792,
      "null_p95_pct_fixed_perm": 5.22183568965517,
+     "null_p5_pct_seq_swap": -4.785743254310345,
+     "null_p95_pct_seq_swap": 5.133194892241374,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.0027662517289073307,
      "windows": {
       "n_windows": 1,
       "mean": 0.05579533189655173,
@@ -1371,9 +1961,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 7.933709375,
-       "null_percentile": 0.97,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.974,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.97,
+        "whole_col": 1.0,
+        "seq_swap": 0.974
+       },
+       "null_percentile_seq_swap": 0.974,
        "null_percentile_fixed_perm": 0.97,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 4,
@@ -1394,9 +1991,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 5.588850000000001,
-       "null_percentile": 0.954,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.97,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.954,
+        "whole_col": 1.0,
+        "seq_swap": 0.97
+       },
+       "null_percentile_seq_swap": 0.97,
        "null_percentile_fixed_perm": 0.954,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 16,
@@ -1419,9 +2023,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -4.461406249999999,
-       "null_percentile": 0.188,
-       "null_percentile_daily_shuffle": 0.156,
+       "null_percentile": 0.162,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.156,
+        "fixed_perm": 0.188,
+        "whole_col": 0.156,
+        "seq_swap": 0.162
+       },
+       "null_percentile_seq_swap": 0.162,
        "null_percentile_fixed_perm": 0.188,
+       "null_percentile_daily_shuffle": 0.156,
        "null_percentile_whole_col": 0.156,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1442,9 +2053,16 @@
       },
       "RISK_ON": {
        "actual_pct": 10.378535000000003,
-       "null_percentile": 0.964,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.972,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.964,
+        "whole_col": 1.0,
+        "seq_swap": 0.972
+       },
+       "null_percentile_seq_swap": 0.972,
        "null_percentile_fixed_perm": 0.964,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 5,
@@ -1465,9 +2083,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -1.159918749999999,
-       "null_percentile": 0.388,
-       "null_percentile_daily_shuffle": 0.416,
+       "null_percentile": 0.408,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.416,
+        "fixed_perm": 0.388,
+        "whole_col": 0.412,
+        "seq_swap": 0.408
+       },
+       "null_percentile_seq_swap": 0.408,
        "null_percentile_fixed_perm": 0.388,
+       "null_percentile_daily_shuffle": 0.416,
        "null_percentile_whole_col": 0.412,
        "same_sign_as_full": null,
        "n_days": 2,
@@ -1487,23 +2112,76 @@
        "undecidable_reason": "不可判(2 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "TIGHTENING": {
+       "actual_pct": 5.579533189655173,
+       "null_percentile": 0.966,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.96,
+        "whole_col": 1.0,
+        "seq_swap": 0.966
+       },
+       "null_percentile_seq_swap": 0.966,
+       "null_percentile_fixed_perm": 0.96,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 29,
+       "n_windows": 1,
+       "windows": {
+        "n_windows": 1,
+        "mean": 0.05579533189655173,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": [
+         0.055795
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(29 天,有效窗 1 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 0,
      "labeled_period": {
       "n_days": 29,
       "mean_pct": 5.579533189655173,
-      "null_percentile": 1.0
+      "null_percentile": 0.966,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.96,
+       "whole_col": 1.0,
+       "seq_swap": 0.966
+      }
      },
      "unlabeled_period": {
       "n_days": 0,
       "mean_pct": null,
-      "null_percentile": null
+      "null_percentile": null,
+      "null_percentile_by_null": {
+       "daily_shuffle": null,
+       "fixed_perm": null,
+       "whole_col": null,
+       "seq_swap": null
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     }
@@ -1531,7 +2209,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": -3.6344431526021146,
-     "null_percentile": 0.06,
+     "null_percentile": 0.108,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.108,
      "null_percentile_fixed_perm": 0.06,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -1539,10 +2219,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.012996498375837993,
      "null_mean_pct_fixed_perm": 0.06551477349505841,
+     "null_mean_pct_seq_swap": -0.8506722855639642,
      "null_p5_pct_fixed_perm": -3.793761373259209,
      "null_p95_pct_fixed_perm": 3.6195941475741242,
+     "null_p5_pct_seq_swap": -4.276763907794249,
+     "null_p95_pct_seq_swap": 2.6720013061977332,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.04969958403943922,
      "windows": {
       "n_windows": 46,
       "mean": -0.03653279128493789,
@@ -1603,9 +2288,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 1.2152043307948182,
-       "null_percentile": 0.704,
-       "null_percentile_daily_shuffle": 0.994,
+       "null_percentile": 0.7,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.994,
+        "fixed_perm": 0.704,
+        "whole_col": 0.976,
+        "seq_swap": 0.7
+       },
+       "null_percentile_seq_swap": 0.7,
        "null_percentile_fixed_perm": 0.704,
+       "null_percentile_daily_shuffle": 0.994,
        "null_percentile_whole_col": 0.976,
        "same_sign_as_full": false,
        "n_days": 272,
@@ -1641,9 +2333,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -11.292856370431894,
-       "null_percentile": 0.002,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.016,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.002,
+        "whole_col": 0.0,
+        "seq_swap": 0.016
+       },
+       "null_percentile_seq_swap": 0.016,
        "null_percentile_fixed_perm": 0.002,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 215,
@@ -1672,9 +2371,16 @@
       },
       "NEUTRAL": {
        "actual_pct": -4.372724535026777,
-       "null_percentile": 0.106,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.164,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.106,
+        "whole_col": 0.0,
+        "seq_swap": 0.164
+       },
+       "null_percentile_seq_swap": 0.164,
        "null_percentile_fixed_perm": 0.106,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 329,
@@ -1714,9 +2420,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -0.4640645268718414,
-       "null_percentile": 0.394,
-       "null_percentile_daily_shuffle": 0.206,
+       "null_percentile": 0.534,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.206,
+        "fixed_perm": 0.394,
+        "whole_col": 0.224,
+        "seq_swap": 0.534
+       },
+       "null_percentile_seq_swap": 0.534,
        "null_percentile_fixed_perm": 0.394,
+       "null_percentile_daily_shuffle": 0.206,
        "null_percentile_whole_col": 0.224,
        "same_sign_as_full": true,
        "n_days": 311,
@@ -1750,9 +2463,16 @@
       },
       "RISK_ON": {
        "actual_pct": -4.268227489902211,
-       "null_percentile": 0.124,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.154,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.124,
+        "whole_col": 0.0,
+        "seq_swap": 0.154
+       },
+       "null_percentile_seq_swap": 0.154,
        "null_percentile_fixed_perm": 0.124,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -1783,9 +2503,16 @@
       },
       "STAGFLATION": {
        "actual_pct": -7.953397916666667,
-       "null_percentile": 0.226,
-       "null_percentile_daily_shuffle": 0.034,
+       "null_percentile": 0.188,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.034,
+        "fixed_perm": 0.226,
+        "whole_col": 0.028,
+        "seq_swap": 0.188
+       },
+       "null_percentile_seq_swap": 0.188,
        "null_percentile_fixed_perm": 0.226,
+       "null_percentile_daily_shuffle": 0.034,
        "null_percentile_whole_col": 0.028,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -1806,9 +2533,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -15.432397023809525,
-       "null_percentile": 0.006,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.018,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.006,
+        "whole_col": 0.0,
+        "seq_swap": 0.018
+       },
+       "null_percentile_seq_swap": 0.018,
        "null_percentile_fixed_perm": 0.006,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -1828,23 +2562,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 2.9704074810606063,
+       "null_percentile": 0.824,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.808,
+        "whole_col": 1.0,
+        "seq_swap": 0.824
+       },
+       "null_percentile_seq_swap": 0.824,
+       "null_percentile_fixed_perm": 0.808,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.006577957423764953,
+        "t": 0.13773949852428835,
+        "t_ols": 0.11367928365665869,
+        "nw_mean": 0.006577957423764953,
+        "se": 0.04775650771376248,
+        "positive_frac": 0.8333333333333334,
+        "values": [
+         0.08396,
+         0.06149,
+         0.054188,
+         0.024336,
+         0.093929,
+         -0.278435
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": 12.836500000000001,
+       "null_percentile": 0.992,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.998,
+        "whole_col": 1.0,
+        "seq_swap": 0.992
+       },
+       "null_percentile_seq_swap": 0.992,
+       "null_percentile_fixed_perm": 0.998,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": 0.32912652777777784,
+       "null_percentile": 0.538,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.712,
+        "fixed_perm": 0.576,
+        "whole_col": 0.746,
+        "seq_swap": 0.538
+       },
+       "null_percentile_seq_swap": 0.538,
+       "null_percentile_fixed_perm": 0.576,
+       "null_percentile_daily_shuffle": 0.712,
+       "null_percentile_whole_col": 0.746,
+       "same_sign_as_full": false,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.012878339988425927,
+        "t": 0.5278875387173236,
+        "t_ols": 0.45890610986443076,
+        "nw_mean": 0.012878339988425927,
+        "se": 0.02439599165329435,
+        "positive_frac": 0.5,
+        "values": [
+         0.055166,
+         0.10979,
+         -0.045653,
+         0.052106,
+         -0.034951,
+         -0.059188
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 9.602534490740739,
+       "null_percentile": 1.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.992,
+        "whole_col": 1.0,
+        "seq_swap": 1.0
+       },
+       "null_percentile_seq_swap": 1.0,
+       "null_percentile_fixed_perm": 0.992,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.08813965310846561,
+        "t": null,
+        "t_ols": 4.267126764545684,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.050344,
+         0.121479,
+         0.092597
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": 2.1116229166666667,
+       "null_percentile": 0.746,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.756,
+        "fixed_perm": 0.764,
+        "whole_col": 0.784,
+        "seq_swap": 0.746
+       },
+       "null_percentile_seq_swap": 0.746,
+       "null_percentile_fixed_perm": 0.764,
+       "null_percentile_daily_shuffle": 0.756,
+       "null_percentile_whole_col": 0.784,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": 0.30426875000000014,
+       "null_percentile": 0.542,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.622,
+        "fixed_perm": 0.472,
+        "whole_col": 0.616,
+        "seq_swap": 0.542
+       },
+       "null_percentile_seq_swap": 0.542,
+       "null_percentile_fixed_perm": 0.472,
+       "null_percentile_daily_shuffle": 0.622,
+       "null_percentile_whole_col": 0.616,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.01299873965626765,
+        "t": 0.18843481848981225,
+        "t_ols": 0.18661429720233388,
+        "nw_mean": 0.01299873965626765,
+        "se": 0.06898268462508392,
+        "positive_frac": 0.6,
+        "values": [
+         0.095125,
+         0.128698,
+         0.152667,
+         -0.140772,
+         -0.170725
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 4,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": 2.1947684330628805,
-      "null_percentile": 1.0
+      "null_percentile": 0.88,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.88,
+       "whole_col": 1.0,
+       "seq_swap": 0.88
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": -6.881676273204196,
-      "null_percentile": 0.0
+      "null_percentile": 0.032,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.012,
+       "whole_col": 0.0,
+       "seq_swap": 0.032
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -1854,7 +2813,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": -0.24448479551109253,
-     "null_percentile": 0.488,
+     "null_percentile": 0.472,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.472,
      "null_percentile_fixed_perm": 0.488,
      "null_percentile_daily_shuffle": 0.232,
      "null_percentile_whole_col": 0.262,
@@ -1862,10 +2823,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": 0.0016813309955767562,
      "null_mean_pct_fixed_perm": -0.10624026498635014,
+     "null_mean_pct_seq_swap": -0.15214198229231457,
      "null_p5_pct_fixed_perm": -3.8418078357177414,
      "null_p95_pct_fixed_perm": 3.959884874365021,
+     "null_p5_pct_seq_swap": -2.593933018371173,
+     "null_p95_pct_seq_swap": 2.381125323514927,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.04285934370667077,
      "windows": {
       "n_windows": 46,
       "mean": -0.002525621609730849,
@@ -1926,9 +2892,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -0.4249619660364144,
-       "null_percentile": 0.476,
-       "null_percentile_daily_shuffle": 0.218,
+       "null_percentile": 0.404,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.218,
+        "fixed_perm": 0.476,
+        "whole_col": 0.242,
+        "seq_swap": 0.404
+       },
+       "null_percentile_seq_swap": 0.404,
        "null_percentile_fixed_perm": 0.476,
+       "null_percentile_daily_shuffle": 0.218,
        "null_percentile_whole_col": 0.242,
        "same_sign_as_full": true,
        "n_days": 272,
@@ -1964,9 +2937,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -0.8346457225913617,
-       "null_percentile": 0.438,
-       "null_percentile_daily_shuffle": 0.276,
+       "null_percentile": 0.406,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.276,
+        "fixed_perm": 0.438,
+        "whole_col": 0.276,
+        "seq_swap": 0.406
+       },
+       "null_percentile_seq_swap": 0.406,
        "null_percentile_fixed_perm": 0.438,
+       "null_percentile_daily_shuffle": 0.276,
        "null_percentile_whole_col": 0.276,
        "same_sign_as_full": true,
        "n_days": 215,
@@ -1995,9 +2975,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 0.12140929222752954,
-       "null_percentile": 0.528,
-       "null_percentile_daily_shuffle": 0.576,
+       "null_percentile": 0.6,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.576,
+        "fixed_perm": 0.528,
+        "whole_col": 0.572,
+        "seq_swap": 0.6
+       },
+       "null_percentile_seq_swap": 0.6,
        "null_percentile_fixed_perm": 0.528,
+       "null_percentile_daily_shuffle": 0.576,
        "null_percentile_whole_col": 0.572,
        "same_sign_as_full": false,
        "n_days": 329,
@@ -2037,9 +3024,16 @@
       },
       "RISK_OFF": {
        "actual_pct": 1.1295232334252028,
-       "null_percentile": 0.724,
-       "null_percentile_daily_shuffle": 0.974,
+       "null_percentile": 0.72,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.974,
+        "fixed_perm": 0.724,
+        "whole_col": 0.972,
+        "seq_swap": 0.72
+       },
+       "null_percentile_seq_swap": 0.72,
        "null_percentile_fixed_perm": 0.724,
+       "null_percentile_daily_shuffle": 0.974,
        "null_percentile_whole_col": 0.972,
        "same_sign_as_full": false,
        "n_days": 311,
@@ -2073,9 +3067,16 @@
       },
       "RISK_ON": {
        "actual_pct": -3.312659542410714,
-       "null_percentile": 0.176,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.172,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.176,
+        "whole_col": 0.0,
+        "seq_swap": 0.172
+       },
+       "null_percentile_seq_swap": 0.172,
        "null_percentile_fixed_perm": 0.176,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -2106,9 +3107,16 @@
       },
       "STAGFLATION": {
        "actual_pct": 4.718314583333334,
-       "null_percentile": 0.696,
-       "null_percentile_daily_shuffle": 0.874,
+       "null_percentile": 0.736,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.874,
+        "fixed_perm": 0.696,
+        "whole_col": 0.868,
+        "seq_swap": 0.736
+       },
+       "null_percentile_seq_swap": 0.736,
        "null_percentile_fixed_perm": 0.696,
+       "null_percentile_daily_shuffle": 0.874,
        "null_percentile_whole_col": 0.868,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -2129,9 +3137,16 @@
       },
       "TIGHTENING": {
        "actual_pct": 13.363757341269839,
-       "null_percentile": 0.974,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.994,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.974,
+        "whole_col": 1.0,
+        "seq_swap": 0.994
+       },
+       "null_percentile_seq_swap": 0.994,
        "null_percentile_fixed_perm": 0.974,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -2151,23 +3166,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": -0.940921117424243,
+       "null_percentile": 0.364,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.088,
+        "fixed_perm": 0.406,
+        "whole_col": 0.084,
+        "seq_swap": 0.364
+       },
+       "null_percentile_seq_swap": 0.364,
+       "null_percentile_fixed_perm": 0.406,
+       "null_percentile_daily_shuffle": 0.088,
+       "null_percentile_whole_col": 0.084,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.012844463500551734,
+        "t": 0.7684921380407961,
+        "t_ols": 0.7129130996538686,
+        "nw_mean": 0.012844463500551734,
+        "se": 0.01671385153437949,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.050568,
+         0.051171,
+         0.019171,
+         -0.067068,
+         -0.002831,
+         0.026054
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": 0.6791675000000001,
+       "null_percentile": 0.528,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.606,
+        "fixed_perm": 0.532,
+        "whole_col": 0.542,
+        "seq_swap": 0.528
+       },
+       "null_percentile_seq_swap": 0.528,
+       "null_percentile_fixed_perm": 0.532,
+       "null_percentile_daily_shuffle": 0.606,
+       "null_percentile_whole_col": 0.542,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": -3.9365052777777776,
+       "null_percentile": 0.008,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.028,
+        "whole_col": 0.0,
+        "seq_swap": 0.008
+       },
+       "null_percentile_seq_swap": 0.008,
+       "null_percentile_fixed_perm": 0.028,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.04383123618827161,
+        "t": -3.3575683641069762,
+        "t_ols": -2.6385414659617785,
+        "nw_mean": -0.04383123618827161,
+        "se": 0.013054458296913799,
+        "positive_frac": 0.0,
+        "values": [
+         -0.047011,
+         -0.017166,
+         -0.104691,
+         -0.078892,
+         -0.008289,
+         -0.006938
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 3.5809914351851857,
+       "null_percentile": 0.854,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.818,
+        "whole_col": 1.0,
+        "seq_swap": 0.854
+       },
+       "null_percentile_seq_swap": 0.854,
+       "null_percentile_fixed_perm": 0.818,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.04182859616402116,
+        "t": null,
+        "t_ols": 4.15296872310313,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.033685,
+         0.061856,
+         0.029945
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": 2.139177083333334,
+       "null_percentile": 0.738,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.772,
+        "fixed_perm": 0.766,
+        "whole_col": 0.79,
+        "seq_swap": 0.738
+       },
+       "null_percentile_seq_swap": 0.738,
+       "null_percentile_fixed_perm": 0.766,
+       "null_percentile_daily_shuffle": 0.772,
+       "null_percentile_whole_col": 0.79,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -1.2619144396551725,
+       "null_percentile": 0.39,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.136,
+        "fixed_perm": 0.368,
+        "whole_col": 0.104,
+        "seq_swap": 0.39
+       },
+       "null_percentile_seq_swap": 0.39,
+       "null_percentile_fixed_perm": 0.368,
+       "null_percentile_daily_shuffle": 0.136,
+       "null_percentile_whole_col": 0.104,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.010742662473884812,
+        "t": -0.49707517107702665,
+        "t_ols": -0.47783889185211176,
+        "nw_mean": -0.010742662473884812,
+        "se": 0.02161174626889608,
+        "positive_frac": 0.4,
+        "values": [
+         0.057372,
+         0.003546,
+         -0.017042,
+         -0.014668,
+         -0.082921
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 3,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": -1.5609537018255577,
-      "null_percentile": 0.0
+      "null_percentile": 0.148,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.226,
+       "whole_col": 0.0,
+       "seq_swap": 0.148
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": 0.4888701997578693,
-      "null_percentile": 0.844
+      "null_percentile": 0.628,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.844,
+       "fixed_perm": 0.578,
+       "whole_col": 0.846,
+       "seq_swap": 0.628
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -2177,7 +3417,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": 1.604492079186537,
-     "null_percentile": 0.726,
+     "null_percentile": 0.82,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.82,
      "null_percentile_fixed_perm": 0.726,
      "null_percentile_daily_shuffle": 1.0,
      "null_percentile_whole_col": 1.0,
@@ -2185,10 +3427,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.0007077142425184916,
      "null_mean_pct_fixed_perm": 0.1851650781446541,
+     "null_mean_pct_seq_swap": -0.15782456693880018,
      "null_p5_pct_fixed_perm": -3.780466349328737,
      "null_p95_pct_fixed_perm": 4.302572959884061,
+     "null_p5_pct_seq_swap": -3.3753012336287926,
+     "null_p95_pct_seq_swap": 3.0143883570046297,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.03626559852102912,
      "windows": {
       "n_windows": 46,
       "mean": 0.015910945298481714,
@@ -2249,9 +3496,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 3.8075609484418766,
-       "null_percentile": 0.928,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.97,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.928,
+        "whole_col": 1.0,
+        "seq_swap": 0.97
+       },
+       "null_percentile_seq_swap": 0.97,
        "null_percentile_fixed_perm": 0.928,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": true,
        "n_days": 272,
@@ -2287,9 +3541,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": 0.09685586378737535,
-       "null_percentile": 0.492,
-       "null_percentile_daily_shuffle": 0.57,
+       "null_percentile": 0.51,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.57,
+        "fixed_perm": 0.492,
+        "whole_col": 0.5,
+        "seq_swap": 0.51
+       },
+       "null_percentile_seq_swap": 0.51,
        "null_percentile_fixed_perm": 0.492,
+       "null_percentile_daily_shuffle": 0.57,
        "null_percentile_whole_col": 0.5,
        "same_sign_as_full": true,
        "n_days": 215,
@@ -2318,9 +3579,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 0.6812760764944277,
-       "null_percentile": 0.56,
-       "null_percentile_daily_shuffle": 0.872,
+       "null_percentile": 0.596,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.872,
+        "fixed_perm": 0.56,
+        "whole_col": 0.882,
+        "seq_swap": 0.596
+       },
+       "null_percentile_seq_swap": 0.596,
        "null_percentile_fixed_perm": 0.56,
+       "null_percentile_daily_shuffle": 0.872,
        "null_percentile_whole_col": 0.882,
        "same_sign_as_full": true,
        "n_days": 329,
@@ -2360,9 +3628,16 @@
       },
       "RISK_OFF": {
        "actual_pct": 1.5886860243454295,
-       "null_percentile": 0.812,
-       "null_percentile_daily_shuffle": 0.996,
+       "null_percentile": 0.892,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.996,
+        "fixed_perm": 0.812,
+        "whole_col": 1.0,
+        "seq_swap": 0.892
+       },
+       "null_percentile_seq_swap": 0.892,
        "null_percentile_fixed_perm": 0.812,
+       "null_percentile_daily_shuffle": 0.996,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": true,
        "n_days": 311,
@@ -2396,9 +3671,16 @@
       },
       "RISK_ON": {
        "actual_pct": 1.9492221593324834,
-       "null_percentile": 0.69,
-       "null_percentile_daily_shuffle": 0.984,
+       "null_percentile": 0.732,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.984,
+        "fixed_perm": 0.69,
+        "whole_col": 0.982,
+        "seq_swap": 0.732
+       },
+       "null_percentile_seq_swap": 0.732,
        "null_percentile_fixed_perm": 0.69,
+       "null_percentile_daily_shuffle": 0.984,
        "null_percentile_whole_col": 0.982,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -2429,9 +3711,16 @@
       },
       "STAGFLATION": {
        "actual_pct": 7.63641875,
-       "null_percentile": 0.808,
-       "null_percentile_daily_shuffle": 0.978,
+       "null_percentile": 0.844,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.978,
+        "fixed_perm": 0.808,
+        "whole_col": 0.97,
+        "seq_swap": 0.844
+       },
+       "null_percentile_seq_swap": 0.844,
        "null_percentile_fixed_perm": 0.808,
+       "null_percentile_daily_shuffle": 0.978,
        "null_percentile_whole_col": 0.97,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -2452,9 +3741,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -2.197902976190476,
-       "null_percentile": 0.412,
-       "null_percentile_daily_shuffle": 0.26,
+       "null_percentile": 0.472,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.26,
+        "fixed_perm": 0.412,
+        "whole_col": 0.306,
+        "seq_swap": 0.472
+       },
+       "null_percentile_seq_swap": 0.472,
        "null_percentile_fixed_perm": 0.412,
+       "null_percentile_daily_shuffle": 0.26,
        "null_percentile_whole_col": 0.306,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -2474,23 +3770,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
-     "n_regimes_same_sign_and_passing": 0,
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 6.684407007575756,
+       "null_percentile": 0.996,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.986,
+        "whole_col": 1.0,
+        "seq_swap": 0.996
+       },
+       "null_percentile_seq_swap": 0.996,
+       "null_percentile_fixed_perm": 0.986,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.054956619032234116,
+        "t": 1.3303293594644354,
+        "t_ols": 1.0834724197274288,
+        "nw_mean": 0.054956619032234116,
+        "se": 0.04131053610239691,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.232297,
+         0.088868,
+         -0.001049,
+         0.041745,
+         0.108811,
+         -0.140933
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": 12.3837575,
+       "null_percentile": 0.992,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.99,
+        "whole_col": 1.0,
+        "seq_swap": 0.992
+       },
+       "null_percentile_seq_swap": 0.992,
+       "null_percentile_fixed_perm": 0.99,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": 2.4884052777777783,
+       "null_percentile": 0.924,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.876,
+        "whole_col": 1.0,
+        "seq_swap": 0.924
+       },
+       "null_percentile_seq_swap": 0.924,
+       "null_percentile_fixed_perm": 0.876,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.03463551591435184,
+        "t": 1.4883549684893616,
+        "t_ols": 1.5242388411667838,
+        "nw_mean": 0.03463551591435184,
+        "se": 0.023271005000578538,
+        "positive_frac": 0.8333333333333334,
+        "values": [
+         0.09759,
+         0.101917,
+         0.004345,
+         0.024825,
+         0.020589,
+         -0.041451
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 7.156503472222221,
+       "null_percentile": 0.984,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.964,
+        "whole_col": 1.0,
+        "seq_swap": 0.984
+       },
+       "null_percentile_seq_swap": 0.984,
+       "null_percentile_fixed_perm": 0.964,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.07117429041005291,
+        "t": null,
+        "t_ols": 3.2536160818483375,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.105935,
+         0.030786,
+         0.076802
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": 1.3768270833333338,
+       "null_percentile": 0.676,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.692,
+        "fixed_perm": 0.624,
+        "whole_col": 0.71,
+        "seq_swap": 0.676
+       },
+       "null_percentile_seq_swap": 0.676,
+       "null_percentile_fixed_perm": 0.624,
+       "null_percentile_daily_shuffle": 0.692,
+       "null_percentile_whole_col": 0.71,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -1.3837049568965512,
+       "null_percentile": 0.334,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.094,
+        "fixed_perm": 0.386,
+        "whole_col": 0.108,
+        "seq_swap": 0.334
+       },
+       "null_percentile_seq_swap": 0.334,
+       "null_percentile_fixed_perm": 0.386,
+       "null_percentile_daily_shuffle": 0.094,
+       "null_percentile_whole_col": 0.108,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.00018847769409936765,
+        "t": 0.0031533960758528745,
+        "t_ols": 0.002730209966133013,
+        "nw_mean": 0.00018847769409936765,
+        "se": 0.05976974968118826,
+        "positive_frac": 0.6,
+        "values": [
+         0.103607,
+         0.069107,
+         0.137315,
+         -0.235728,
+         -0.073359
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 3,
+      "fixed_perm": 0,
+      "whole_col": 3,
+      "seq_swap": 1
+     },
      "n_regimes_same_sign": 5,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": 3.2989367900608526,
-      "null_percentile": 1.0
+      "null_percentile": 0.976,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.958,
+       "whole_col": 1.0,
+       "seq_swap": 0.976
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": 0.6605810707559859,
-      "null_percentile": 0.928
+      "null_percentile": 0.616,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.928,
+       "fixed_perm": 0.572,
+       "whole_col": 0.906,
+       "seq_swap": 0.616
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": true,
      "verdict_has_selection_whole_col": true
     },
@@ -2500,7 +4021,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": 0.4606768690821758,
-     "null_percentile": 0.594,
+     "null_percentile": 0.606,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.606,
      "null_percentile_fixed_perm": 0.594,
      "null_percentile_daily_shuffle": 0.944,
      "null_percentile_whole_col": 0.916,
@@ -2508,10 +4031,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.07159908843216532,
      "null_mean_pct_fixed_perm": -0.007756739675340419,
+     "null_mean_pct_seq_swap": 0.10582012517796667,
      "null_p5_pct_fixed_perm": -3.4564441330387377,
      "null_p95_pct_fixed_perm": 3.794091013049447,
+     "null_p5_pct_seq_swap": -1.897161994220402,
+     "null_p95_pct_seq_swap": 1.8631390208592509,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.04726544446156216,
      "windows": {
       "n_windows": 46,
       "mean": 0.004527703679261559,
@@ -2572,9 +4100,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": -0.4684693758753502,
-       "null_percentile": 0.39,
-       "null_percentile_daily_shuffle": 0.228,
+       "null_percentile": 0.434,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.228,
+        "fixed_perm": 0.39,
+        "whole_col": 0.19,
+        "seq_swap": 0.434
+       },
+       "null_percentile_seq_swap": 0.434,
        "null_percentile_fixed_perm": 0.39,
+       "null_percentile_daily_shuffle": 0.228,
        "null_percentile_whole_col": 0.19,
        "same_sign_as_full": false,
        "n_days": 272,
@@ -2610,9 +4145,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -4.256722142857142,
-       "null_percentile": 0.17,
-       "null_percentile_daily_shuffle": 0.002,
+       "null_percentile": 0.122,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.002,
+        "fixed_perm": 0.17,
+        "whole_col": 0.0,
+        "seq_swap": 0.122
+       },
+       "null_percentile_seq_swap": 0.122,
        "null_percentile_fixed_perm": 0.17,
+       "null_percentile_daily_shuffle": 0.002,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": false,
        "n_days": 215,
@@ -2641,9 +4183,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 3.523596247647995,
-       "null_percentile": 0.832,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.96,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.832,
+        "whole_col": 1.0,
+        "seq_swap": 0.96
+       },
+       "null_percentile_seq_swap": 0.96,
        "null_percentile_fixed_perm": 0.832,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": true,
        "n_days": 329,
@@ -2683,9 +4232,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -0.3128472056346651,
-       "null_percentile": 0.444,
-       "null_percentile_daily_shuffle": 0.366,
+       "null_percentile": 0.35,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.366,
+        "fixed_perm": 0.444,
+        "whole_col": 0.308,
+        "seq_swap": 0.35
+       },
+       "null_percentile_seq_swap": 0.35,
        "null_percentile_fixed_perm": 0.444,
+       "null_percentile_daily_shuffle": 0.366,
        "null_percentile_whole_col": 0.308,
        "same_sign_as_full": false,
        "n_days": 311,
@@ -2719,9 +4275,16 @@
       },
       "RISK_ON": {
        "actual_pct": 1.4411729219812925,
-       "null_percentile": 0.656,
-       "null_percentile_daily_shuffle": 0.928,
+       "null_percentile": 0.712,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.928,
+        "fixed_perm": 0.656,
+        "whole_col": 0.944,
+        "seq_swap": 0.712
+       },
+       "null_percentile_seq_swap": 0.712,
        "null_percentile_fixed_perm": 0.656,
+       "null_percentile_daily_shuffle": 0.928,
        "null_percentile_whole_col": 0.944,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -2752,9 +4315,16 @@
       },
       "STAGFLATION": {
        "actual_pct": 5.1712229166666654,
-       "null_percentile": 0.788,
-       "null_percentile_daily_shuffle": 0.918,
+       "null_percentile": 0.836,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.918,
+        "fixed_perm": 0.788,
+        "whole_col": 0.878,
+        "seq_swap": 0.836
+       },
+       "null_percentile_seq_swap": 0.836,
        "null_percentile_fixed_perm": 0.788,
+       "null_percentile_daily_shuffle": 0.918,
        "null_percentile_whole_col": 0.878,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -2775,9 +4345,16 @@
       },
       "TIGHTENING": {
        "actual_pct": 12.457804761904761,
-       "null_percentile": 0.974,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.994,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.974,
+        "whole_col": 0.998,
+        "seq_swap": 0.994
+       },
+       "null_percentile_seq_swap": 0.994,
        "null_percentile_fixed_perm": 0.974,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 0.998,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -2797,23 +4374,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
-     "n_regimes_same_sign_and_passing": 0,
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 0.76657178030303,
+       "null_percentile": 0.69,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.886,
+        "fixed_perm": 0.598,
+        "whole_col": 0.85,
+        "seq_swap": 0.69
+       },
+       "null_percentile_seq_swap": 0.69,
+       "null_percentile_fixed_perm": 0.598,
+       "null_percentile_daily_shuffle": 0.886,
+       "null_percentile_whole_col": 0.85,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.018065170566749427,
+        "t": 0.6452106654436005,
+        "t_ols": 0.569658394844967,
+        "nw_mean": 0.018065170566749427,
+        "se": 0.027998871584568607,
+        "positive_frac": 0.5,
+        "values": [
+         0.103388,
+         0.069344,
+         -0.094632,
+         -0.041227,
+         -0.005584,
+         0.077101
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": -0.06357749999999995,
+       "null_percentile": 0.49,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.498,
+        "fixed_perm": 0.484,
+        "whole_col": 0.488,
+        "seq_swap": 0.49
+       },
+       "null_percentile_seq_swap": 0.49,
+       "null_percentile_fixed_perm": 0.484,
+       "null_percentile_daily_shuffle": 0.498,
+       "null_percentile_whole_col": 0.488,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": -4.077067361111111,
+       "null_percentile": 0.01,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.032,
+        "whole_col": 0.0,
+        "seq_swap": 0.01
+       },
+       "null_percentile_seq_swap": 0.01,
+       "null_percentile_fixed_perm": 0.032,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": false,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.05029388279320987,
+        "t": -8.513835678768821,
+        "t_ols": -4.750289063804109,
+        "nw_mean": -0.05029388279320987,
+        "se": 0.0059073118968726475,
+        "positive_frac": 0.0,
+        "values": [
+         -0.049316,
+         -0.006448,
+         -0.077365,
+         -0.067534,
+         -0.036246,
+         -0.064854
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 1.4742601851851853,
+       "null_percentile": 0.692,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.934,
+        "fixed_perm": 0.63,
+        "whole_col": 0.946,
+        "seq_swap": 0.692
+       },
+       "null_percentile_seq_swap": 0.692,
+       "null_percentile_fixed_perm": 0.63,
+       "null_percentile_daily_shuffle": 0.934,
+       "null_percentile_whole_col": 0.946,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.02275681898148148,
+        "t": null,
+        "t_ols": 6.3796777375711695,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.029701,
+         0.017867,
+         0.020702
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": -1.895039583333333,
+       "null_percentile": 0.408,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.32,
+        "fixed_perm": 0.388,
+        "whole_col": 0.234,
+        "seq_swap": 0.408
+       },
+       "null_percentile_seq_swap": 0.408,
+       "null_percentile_fixed_perm": 0.388,
+       "null_percentile_daily_shuffle": 0.32,
+       "null_percentile_whole_col": 0.234,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -6.051710021551725,
+       "null_percentile": 0.01,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.094,
+        "whole_col": 0.0,
+        "seq_swap": 0.01
+       },
+       "null_percentile_seq_swap": 0.01,
+       "null_percentile_fixed_perm": 0.094,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.05981059657467532,
+        "t": -8.319535109426328,
+        "t_ols": -5.315739382785945,
+        "nw_mean": -0.05981059657467532,
+        "se": 0.007189175331072021,
+        "positive_frac": 0.0,
+        "values": [
+         -0.080111,
+         -0.034471,
+         -0.030926,
+         -0.082605,
+         -0.070941
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 1,
+      "fixed_perm": 0,
+      "whole_col": 1,
+      "seq_swap": 1
+     },
      "n_regimes_same_sign": 2,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": -2.569495106490872,
-      "null_percentile": 0.0
+      "null_percentile": 0.004,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.094,
+       "whole_col": 0.0,
+       "seq_swap": 0.004
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": 2.1486709752488564,
-      "null_percentile": 1.0
+      "null_percentile": 0.882,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.746,
+       "whole_col": 1.0,
+       "seq_swap": 0.882
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -2823,7 +4625,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": 1.2985801588741446,
-     "null_percentile": 0.708,
+     "null_percentile": 0.726,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.726,
      "null_percentile_fixed_perm": 0.708,
      "null_percentile_daily_shuffle": 1.0,
      "null_percentile_whole_col": 1.0,
@@ -2831,10 +4635,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.002840498074331328,
      "null_mean_pct_fixed_perm": -0.0007629219166839451,
+     "null_mean_pct_seq_swap": 0.4179513506211556,
      "null_p5_pct_fixed_perm": -3.5249555536189434,
      "null_p95_pct_fixed_perm": 3.598204219019973,
+     "null_p5_pct_seq_swap": -2.2040717408554493,
+     "null_p95_pct_seq_swap": 2.923059080685431,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.025789554768140502,
      "windows": {
       "n_windows": 46,
       "mean": 0.012981770522774327,
@@ -2895,9 +4704,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 0.34171129201680694,
-       "null_percentile": 0.528,
-       "null_percentile_daily_shuffle": 0.75,
+       "null_percentile": 0.534,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.75,
+        "fixed_perm": 0.528,
+        "whole_col": 0.74,
+        "seq_swap": 0.534
+       },
+       "null_percentile_seq_swap": 0.534,
        "null_percentile_fixed_perm": 0.528,
+       "null_percentile_daily_shuffle": 0.75,
        "null_percentile_whole_col": 0.74,
        "same_sign_as_full": true,
        "n_days": 272,
@@ -2933,9 +4749,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -1.0866231063122922,
-       "null_percentile": 0.418,
-       "null_percentile_daily_shuffle": 0.2,
+       "null_percentile": 0.426,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.2,
+        "fixed_perm": 0.418,
+        "whole_col": 0.22,
+        "seq_swap": 0.426
+       },
+       "null_percentile_seq_swap": 0.426,
        "null_percentile_fixed_perm": 0.418,
+       "null_percentile_daily_shuffle": 0.2,
        "null_percentile_whole_col": 0.22,
        "same_sign_as_full": false,
        "n_days": 215,
@@ -2964,9 +4787,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 5.137652341149226,
-       "null_percentile": 0.932,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.97,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.932,
+        "whole_col": 1.0,
+        "seq_swap": 0.97
+       },
+       "null_percentile_seq_swap": 0.97,
        "null_percentile_fixed_perm": 0.932,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": true,
        "n_days": 329,
@@ -3006,9 +4836,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -0.830020917547083,
-       "null_percentile": 0.324,
-       "null_percentile_daily_shuffle": 0.098,
+       "null_percentile": 0.254,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.098,
+        "fixed_perm": 0.324,
+        "whole_col": 0.06,
+        "seq_swap": 0.254
+       },
+       "null_percentile_seq_swap": 0.254,
        "null_percentile_fixed_perm": 0.324,
+       "null_percentile_daily_shuffle": 0.098,
        "null_percentile_whole_col": 0.06,
        "same_sign_as_full": false,
        "n_days": 311,
@@ -3042,9 +4879,16 @@
       },
       "RISK_ON": {
        "actual_pct": 1.8766510735544226,
-       "null_percentile": 0.696,
-       "null_percentile_daily_shuffle": 0.98,
+       "null_percentile": 0.632,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.98,
+        "fixed_perm": 0.696,
+        "whole_col": 0.976,
+        "seq_swap": 0.632
+       },
+       "null_percentile_seq_swap": 0.632,
        "null_percentile_fixed_perm": 0.696,
+       "null_percentile_daily_shuffle": 0.98,
        "null_percentile_whole_col": 0.976,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -3075,9 +4919,16 @@
       },
       "STAGFLATION": {
        "actual_pct": -5.519608333333334,
-       "null_percentile": 0.284,
-       "null_percentile_daily_shuffle": 0.082,
+       "null_percentile": 0.262,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.082,
+        "fixed_perm": 0.284,
+        "whole_col": 0.09,
+        "seq_swap": 0.262
+       },
+       "null_percentile_seq_swap": 0.262,
        "null_percentile_fixed_perm": 0.284,
+       "null_percentile_daily_shuffle": 0.082,
        "null_percentile_whole_col": 0.09,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -3098,9 +4949,16 @@
       },
       "TIGHTENING": {
        "actual_pct": 5.272316666666667,
-       "null_percentile": 0.772,
-       "null_percentile_daily_shuffle": 0.928,
+       "null_percentile": 0.782,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.928,
+        "fixed_perm": 0.772,
+        "whole_col": 0.91,
+        "seq_swap": 0.782
+       },
+       "null_percentile_seq_swap": 0.782,
        "null_percentile_fixed_perm": 0.772,
+       "null_percentile_daily_shuffle": 0.928,
        "null_percentile_whole_col": 0.91,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -3120,23 +4978,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
-     "n_regimes_same_sign_and_passing": 0,
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 0.916629450757576,
+       "null_percentile": 0.61,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.9,
+        "fixed_perm": 0.642,
+        "whole_col": 0.928,
+        "seq_swap": 0.61
+       },
+       "null_percentile_seq_swap": 0.61,
+       "null_percentile_fixed_perm": 0.642,
+       "null_percentile_daily_shuffle": 0.9,
+       "null_percentile_whole_col": 0.928,
+       "same_sign_as_full": true,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.028777755241225278,
+        "t": 0.6198255088571171,
+        "t_ols": 0.5482289177145986,
+        "nw_mean": 0.028777755241225278,
+        "se": 0.046428801057716976,
+        "positive_frac": 0.5,
+        "values": [
+         0.139502,
+         0.044656,
+         -0.101802,
+         -0.093729,
+         -0.030644,
+         0.214684
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": -7.465332500000001,
+       "null_percentile": 0.082,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.002,
+        "fixed_perm": 0.092,
+        "whole_col": 0.002,
+        "seq_swap": 0.082
+       },
+       "null_percentile_seq_swap": 0.082,
+       "null_percentile_fixed_perm": 0.092,
+       "null_percentile_daily_shuffle": 0.002,
+       "null_percentile_whole_col": 0.002,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": -3.3968391666666666,
+       "null_percentile": 0.072,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.054,
+        "whole_col": 0.0,
+        "seq_swap": 0.072
+       },
+       "null_percentile_seq_swap": 0.072,
+       "null_percentile_fixed_perm": 0.054,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": false,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.0414346793595679,
+        "t": -5.02102232602043,
+        "t_ols": -3.124518328904915,
+        "nw_mean": -0.0414346793595679,
+        "se": 0.008252239617585661,
+        "positive_frac": 0.0,
+        "values": [
+         -0.003892,
+         -0.068243,
+         -0.049053,
+         -0.046841,
+         -0.07939,
+         -0.001189
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": -0.8682939814814815,
+       "null_percentile": 0.376,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.176,
+        "fixed_perm": 0.402,
+        "whole_col": 0.174,
+        "seq_swap": 0.376
+       },
+       "null_percentile_seq_swap": 0.376,
+       "null_percentile_fixed_perm": 0.402,
+       "null_percentile_daily_shuffle": 0.176,
+       "null_percentile_whole_col": 0.174,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.0020330931878306917,
+        "t": null,
+        "t_ols": 0.0648149663146971,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 0.6666666666666666,
+        "values": [
+         0.049748,
+         -0.057098,
+         0.013449
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": 1.0699833333333333,
+       "null_percentile": 0.608,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.654,
+        "fixed_perm": 0.638,
+        "whole_col": 0.67,
+        "seq_swap": 0.608
+       },
+       "null_percentile_seq_swap": 0.608,
+       "null_percentile_fixed_perm": 0.638,
+       "null_percentile_daily_shuffle": 0.654,
+       "null_percentile_whole_col": 0.67,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -2.494634913793103,
+       "null_percentile": 0.256,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.01,
+        "fixed_perm": 0.324,
+        "whole_col": 0.016,
+        "seq_swap": 0.256
+       },
+       "null_percentile_seq_swap": 0.256,
+       "null_percentile_fixed_perm": 0.324,
+       "null_percentile_daily_shuffle": 0.01,
+       "null_percentile_whole_col": 0.016,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.023921127585403726,
+        "t": -5.219507530893106,
+        "t_ols": -2.187410715482891,
+        "nw_mean": -0.023921127585403726,
+        "se": 0.004583023866489297,
+        "positive_frac": 0.4,
+        "values": [
+         -0.032505,
+         0.00051,
+         -0.034294,
+         -0.054931,
+         0.001614
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
+     "n_regimes_same_sign_and_passing": 1,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 2,
+      "fixed_perm": 0,
+      "whole_col": 2,
+      "seq_swap": 1
+     },
      "n_regimes_same_sign": 3,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": -1.7395704868154154,
-      "null_percentile": 0.0
+      "null_percentile": 0.138,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.17,
+       "whole_col": 0.0,
+       "seq_swap": 0.138
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": 2.9910188801452784,
-      "null_percentile": 1.0
+      "null_percentile": 0.862,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.818,
+       "whole_col": 1.0,
+       "seq_swap": 0.862
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": true,
      "verdict_has_selection_whole_col": true
     },
@@ -3146,7 +5229,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": -1.835972173698942,
-     "null_percentile": 0.228,
+     "null_percentile": 0.19,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.19,
      "null_percentile_fixed_perm": 0.228,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -3154,10 +5239,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.015016714916372935,
      "null_mean_pct_fixed_perm": -0.21646645809143694,
+     "null_mean_pct_seq_swap": -0.44145610874369345,
      "null_p5_pct_fixed_perm": -3.9484965969270513,
      "null_p95_pct_fixed_perm": 3.621639245650183,
+     "null_p5_pct_seq_swap": -2.9826910484268088,
+     "null_p95_pct_seq_swap": 2.233421656990807,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.04600215683253736,
      "windows": {
       "n_windows": 46,
       "mean": -0.01851293961568323,
@@ -3218,9 +5308,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 0.10835688244047621,
-       "null_percentile": 0.542,
-       "null_percentile_daily_shuffle": 0.564,
+       "null_percentile": 0.6,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.564,
+        "fixed_perm": 0.542,
+        "whole_col": 0.556,
+        "seq_swap": 0.6
+       },
+       "null_percentile_seq_swap": 0.6,
        "null_percentile_fixed_perm": 0.542,
+       "null_percentile_daily_shuffle": 0.564,
        "null_percentile_whole_col": 0.556,
        "same_sign_as_full": false,
        "n_days": 272,
@@ -3256,9 +5353,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -9.121278529900332,
-       "null_percentile": 0.012,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.016,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.012,
+        "whole_col": 0.0,
+        "seq_swap": 0.016
+       },
+       "null_percentile_seq_swap": 0.016,
        "null_percentile_fixed_perm": 0.012,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 215,
@@ -3287,9 +5391,16 @@
       },
       "NEUTRAL": {
        "actual_pct": 0.6145506241858446,
-       "null_percentile": 0.602,
-       "null_percentile_daily_shuffle": 0.866,
+       "null_percentile": 0.656,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.866,
+        "fixed_perm": 0.602,
+        "whole_col": 0.848,
+        "seq_swap": 0.656
+       },
+       "null_percentile_seq_swap": 0.656,
        "null_percentile_fixed_perm": 0.602,
+       "null_percentile_daily_shuffle": 0.866,
        "null_percentile_whole_col": 0.848,
        "same_sign_as_full": false,
        "n_days": 329,
@@ -3329,9 +5440,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -1.0184499904302555,
-       "null_percentile": 0.35,
-       "null_percentile_daily_shuffle": 0.054,
+       "null_percentile": 0.362,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.054,
+        "fixed_perm": 0.35,
+        "whole_col": 0.044,
+        "seq_swap": 0.362
+       },
+       "null_percentile_seq_swap": 0.362,
        "null_percentile_fixed_perm": 0.35,
+       "null_percentile_daily_shuffle": 0.054,
        "null_percentile_whole_col": 0.044,
        "same_sign_as_full": true,
        "n_days": 311,
@@ -3365,9 +5483,16 @@
       },
       "RISK_ON": {
        "actual_pct": -1.9368135682397956,
-       "null_percentile": 0.292,
-       "null_percentile_daily_shuffle": 0.016,
+       "null_percentile": 0.31,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.016,
+        "fixed_perm": 0.292,
+        "whole_col": 0.018,
+        "seq_swap": 0.31
+       },
+       "null_percentile_seq_swap": 0.31,
        "null_percentile_fixed_perm": 0.292,
+       "null_percentile_daily_shuffle": 0.016,
        "null_percentile_whole_col": 0.018,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -3398,9 +5523,16 @@
       },
       "STAGFLATION": {
        "actual_pct": -1.8473041666666672,
-       "null_percentile": 0.46,
-       "null_percentile_daily_shuffle": 0.326,
+       "null_percentile": 0.416,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.326,
+        "fixed_perm": 0.46,
+        "whole_col": 0.324,
+        "seq_swap": 0.416
+       },
+       "null_percentile_seq_swap": 0.416,
        "null_percentile_fixed_perm": 0.46,
+       "null_percentile_daily_shuffle": 0.326,
        "null_percentile_whole_col": 0.324,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -3421,9 +5553,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -1.8517613095238101,
-       "null_percentile": 0.42,
-       "null_percentile_daily_shuffle": 0.304,
+       "null_percentile": 0.484,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.304,
+        "fixed_perm": 0.42,
+        "whole_col": 0.274,
+        "seq_swap": 0.484
+       },
+       "null_percentile_seq_swap": 0.484,
        "null_percentile_fixed_perm": 0.42,
+       "null_percentile_daily_shuffle": 0.304,
        "null_percentile_whole_col": 0.274,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -3443,23 +5582,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 3.474632670454546,
+       "null_percentile": 0.908,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.828,
+        "whole_col": 1.0,
+        "seq_swap": 0.908
+       },
+       "null_percentile_seq_swap": 0.908,
+       "null_percentile_fixed_perm": 0.828,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.03166186090182286,
+        "t": 0.742515080811811,
+        "t_ols": 0.6812868004829753,
+        "nw_mean": 0.03166186090182286,
+        "se": 0.04264137082199883,
+        "positive_frac": 0.5,
+        "values": [
+         0.201331,
+         0.088128,
+         -0.015995,
+         -0.004722,
+         0.058409,
+         -0.13718
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": 6.6764975,
+       "null_percentile": 0.91,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.998,
+        "fixed_perm": 0.878,
+        "whole_col": 0.998,
+        "seq_swap": 0.91
+       },
+       "null_percentile_seq_swap": 0.91,
+       "null_percentile_fixed_perm": 0.878,
+       "null_percentile_daily_shuffle": 0.998,
+       "null_percentile_whole_col": 0.998,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": -2.967056527777778,
+       "null_percentile": 0.054,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.106,
+        "whole_col": 0.0,
+        "seq_swap": 0.054
+       },
+       "null_percentile_seq_swap": 0.054,
+       "null_percentile_fixed_perm": 0.106,
+       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile_whole_col": 0.0,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": -0.02656487260802469,
+        "t": -1.1599694420869369,
+        "t_ols": -1.0271579159567172,
+        "nw_mean": -0.02656487260802469,
+        "se": 0.02290135553935887,
+        "positive_frac": 0.3333333333333333,
+        "values": [
+         0.028037,
+         0.057157,
+         -0.078636,
+         -0.02205,
+         -0.031797,
+         -0.112099
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 6.867981944444444,
+       "null_percentile": 0.97,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.956,
+        "whole_col": 1.0,
+        "seq_swap": 0.97
+       },
+       "null_percentile_seq_swap": 0.97,
+       "null_percentile_fixed_perm": 0.956,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.07086803167989418,
+        "t": null,
+        "t_ols": 9.295512085278641,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.073786,
+         0.056448,
+         0.08237
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": 0.7813625000000006,
+       "null_percentile": 0.604,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.636,
+        "fixed_perm": 0.604,
+        "whole_col": 0.632,
+        "seq_swap": 0.604
+       },
+       "null_percentile_seq_swap": 0.604,
+       "null_percentile_fixed_perm": 0.604,
+       "null_percentile_daily_shuffle": 0.636,
+       "null_percentile_whole_col": 0.632,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -3.0660890086206902,
+       "null_percentile": 0.248,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.004,
+        "fixed_perm": 0.232,
+        "whole_col": 0.002,
+        "seq_swap": 0.248
+       },
+       "null_percentile_seq_swap": 0.248,
+       "null_percentile_fixed_perm": 0.232,
+       "null_percentile_daily_shuffle": 0.004,
+       "null_percentile_whole_col": 0.002,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": -0.021302733373094313,
+        "t": -0.40201018219581036,
+        "t_ols": -0.393333356120319,
+        "nw_mean": -0.021302733373094313,
+        "se": 0.05299053187343951,
+        "positive_frac": 0.6,
+        "values": [
+         0.061878,
+         0.053921,
+         0.083585,
+         -0.167526,
+         -0.13837
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 1,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 3,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": -0.044915415821501235,
-      "null_percentile": 0.478
+      "null_percentile": 0.478,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.478,
+       "fixed_perm": 0.484,
+       "whole_col": 0.434,
+       "seq_swap": 0.478
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": -2.833702096448749,
-      "null_percentile": 0.0
+      "null_percentile": 0.156,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.212,
+       "whole_col": 0.0,
+       "seq_swap": 0.156
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     },
@@ -3470,7 +5834,9 @@
      ],
      "n_days": 1378,
      "full_mean_pct": -1.4109894900304099,
-     "null_percentile": 0.274,
+     "null_percentile": 0.342,
+     "null_percentile_ruling_source": "seq_swap",
+     "null_percentile_seq_swap": 0.342,
      "null_percentile_fixed_perm": 0.274,
      "null_percentile_daily_shuffle": 0.0,
      "null_percentile_whole_col": 0.0,
@@ -3478,10 +5844,15 @@
      "null_err_whole_col": null,
      "null_mean_pct": -0.05907339418670951,
      "null_mean_pct_fixed_perm": -0.0647395511291382,
+     "null_mean_pct_seq_swap": -0.5708908155072915,
      "null_p5_pct_fixed_perm": -3.799595096499412,
      "null_p95_pct_fixed_perm": 3.5299489378369264,
+     "null_p5_pct_seq_swap": -3.79098472326612,
+     "null_p95_pct_seq_swap": 2.4702330048076893,
      "null_err": null,
      "null_fixed_err": null,
+     "null_seq_err": null,
+     "seq_swap_fallback_frac": 0.030688645817285472,
      "windows": {
       "n_windows": 46,
       "mean": -0.01427178552881297,
@@ -3542,9 +5913,16 @@
      "per_regime": {
       "EASING": {
        "actual_pct": 2.7796771205357147,
-       "null_percentile": 0.9,
-       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile": 0.932,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.9,
+        "whole_col": 1.0,
+        "seq_swap": 0.932
+       },
+       "null_percentile_seq_swap": 0.932,
        "null_percentile_fixed_perm": 0.9,
+       "null_percentile_daily_shuffle": 1.0,
        "null_percentile_whole_col": 1.0,
        "same_sign_as_full": false,
        "n_days": 272,
@@ -3580,9 +5958,16 @@
       },
       "GOLDILOCKS": {
        "actual_pct": -5.820978629568106,
-       "null_percentile": 0.1,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.108,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.1,
+        "whole_col": 0.0,
+        "seq_swap": 0.108
+       },
+       "null_percentile_seq_swap": 0.108,
        "null_percentile_fixed_perm": 0.1,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 215,
@@ -3611,9 +5996,16 @@
       },
       "NEUTRAL": {
        "actual_pct": -2.0193806773773337,
-       "null_percentile": 0.312,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.352,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.312,
+        "whole_col": 0.0,
+        "seq_swap": 0.352
+       },
+       "null_percentile_seq_swap": 0.352,
        "null_percentile_fixed_perm": 0.312,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": true,
        "n_days": 329,
@@ -3653,9 +6045,16 @@
       },
       "RISK_OFF": {
        "actual_pct": -0.4525544595008419,
-       "null_percentile": 0.412,
-       "null_percentile_daily_shuffle": 0.224,
+       "null_percentile": 0.518,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.224,
+        "fixed_perm": 0.412,
+        "whole_col": 0.236,
+        "seq_swap": 0.518
+       },
+       "null_percentile_seq_swap": 0.518,
        "null_percentile_fixed_perm": 0.412,
+       "null_percentile_daily_shuffle": 0.224,
        "null_percentile_whole_col": 0.236,
        "same_sign_as_full": true,
        "n_days": 311,
@@ -3689,9 +6088,16 @@
       },
       "RISK_ON": {
        "actual_pct": -1.7289761187287418,
-       "null_percentile": 0.324,
-       "null_percentile_daily_shuffle": 0.04,
+       "null_percentile": 0.344,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.04,
+        "fixed_perm": 0.324,
+        "whole_col": 0.042,
+        "seq_swap": 0.344
+       },
+       "null_percentile_seq_swap": 0.344,
        "null_percentile_fixed_perm": 0.324,
+       "null_percentile_daily_shuffle": 0.04,
        "null_percentile_whole_col": 0.042,
        "same_sign_as_full": true,
        "n_days": 224,
@@ -3722,9 +6128,16 @@
       },
       "STAGFLATION": {
        "actual_pct": -1.6796166666666663,
-       "null_percentile": 0.45,
-       "null_percentile_daily_shuffle": 0.344,
+       "null_percentile": 0.454,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.344,
+        "fixed_perm": 0.45,
+        "whole_col": 0.354,
+        "seq_swap": 0.454
+       },
+       "null_percentile_seq_swap": 0.454,
        "null_percentile_fixed_perm": 0.45,
+       "null_percentile_daily_shuffle": 0.344,
        "null_percentile_whole_col": 0.354,
        "same_sign_as_full": null,
        "n_days": 6,
@@ -3745,9 +6158,16 @@
       },
       "TIGHTENING": {
        "actual_pct": -11.73410753968254,
-       "null_percentile": 0.032,
-       "null_percentile_daily_shuffle": 0.0,
+       "null_percentile": 0.058,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.0,
+        "fixed_perm": 0.032,
+        "whole_col": 0.0,
+        "seq_swap": 0.058
+       },
+       "null_percentile_seq_swap": 0.058,
        "null_percentile_fixed_perm": 0.032,
+       "null_percentile_daily_shuffle": 0.0,
        "null_percentile_whole_col": 0.0,
        "same_sign_as_full": null,
        "n_days": 21,
@@ -3767,23 +6187,248 @@
        "undecidable_reason": "不可判(21 天,有效窗 0 < 6)"
       }
      },
+     "per_regime_regime_daily": {
+      "EASING": {
+       "actual_pct": 4.101208143939394,
+       "null_percentile": 0.914,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.918,
+        "whole_col": 1.0,
+        "seq_swap": 0.914
+       },
+       "null_percentile_seq_swap": 0.914,
+       "null_percentile_fixed_perm": 0.918,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": false,
+       "n_days": 132,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.025738610290138787,
+        "t": 0.4868291736531261,
+        "t_ols": 0.41684816457324747,
+        "nw_mean": 0.025738610290138787,
+        "se": 0.052869901154440624,
+        "positive_frac": 0.8333333333333334,
+        "values": [
+         0.153851,
+         0.090346,
+         0.058236,
+         0.011055,
+         0.108028,
+         -0.267085
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "NEUTRAL": {
+       "actual_pct": 12.766059999999998,
+       "null_percentile": 1.0,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.99,
+        "whole_col": 1.0,
+        "seq_swap": 1.0
+       },
+       "null_percentile_seq_swap": 1.0,
+       "null_percentile_fixed_perm": 0.99,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 5,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(5 天,有效窗 0 < 6)"
+      },
+      "RISK_OFF": {
+       "actual_pct": -0.000895069444444532,
+       "null_percentile": 0.494,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.488,
+        "fixed_perm": 0.504,
+        "whole_col": 0.542,
+        "seq_swap": 0.494
+       },
+       "null_percentile_seq_swap": 0.494,
+       "null_percentile_fixed_perm": 0.504,
+       "null_percentile_daily_shuffle": 0.488,
+       "null_percentile_whole_col": 0.542,
+       "same_sign_as_full": true,
+       "n_days": 180,
+       "n_windows": 6,
+       "windows": {
+        "n_windows": 6,
+        "mean": 0.010508918730709879,
+        "t": 0.46750591316465834,
+        "t_ols": 0.4291246632403015,
+        "nw_mean": 0.010508918730709879,
+        "se": 0.02247868622574743,
+        "positive_frac": 0.5,
+        "values": [
+         0.048495,
+         0.09579,
+         -0.030468,
+         0.035235,
+         -0.017908,
+         -0.06809
+        ]
+       },
+       "reported": true,
+       "undecidable": false,
+       "undecidable_reason": null
+      },
+      "RISK_ON": {
+       "actual_pct": 8.450870138888886,
+       "null_percentile": 0.988,
+       "null_percentile_by_null": {
+        "daily_shuffle": 1.0,
+        "fixed_perm": 0.994,
+        "whole_col": 1.0,
+        "seq_swap": 0.988
+       },
+       "null_percentile_seq_swap": 0.988,
+       "null_percentile_fixed_perm": 0.994,
+       "null_percentile_daily_shuffle": 1.0,
+       "null_percentile_whole_col": 1.0,
+       "same_sign_as_full": null,
+       "n_days": 54,
+       "n_windows": 3,
+       "windows": {
+        "n_windows": 3,
+        "mean": 0.08020656851851853,
+        "t": null,
+        "t_ols": 20.329936790430306,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": 1.0,
+        "values": [
+         0.072499,
+         0.085523,
+         0.082598
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(54 天,有效窗 3 < 6)"
+      },
+      "STAGFLATION": {
+       "actual_pct": -0.010860416666666397,
+       "null_percentile": 0.512,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.464,
+        "fixed_perm": 0.504,
+        "whole_col": 0.528,
+        "seq_swap": 0.512
+       },
+       "null_percentile_seq_swap": 0.512,
+       "null_percentile_fixed_perm": 0.504,
+       "null_percentile_daily_shuffle": 0.464,
+       "null_percentile_whole_col": 0.528,
+       "same_sign_as_full": null,
+       "n_days": 6,
+       "n_windows": 0,
+       "windows": {
+        "n_windows": 0,
+        "mean": null,
+        "t": null,
+        "t_ols": null,
+        "nw_mean": null,
+        "se": null,
+        "positive_frac": null,
+        "values": []
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(6 天,有效窗 0 < 6)"
+      },
+      "TIGHTENING": {
+       "actual_pct": -0.541446228448276,
+       "null_percentile": 0.478,
+       "null_percentile_by_null": {
+        "daily_shuffle": 0.348,
+        "fixed_perm": 0.456,
+        "whole_col": 0.27,
+        "seq_swap": 0.478
+       },
+       "null_percentile_seq_swap": 0.478,
+       "null_percentile_fixed_perm": 0.456,
+       "null_percentile_daily_shuffle": 0.348,
+       "null_percentile_whole_col": 0.27,
+       "same_sign_as_full": null,
+       "n_days": 116,
+       "n_windows": 5,
+       "windows": {
+        "n_windows": 5,
+        "mean": 0.007439466622670821,
+        "t": 0.10850418658153976,
+        "t_ols": 0.10170106069530763,
+        "nw_mean": 0.007439466622670821,
+        "se": 0.06856386704562906,
+        "positive_frac": 0.6,
+        "values": [
+         0.099831,
+         0.112018,
+         0.160678,
+         -0.204689,
+         -0.13064
+        ]
+       },
+       "reported": false,
+       "undecidable": true,
+       "undecidable_reason": "不可判(116 天,有效窗 5 < 6)"
+      }
+     },
      "n_regimes_same_sign_and_passing": 0,
      "n_regimes_same_sign_and_passing_inverse": 0,
+     "n_regimes_same_sign_and_passing_by_null": {
+      "daily_shuffle": 0,
+      "fixed_perm": 0,
+      "whole_col": 0,
+      "seq_swap": 0
+     },
      "n_regimes_same_sign": 4,
      "labeled_period": {
       "n_days": 493,
       "mean_pct": 2.0253604969574037,
-      "null_percentile": 1.0
+      "null_percentile": 0.87,
+      "null_percentile_by_null": {
+       "daily_shuffle": 1.0,
+       "fixed_perm": 0.846,
+       "whole_col": 1.0,
+       "seq_swap": 0.87
+      }
      },
      "unlabeled_period": {
       "n_days": 885,
       "mean_pct": -3.3252499912563898,
-      "null_percentile": 0.0
+      "null_percentile": 0.196,
+      "null_percentile_by_null": {
+       "daily_shuffle": 0.0,
+       "fixed_perm": 0.172,
+       "whole_col": 0.0,
+       "seq_swap": 0.196
+      }
      },
      "verdict_has_selection": false,
      "verdict_has_selection_strict": false,
      "verdict_has_selection_inverse": false,
      "verdict_has_selection_inverse_strict": false,
+     "verdict_has_selection_fixed_perm": false,
      "verdict_has_selection_daily_shuffle": false,
      "verdict_has_selection_whole_col": false
     }
