@@ -36,6 +36,18 @@ def _load_store():
 
 
 
+def _json_safe(obj):
+    """没量到的维度在内存里是 NaN(相似度计算靠它跳过那一维),JSON 里没有 NaN / Infinity ⇒ 出站时写成 null,其余原样。
+    12-10(S-995):原来直接把带 NaN 的向量交给响应,序列化抛 ValueError,`/api/v1/cis/embeddings` 整个回 500。"""
+    if isinstance(obj, float):
+        return obj if obj == obj and obj not in (float("inf"), float("-inf")) else None
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    return obj
+
+
 def _embeddings_read_through():
     """Redis first, then the SYSTEM OF RECORD. Returns (embeddings, meta).
 
@@ -268,7 +280,7 @@ async def get_embeddings(
             raise HTTPException(404, f"Symbol '{sym}' not found")
         return {
             "symbol": sym,
-            "vector": vec,
+            "vector": _json_safe(vec),
             "dims":   len(vec),
             "dim_labels": [
                 "F/100","M/100","O/100","S/100","A/100","CIS/100",
@@ -282,7 +294,7 @@ async def get_embeddings(
     return {
         "total": len(embeddings),
         "dims":  18,
-        "embeddings": embeddings,
+        "embeddings": _json_safe(embeddings),
         "embedding_age_seconds": round(age, 0) if age is not None else None,
         "embedding_meta": meta,
     }
