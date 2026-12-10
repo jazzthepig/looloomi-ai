@@ -122,6 +122,7 @@ def test_the_recorder_resolves_paths_against_the_repo_and_ignores_everything_out
     assert "addaudithook(_doc_hook)" in src and "preflight_doc_reads.jsonl" in src
     pf = (ROOT / "scripts" / "preflight.sh").read_text(encoding="utf-8")
     assert pf.index("rm -f _reports/preflight_doc_reads.jsonl") < pf.index("python3 scripts/docs_gate.py --readers-check") < pf.rindex("PREFLIGHT PASSED")
+    assert "python3 scripts/docs_gate.py --readers-check --enforce || {" in pf, "全闸对清单之外的读者是拦,不是只报"
 
 
 def test_seth_bot_takes_the_short_gate_only_for_a_batch_of_state_documents_and_never_for_a_merge():

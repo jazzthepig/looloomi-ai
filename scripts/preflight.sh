@@ -2306,8 +2306,8 @@ python3 scripts/preflight_profile.py --network-check || {
 
 # ── S-996:读状态文档的测试是不是都在短闸里 ─────────────────────────────────
 # 只改状态文档的提交走短闸(scripts/docs_gate.py),它只跑读这些文件的那几条。这一轮里谁读了它们都记了下来;
-# 清单之外的读者 = 短闸漏跑的一条。先只报(⚠),读过 Mac 上的第一份记录、清单对上之后加 --enforce。
-python3 scripts/docs_gate.py --readers-check || {
+# 清单之外的读者 = 短闸漏跑的一条 = 红。(12-10 07:40 UTC Mac 上第一份记录:2,740 条、8 个读者,与清单逐个相同,从只报改成拦。)
+python3 scripts/docs_gate.py --readers-check --enforce || {
   echo "  ✗ S-996 —— 短闸的读者清单不全(见上)— do not push"; exit 1; }
 
 echo ""
