@@ -134,6 +134,8 @@ _FEED_CACHE: dict = {"xml": None, "ts": 0.0}
 _FEED_TTL_S = 300.0
 _FEED_BREAKER: dict = {"until": 0.0}
 _FEED_COOLDOWN_S = 600.0
+#: 12-10(S-999):源头回 404 / 410 = 这个地址没了(CryptoPanic 的 RSS 现在就是 410 Gone)⇒ 一天问一次,看它回没回来。
+_FEED_GONE_COOLDOWN_S = 24 * 3600.0
 
 
 async def _cryptopanic_feed() -> str | None:
@@ -157,7 +159,12 @@ async def _cryptopanic_feed() -> str | None:
         _FEED_CACHE["xml"], _FEED_CACHE["ts"] = r.text, now
         return r.text
     except Exception as e:
-        _logger.warning("[social_collector] CryptoPanic fetch failed: %s", e)
+        # 12-10(S-999):原来只有 429 开闸。别的失败不开闸 ⇒ 这一轮剩下的每个币各自再撞一次同一个地址:
+        # RSS 变成 410 Gone 之后,每个周期几十次请求、几十行同样的日志。现在任何失败都开闸,这一轮其余的币共用这一次失败。
+        status = getattr(getattr(e, "response", None), "status_code", None)
+        cool = _FEED_GONE_COOLDOWN_S if status in (404, 410) else _FEED_COOLDOWN_S
+        _FEED_BREAKER["until"] = now + cool
+        _logger.warning("[social_collector] CryptoPanic fetch failed: %s — 之后 %.0f 秒不再问(新闻这一腿读不到,不是中性)", e, cool)
         return _FEED_CACHE["xml"]
 
 
@@ -379,13 +386,32 @@ COINGECKO_IDS = {
 }
 
 
+def cg_id(symbol: str):
+    """符号 → CoinGecko 的币 id(12-10,S-999)。**只有一个出处**:CIS 的资产配置 `cis_provider.ASSETS_CONFIG[符号]["coingecko"]`;
+    配置里没有的,只认上面那张旧表写明的(已下架的符号,如 MKR);两边都没有 ⇒ None,调用方不去问。
+    不拿小写的符号去猜:LDO / INJ / TIA / ONDO 就是这样被问成了 `ldo` / `inj` / `tia` / `ondo`,四个都是 404,社区数据从来没取到过。"""
+    sym = (symbol or "").upper()
+    try:
+        try:
+            from src.data.cis.cis_provider import ASSETS_CONFIG
+        except ImportError:
+            from data.cis.cis_provider import ASSETS_CONFIG
+        got = (ASSETS_CONFIG.get(sym) or {}).get("coingecko")
+        if got:
+            return got
+    except Exception:                                        # noqa: BLE001 —— 配置读不到就只剩旧表
+        pass
+    return COINGECKO_IDS.get(sym)
+
+
 async def batch_social_signals(symbols: list[str] = None) -> dict[str, dict]:
     """
     Fetch social signals for multiple assets in parallel.
     Returns: {symbol: social_signal_dict}
     """
     targets = symbols or list(COINGECKO_IDS.keys())
-    coin_ids = {s: COINGECKO_IDS.get(s, s.lower()) for s in targets}
+    coin_ids = {s: cg_id(s) for s in targets}
+    targets = [s for s in targets if coin_ids[s]]
 
     async def _one(sym):
         return sym, await get_social_signals(coin_ids[sym])

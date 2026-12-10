@@ -187,23 +187,25 @@ async def batch_narrative_signals(
     Compute NarrativeSignals for multiple assets in parallel.
     Returns: {symbol: NarrativeSignal}
     """
-    COINGECKO_IDS = {
-        "BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
-        "BNB": "binancecoin", "XRP": "ripple", "ADA": "cardano",
-        "AVAX": "avalanche-2", "DOT": "polkadot", "NEAR": "near",
-        "SUI": "sui", "APT": "aptos", "HYPE": "hyperliquid",
-        "ARB": "arbitrum", "OP": "optimism", "LINK": "chainlink",
-        "UNI": "uniswap", "AAVE": "aave", "MKR": "maker",
-    }
+    # 12-10(S-999):这里原来自带一张 18 个符号的 id 表,表外的拿小写符号当 id —— LDO / INJ / TIA / ONDO 因此一直是 404。
+    # id 只从一个地方来(`social_collector.cg_id`:CIS 的资产配置);查不到的符号这一轮不算,不去猜。
+    try:
+        from .social_collector import cg_id as _cg_id
+    except ImportError:
+        from data.narrative.social_collector import cg_id as _cg_id
+    ids = {sym: _cg_id(sym) for sym in symbols}
+    unknown = sorted(s for s, i in ids.items() if not i)
+    if unknown:
+        _logger.warning(f"[narrative_engine] 没有 CoinGecko id、这一轮不算:{unknown}")
 
     tasks = [
         compute_narrative_signal(
             symbol   = sym,
-            coin_id  = COINGECKO_IDS.get(sym, sym.lower()),
+            coin_id  = ids[sym],
             social_collector  = social_collector,
             orderflow_collector = orderflow_collector,
         )
-        for sym in symbols
+        for sym in symbols if ids[sym]
     ]
 
     signals = {}
