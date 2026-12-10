@@ -104,6 +104,28 @@ def test_the_embeddings_endpoint_answers_when_vectors_carry_unmeasured_dims(monk
     assert math.isnan(emb["BTC"][1]), "内存里的向量不动(相似度计算靠 NaN 跳过没量到的维度)"
 
 
+def test_the_embeddings_endpoint_reports_the_real_length_and_labels_every_dim(monkeypatch):
+    """S-995 补注 1:回答里写死「18 维」、给 18 个标签,而库里的向量是 27 维。这个接口此前一直 500,所以没人见过。"""
+    from src.api.routers import vector
+    from src.data.vector import embedder
+    assert len(embedder.ASSET_DIM_LABELS) == embedder.ASSET_DIMS_V2 == 27 and len(set(embedder.ASSET_DIM_LABELS)) == 27
+    assert list(embedder.ASSET_DIM_LABELS[:18]) == ["F/100", "M/100", "O/100", "S/100", "A/100", "CIS/100", "log_mcap/15", "chg_24h_norm",
+                                                     "chg_7d_norm", "chg_30d_norm", "vol_mcap", "funding_rate", "oi_mcap_ratio", "ath_proximity",
+                                                     "las/100", "confidence", "asset_class_enc", "regime_alignment"], "v1 的 18 个标签逐字不变"
+    emb = {"NEW": [0.1] * 27, "OLD": [0.2] * 18}
+    monkeypatch.setattr(vector, "_embeddings_read_through", lambda: (emb, {}))
+    monkeypatch.setattr(vector, "_load_store", lambda: (lambda: emb, lambda: {}, lambda: None))
+    app = FastAPI()
+    app.include_router(vector.router)
+    c = TestClient(app)
+    allv = c.get("/api/v1/cis/embeddings").json()
+    assert allv["dims"] == 27 and allv["dims_seen"] == [18, 27] and allv["dim_labels"] == list(embedder.ASSET_DIM_LABELS)
+    new, old = c.get("/api/v1/cis/embeddings?symbol=new").json(), c.get("/api/v1/cis/embeddings?symbol=old").json()
+    assert new["dims"] == 27 and new["dim_labels"] == list(embedder.ASSET_DIM_LABELS) and len(new["vector"]) == 27
+    assert old["dims"] == 18 and old["dim_labels"] == list(embedder.ASSET_DIM_LABELS[:18])
+    assert vector._dim_labels(28) is None and vector._dim_labels(0) == [], "超出定义的长度不给标签"
+
+
 def test_property_json_safe_nulls_exactly_the_non_finite_floats_and_the_result_always_serialises():
     from src.api.routers.vector import _json_safe
     rng = random.Random(995)

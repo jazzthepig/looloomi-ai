@@ -48,6 +48,15 @@ def _json_safe(obj):
     return obj
 
 
+def _dim_labels(n: int):
+    """前 n 维各叫什么(`embedder.ASSET_DIM_LABELS`);n 超出定义的长度 ⇒ None —— 不拿一份对不上的标签充数。"""
+    try:
+        from src.data.vector.embedder import ASSET_DIM_LABELS
+    except ImportError:
+        from data.vector.embedder import ASSET_DIM_LABELS
+    return list(ASSET_DIM_LABELS[:n]) if 0 <= n <= len(ASSET_DIM_LABELS) else None
+
+
 def _embeddings_read_through():
     """Redis first, then the SYSTEM OF RECORD. Returns (embeddings, meta).
 
@@ -260,7 +269,7 @@ async def get_embeddings(
 ):
     """
     Return raw embedding vectors. Agent / research use.
-    Returns all 84 if symbol omitted, or one specific 18-dim vector.
+    Returns every asset's vector if symbol omitted, or one symbol's; `dims` is the real length (27 for v2 rows).
     """
     load_embeddings, load_meta, embedding_age_seconds = _load_store()
 
@@ -282,18 +291,16 @@ async def get_embeddings(
             "symbol": sym,
             "vector": _json_safe(vec),
             "dims":   len(vec),
-            "dim_labels": [
-                "F/100","M/100","O/100","S/100","A/100","CIS/100",
-                "log_mcap/15","chg_24h_norm","chg_7d_norm","chg_30d_norm",
-                "vol_mcap","funding_rate","oi_mcap_ratio","ath_proximity",
-                "las/100","confidence","asset_class_enc","regime_alignment",
-            ],
+            "dim_labels": _dim_labels(len(vec)),
             "embedding_meta": meta,
         }
 
     return {
         "total": len(embeddings),
-        "dims":  18,
+        # 12-10(S-995 补注 1):这里原来写死 18,而库里的向量是 27 维。报真实的长度;长度不齐时如实列出来。
+        "dims":  max((len(v) for v in embeddings.values()), default=0),
+        "dims_seen": sorted({len(v) for v in embeddings.values()}),
+        "dim_labels": _dim_labels(max((len(v) for v in embeddings.values()), default=0)),
         "embeddings": _json_safe(embeddings),
         "embedding_age_seconds": round(age, 0) if age is not None else None,
         "embedding_meta": meta,
