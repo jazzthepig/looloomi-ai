@@ -26,6 +26,7 @@ class _Feed:
 
     async def get(self, url, timeout=None):
         self.calls += 1
+        await asyncio.sleep(0)                       # 真的网络请求会让出事件循环;不让出就看不见并发的问题
         req = httpx.Request("GET", url)
         if self.status == 200:
             return httpx.Response(200, text="<rss><title><![CDATA[rally on approval]]></title></rss>", request=req)
@@ -59,6 +60,24 @@ def test_a_dead_feed_is_asked_once_per_round_not_once_per_asset(feed):
     sc._cache.clear()
     asyncio.run(sc.fetch_news_sentiment("coin-1"))
     assert feed.calls == 2
+
+
+@pytest.mark.parametrize("status", [410, 500, 429, 200])
+def test_assets_arriving_at_the_same_moment_share_one_request(feed, status):
+    """上线后第一轮(12-10 11:07:36)同一秒 16 行 410:叙事那一批是并发的,谁都还没抓完,缓存空、闸没开,各抓各的。
+    一个接一个调用的测试看不见这个 —— 我上一版的测试就是那样写的,所以它是绿的而线上不是。"""
+    feed.status = status
+
+    async def one_round():
+        return await asyncio.gather(*[sc.fetch_news_sentiment(f"coin-{i}") for i in range(58)])
+    out = asyncio.run(one_round())
+    assert feed.calls == 1, f"58 个同时到的调用发了 {feed.calls} 次请求(状态 {status})"
+    if status == 200:
+        assert all(o["total_count"] >= 1 for o in out)
+    else:
+        assert all(o.get("data_status") == "feed_unavailable" for o in out)
+    asyncio.run(one_round())                         # 紧接着的下一轮(另一个事件循环):缓存 / 闸还在,一次都不问
+    assert feed.calls == 1
 
 
 def test_an_ordinary_failure_cools_down_for_minutes_and_a_success_is_cached(feed):

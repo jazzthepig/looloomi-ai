@@ -138,14 +138,45 @@ _FEED_COOLDOWN_S = 600.0
 _FEED_GONE_COOLDOWN_S = 24 * 3600.0
 
 
+#: 12-10(S-999 补注 1):同一时刻只让一个调用者去抓。叙事那一批是 `asyncio.gather` 并发的 —— 二十几个币同时进来,
+#: 谁都还没抓完,缓存是空的、闸也没开,于是各抓各的(上线后第一轮实测 16 行同样的 410)。S-145 说的「全体共用一次抓取」
+#: 与我上一版的「任何失败都开闸」都只在一个接一个调用时成立。锁跟着当前的事件循环走(每个 asyncio.run 是一个新循环)。
+_FEED_LOCK: dict = {"loop": None, "lock": None}
+
+
+def _feed_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    if _FEED_LOCK["loop"] is not loop:
+        _FEED_LOCK["loop"], _FEED_LOCK["lock"] = loop, asyncio.Lock()
+    return _FEED_LOCK["lock"]
+
+
+def _feed_ready(now: float) -> tuple[bool, str | None]:
+    """不用去抓就能回答吗:缓存还新 ⇒ (True, 正文);闸开着 ⇒ (True, None);否则 (False, None)。"""
+    if _FEED_CACHE["xml"] is not None and (now - _FEED_CACHE["ts"]) < _FEED_TTL_S:
+        return True, _FEED_CACHE["xml"]
+    if now < _FEED_BREAKER["until"]:
+        return True, None                 # cooling down; do not add load
+    return False, None
+
+
 async def _cryptopanic_feed() -> str | None:
-    """The RSS body, fetched at most once per TTL across ALL callers."""
+    """The RSS body, fetched at most once per TTL across ALL callers — concurrent ones included."""
+    import time as _t
+    done, body = _feed_ready(_t.time())
+    if done:
+        return body
+    async with _feed_lock():
+        return await _cryptopanic_fetch_locked()
+
+
+async def _cryptopanic_fetch_locked() -> str | None:
+    """持锁之后:先再看一遍(等锁的这段时间里,前一个调用者可能已经抓到了,或者撞上失败开了闸),还不行才真的去抓。"""
     import time as _t
     now = _t.time()
-    if _FEED_CACHE["xml"] is not None and (now - _FEED_CACHE["ts"]) < _FEED_TTL_S:
-        return _FEED_CACHE["xml"]
-    if now < _FEED_BREAKER["until"]:
-        return None                       # cooling down after a 429; do not add load
+    done, body = _feed_ready(now)
+    if done:
+        return body
     try:
         client = _get_misc_client()
         r = await client.get(CRYPTO_PANIC_RSS, timeout=15)
