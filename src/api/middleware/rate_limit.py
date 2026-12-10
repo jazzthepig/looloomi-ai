@@ -9,6 +9,7 @@ Tiers:
   free       60 rpm / 1000 rpd — X-API-Key present, free tier
   pro       300 rpm / 50000 rpd — X-API-Key present, pro tier
   internal  5000 rpm / ∞       — internal token, no limit enforced
+  reader    1200 rpm / ∞       — /lane/… with the reader's own token (S-990), keyed by reader name, not by IP
 
 Paths exempt from rate limiting:
   /health, /api/v1/health, /.well-known/*, /llms.txt, /static/*, /assets/*
@@ -44,6 +45,7 @@ _UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
 # Paths that bypass rate limiting entirely
 _EXEMPT_PREFIXES = (
     "/livez",           # S-989:部署切换的存活探针 —— 被限流挡掉 = 部署失败
+    "/api/v1/livez",    # 同一个回答,经 Cloudflare 的那条路;部署时每秒被问一次(scripts/deploy_switch.py)
     "/health",
     "/api/v1/health",
     "/.well-known",
@@ -61,7 +63,22 @@ _EXEMPT_PREFIXES = (
 # landing page, which is a JSON response on a /  URL. An API path that hits
 # 429 keeps its JSON envelope. Detection: anything that does NOT start with
 # one of these prefixes is a "page request" (HTML-served).
-_API_PREFIXES = ("/api/", "/internal/", "/ws/", "/mcp/", "/mcp-sse")
+_API_PREFIXES = ("/api/", "/internal/", "/ws/", "/mcp/", "/mcp-sse", "/lane/")
+
+#: S-990:研究数据的只读入口(src/api/routers/lane_read.py)。带着自己 token 的读者各自一个桶、按名字记,不进匿名的 IP 桶:
+#: 三条 lane 与每周脚本从同一台 Mac 的同一个 IP 出来,匿名桶一天 2,000 次 —— 翻一张几十万行的表(每页 1,000 行)一次就用完,
+#: 而且 /lane/ 当时不在 _API_PREFIXES 里,超限回的是状态码 200 的 HTML,脚本只会在解析 JSON 时莫名其妙地挂。
+#: token 不对的请求仍按匿名 IP 限流(猜 token 的人一分钟 120 次、一天 2,000 次)。
+_LANE_PREFIX = "/lane/"
+_LANE_READER_RPM = 1200
+
+
+def _lane_reader(request: Request) -> Optional[str]:
+    """/lane/ 的请求带的是哪个读者的 token;不是这个入口、或 token 对不上 ⇒ None。"""
+    if not request.url.path.startswith(_LANE_PREFIX):
+        return None
+    from src.api.routers.lane_read import who
+    return who(request.headers.get("apikey"), request.headers.get("authorization"))
 
 
 def _is_page_request(path: str) -> bool:
@@ -200,8 +217,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             except Exception:          # noqa: BLE001 —— 不是内部 token 就按普通请求限流
                 pass
 
+        reader = _lane_reader(request)
+        if reader is not None:
+            identity  = f"reader:{reader}"
+            rpm_limit = _LANE_READER_RPM
+            rpd_limit = 0
         # Same-origin dashboard requests — high limit, never blocks the UI
-        if not raw_key and _is_same_origin(request):
+        elif not raw_key and _is_same_origin(request):
             forwarded = request.headers.get("X-Forwarded-For", "")
             ip = forwarded.split(",")[0].strip() if forwarded else (request.client.host if request.client else "unknown")
             identity  = f"dash:{ip}"

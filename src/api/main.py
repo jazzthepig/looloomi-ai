@@ -37,6 +37,16 @@ import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# 12-10(S-994):Railway 每个副本每秒最多收 500 行日志,多出来的直接丢(部署日志里的「Messages dropped: 81」)。
+# 量过线上一段 10 秒的日志:绝大多数是 httpx 给**每一个出站请求**记的那行 INFO —— 挂载的 MCP 库把根 logger 配成 INFO + Rich,
+# Rich 在非终端里按 80 列折行,一条带长 URL 的记录折成 4–11 行。上百条循环一齐开工时,这些把真正的报错挤掉了
+# (12-09 23:07 那次 500 的调用栈就缺了一截)。两处都必须在任何会配置日志的 import 之前:
+# ① httpx / httpcore 只留 WARNING 以上(子 logger 自己的级别不会被之后的 basicConfig 改掉);② 列宽给够,一条记录一行。
+import logging as _logging_boot
+os.environ.setdefault("COLUMNS", "220")
+for _noisy_logger in ("httpx", "httpcore"):
+    _logging_boot.getLogger(_noisy_logger).setLevel(_logging_boot.WARNING)
+
 from fastapi import FastAPI, Request, Header, Response, HTTPException
 from src.api.auth_internal import require_internal_token   # S-371 A-1:全仓库唯一的 token 校验
 from fastapi.middleware.cors import CORSMiddleware
@@ -5512,14 +5522,19 @@ async def _holder_refresh_loop():
                 await _record_loop_attempt("_holder_refresh_loop", "refused", reason=_why,
                                            writer="src.api.main._holder_refresh_loop")
             else:
-                from src.data.cis.holder_provider import refresh_holder_map
+                from src.data.cis.holder_provider import gate_refused, last_errors, refresh_holder_map
                 m = await refresh_holder_map()
                 print(f"[HOLDER] map refreshed — {len(m)} tokens")
                 _ok = len(m) > 0
-                await _beat("_holder_refresh_loop", ok=_ok, detail={"tokens": len(m)},
-                            error=None if _ok else "0 个代币取到集中度 —— 读不到 ≠ 没有")
-                await _record_loop_attempt("_holder_refresh_loop", "ok" if _ok else "error",
-                                           reason=f"{len(m)} tokens", detail={"tokens": sorted(m)[:20]},
+                # 12-10(S-992):一个都没取到分两种 —— CoinGecko 闸门不让问(当日额度用完 / 熔断中)是按设计拒绝,记 refused;
+                # 真去问了没答上来才是 error。两种情况下上一份 map 都留着(refresh_holder_map 不再用空表盖掉它)。
+                _gate = None if _ok else gate_refused(last_errors)
+                _why = None if _ok else (_gate or ("0 个代币取到集中度 —— 读不到 ≠ 没有:"
+                                                   + "; ".join(f"{k} {v}" for k, v in sorted(last_errors.items())[:3]))[:400])
+                await _beat("_holder_refresh_loop", ok=_ok, refused=bool(_gate), detail={"tokens": len(m)}, error=_why)
+                await _record_loop_attempt("_holder_refresh_loop", "ok" if _ok else ("refused" if _gate else "error"),
+                                           reason=f"{len(m)} tokens" if _ok else _why,
+                                           detail={"tokens": sorted(m)[:20], "not_fetched": sorted(last_errors)[:20]},
                                            writer="src.api.main._holder_refresh_loop")
         except Exception as _e:
             print(f"[HOLDER] ⚠️  refresh failed: {_e}")
@@ -6428,10 +6443,16 @@ async def beta_core_curve(limit: int = 400):
 
 
 @app.get("/livez")
+@app.get("/api/v1/livez")
 async def livez():
     """部署切换用的存活探针(S-989):进程能接请求就回 200,**不看数据层**。Railway 等它回 2xx 才把流量切到新进程
-    (`railway.json` 的 `deploy.healthcheckPath`,清单在 `scripts/deploy_paths.py`)。数据层的好坏看下面的 `/health`。"""
-    return {"ok": True}
+    (`railway.json` 的 `deploy.healthcheckPath`,清单在 `scripts/deploy_paths.py`)。数据层的好坏看下面的 `/health`。
+
+    `build` = 这个进程的构建(与 `loop_attempt.build` 同一个取法):`scripts/deploy_switch.py` 在每次部署时每秒问一次,
+    靠它知道每一次是新进程还是旧进程答的。`/api/v1/livez` 是同一个回答 —— looloomi.ai 由 Cloudflare Pages 提供,
+    只有 /api 等几个前缀转发到这里,不带前缀的 `/livez` 经它问到的是首页。"""
+    from src.api.loop_beat import build_sha
+    return {"ok": True, "build": build_sha()}
 
 
 @app.get("/health")
