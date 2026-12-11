@@ -3,7 +3,7 @@
   "title": "S-948 / S-949 的四条更正(lane-c 复核 T-458 提的):rulings 补裁定、登记补两处、核私有 builder 的可得日、窗口末端",
   "lane": "seth",
   "owner": "seth",
-  "status": "open",
+  "status": "done",
   "created": "2026-12-11",
   "source": "lane-c T-458 的复核报告末尾四条 @seth,11-30 起没有做(台账 S-1005 看板清点)。",
   "assigned_by": "seth",
@@ -33,6 +33,10 @@
     "scripts/seth_bot/"
   ],
   "deliverables": [],
-  "notes": "",
-  "verified": null
+  "notes": "\n\n**Seth 2026-12-11 16:03 UTC:** 做完,见 verified。③ 是「核不了」而不是「核过了」,所以 S-948 / S-949 的「未复核」标签不摘。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-11T16:03:32Z",
+    "value": "四条都落了(台账 S-948 / S-949 补注 T-489):① s949 rulings 补 +15% 止盈「相抵、不判」与 11-13 另三条(test_house_rules 9 passed);② CHK 10bp 与 S-948 四个只报项补记(数取自 s948_results.json);③ 可得日对齐没能证实(builder 不在两个仓里,_meta 自称可得日)—— 结果继续标「未复核」;④ 窗口末端 = 2026-11-20。"
+  }
 }
