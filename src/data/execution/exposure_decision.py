@@ -235,6 +235,17 @@ async def _history() -> tuple[dict[str, str], dict[str, float]]:
     return buckets, closes
 
 
+#: 旧近邻臂(K / K7,作者 `seth:exposure-knn`)的尺钉在资金费进表之前的样子:第 11、12 位(funding_mean / funding_disp)恒为 0。
+#: 12-11 Jazz 定资金费进状态向量(G)。这条臂从 11-07 起的前向记录一直在这把尺上,表多了两维不等于它换了尺;
+#: 带资金费的读法在另外两条臂上(`ruler_knn` 的 M / R,它们的记录按 `code_ref` 分段)。
+LEGACY_ZERO_IDX = (11, 12)
+
+
+def legacy_ruler(v: list[float]) -> list[float]:
+    """纯函数。把向量摆回旧近邻臂的尺:资金费两位置 0,其余原样。幂等。"""
+    return [0.0 if i in LEGACY_ZERO_IDX else x for i, x in enumerate(v)]
+
+
 def parse_vec(v) -> list[float]:
     """纯函数。pgvector 经 PostgREST 回来是字符串 "[0.1,0.2,…]",不是列表。
     11-03 → 11-05 近邻臂每天都在这里抛 ValueError(逐字符 float('[')),knn_n = 0,情景台账里的「近邻臂」三天都退回了无条件频率。"""
@@ -256,10 +267,10 @@ async def _vectors() -> dict[str, list[float]]:
     from src.data.style.header import _read_all
     cached, _st = await redis_get_key_status(VEC_KEY)
     if cached and cached.get("vectors"):
-        return cached["vectors"]
+        return {k: legacy_ruler(v) for k, v in cached["vectors"].items()}
     rows = await _read_all("market_state_vectors", {"select": "d,vec", "order": "d.asc"})
     vectors = {str(r["d"])[:10]: parse_vec(r.get("vec")) for r in rows if r.get("vec")}
-    vectors = {k: v for k, v in vectors.items() if v}
+    vectors = {k: legacy_ruler(v) for k, v in vectors.items() if v}
     await redis_set_key(VEC_KEY, {"vectors": vectors}, ttl=20 * 3600)
     return vectors
 

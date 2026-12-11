@@ -62,7 +62,7 @@ def _set(p, path, value):
     (("today", "json", "is_latest"), False, "今天页的决定是最近的"),
     (("embeddings", "json", "dims"), 18, "资产向量:维数与标签对得上"),
     (("market_state", "json", "data"), [{"d": "2026-12-09", "vec_full": [0.1] * 24}], "状态向量:空的正好是声明过的那几维"),
-    (("market_state", "json", "data"), [{"d": "2026-11-30", "vec_full": [None if i in (11, 12, 21, 22, 23) else 0.1 for i in range(24)]}], "状态向量在更新"),
+    (("market_state", "json", "data"), [{"d": "2026-11-30", "vec_full": [None if i in A.HELD_IDX else 0.1 for i in range(24)]}], "状态向量在更新"),
     (("lane_anon", "status"), 200, "读库入口不认匿名"),
 ])
 def test_each_corruption_fails_exactly_its_own_check(path, value, name):
@@ -78,7 +78,7 @@ def test_what_cannot_be_read_is_a_fail_not_a_pass():
 
 
 def test_a_newly_empty_dim_and_a_suddenly_filled_held_dim_are_both_caught():
-    for change in ({3: None}, {11: 0.7}):
+    for change in ({3: None}, {11: None}, {21: 0.7}):               # 11 = 资金费:进表之后再空掉也要红
         p = copy.deepcopy(_good())
         vec = p["market_state"]["json"]["data"][0]["vec_full"]
         for i, v in change.items():

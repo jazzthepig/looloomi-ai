@@ -30,7 +30,9 @@ from src.data.vector.market_state import DIMS
 AUTHOR_MASKED = "seth:exposure-knn-masked"
 AUTHOR_GROUP7 = "seth:exposure-knn-group7"
 AUTHOR_UNCOND = "seth:exposure-uncond"
-CODE_REF = "ruler_knn v1 (S-1001)"
+#: 12-11 起状态向量带资金费两维(G):M / R 自动带上(R 的「杠杆」组本来就留着它们的位置),K 不带。常数没有改,
+#: 改的是输入 —— 所以臂名不变,`code_ref` 变;前向记录按它分段(12-10 那一天是不带资金费的)。
+CODE_REF = "ruler_knn v1 (S-1001) + funding dims in M/R from 2026-12-11 (S-1000 G)"
 
 CLIP = 3.0
 MIN_SHARED = 10

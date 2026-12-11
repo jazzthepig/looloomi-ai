@@ -158,6 +158,8 @@ PANEL_EXCLUDE = frozenset({"USDC", "USDT", "FDUSD", "TUSD", "BUSD", "USDP", "DAI
 #: 横截面库函数(`msv_*_xs`)单次调用的读时限(S-1000)。共享客户端是 10 秒,而这几个函数每轮从 2019 年算到今天、
 #: 结果超过 1,000 行时每一页都把整个函数重算一遍 —— 库忙的时候 10 秒不够,不够的那一轮整维留空。
 XS_TIMEOUT_S = 60.0
+#: 资金费横截面第一次读不到时,等这么久再试一次(12-11,G)。开机后那一轮正撞上一百多条循环同时读库。
+FUNDING_RETRY_WAIT_S = 90.0
 
 #: 一次拉取的分页大小 = PostgREST 服务端上限(S-416)。
 #:
@@ -623,6 +625,10 @@ async def attach_context_dims(vectors: list[StateVector],
     if "funding_mean" not in HELD_DIMS:          # 按住期间不读(S-1000):读得通与否取决于那一刻库忙不忙
         rows = await supabase_rpc_all("msv_funding_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"},
                                       timeout=XS_TIMEOUT_S)
+        if rows is None:                         # 这是三个横截面里最重的一个(274 万行上的聚合,三页各算一遍):歇一会儿再试一次
+            await asyncio.sleep(FUNDING_RETRY_WAIT_S)
+            rows = await supabase_rpc_all("msv_funding_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"},
+                                          timeout=XS_TIMEOUT_S)
         if rows is None:
             filled["funding_error"] = "msv_funding_xs 读不到"
         else:

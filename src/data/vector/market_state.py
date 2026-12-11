@@ -117,9 +117,10 @@ assert UNWIRED_DIMS <= set(DIMS), "UNWIRED_DIMS 必须是 DIMS 的子集"
 #:   stability_OS —— 写者里没有读它的代码;`state_l1.py` 登记的源是 Mac 本地的 `cis_history.db`。
 #:
 #: ⚠️ 名单**只能减**,和 `UNWIRED_DIMS` 同一个纪律:接通一维就从这里删掉(资金费那两维要一起删)。
+#: 2026-12-11(Jazz 定,G):**资金费两维放开,进状态向量** ——「费率对代币化的世界还是比较重要的」。从名单里删掉(名单只能减)。
+#: 读它的库函数用 60 秒读时限并重试一次;仍然读不到的那一轮不落库(记 error),不会再出现「这一轮 19 维、下一轮 21 维」。
+#: 旧近邻臂(`seth:exposure-knn`)的尺钉在进表之前的样子(`exposure_decision.LEGACY_ZERO_IDX`),它的前向记录不换尺。
 HELD_DIMS: dict[str, str] = {
-    "funding_mean": "S-1000 按住:读得通与否取决于库的负载,口径待定",
-    "funding_disp": "S-1000 按住:读得通与否取决于库的负载,口径待定",
     "stability_OS": "S-1000:写者里没有读它的代码(登记的源在 Mac 本地)",
 }
 assert set(HELD_DIMS) <= set(DIMS) and not (set(HELD_DIMS) & UNWIRED_DIMS), \

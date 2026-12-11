@@ -129,6 +129,7 @@ def test_a_released_funding_dim_is_read_with_the_long_timeout_and_lands(monkeypa
 
 def test_a_released_funding_dim_that_cannot_be_read_is_an_error_not_a_blank(monkeypatch):
     monkeypatch.setattr(W, "HELD_DIMS", {})
+    monkeypatch.setattr(W, "FUNDING_RETRY_WAIT_S", 0.0)
     _fake_reads(monkeypatch, {"msv_funding_xs": None})
     vecs = [StateVector(d=d, values={}) for d in _days(4)]
     filled = asyncio.run(W.attach_context_dims(vecs, {"2024-01": ("BTC",)}))
@@ -136,12 +137,35 @@ def test_a_released_funding_dim_that_cannot_be_read_is_an_error_not_a_blank(monk
     assert any(b.startswith("funding 读不到(") for b in W.context_problems(filled, vecs))
 
 
+def test_the_funding_read_is_tried_twice_before_it_is_called_unreadable(monkeypatch):
+    """12-11(G):最重的那个横截面第一次读不到(开机那一轮库最忙)⇒ 歇一会儿再试一次;第二次读到就照常落。"""
+    import src.data.style.header as header
+    monkeypatch.setattr(W, "HELD_DIMS", {})
+    monkeypatch.setattr(W, "FUNDING_RETRY_WAIT_S", 0.0)
+    vecs = [StateVector(d=d, values={}) for d in _days(4)]
+    calls: list[str] = []
+
+    async def fake_rpc(fn, payload=None, params=None, *, timeout=None):
+        calls.append(fn)
+        if fn == "msv_funding_xs":
+            return None if calls.count(fn) == 1 else [{"d": vecs[0].d, "n": 9, "mean_rate": 0.01, "sd_rate": 0.002}]
+        return []
+
+    async def fake_read_all(table, params):
+        return []
+
+    monkeypatch.setattr(store, "supabase_rpc_all", fake_rpc)
+    monkeypatch.setattr(header, "_read_all", fake_read_all)
+    filled = asyncio.run(W.attach_context_dims(vecs, {"2024-01": ("BTC",)}))
+    assert calls.count("msv_funding_xs") == 2 and filled.get("funding") == 1 and "funding_error" not in filled
+
+
 # ── 落库:读不全的那一轮一次也碰不到 upsert ──────────────────────────────────────
 
 def _attach(drop: tuple = (), error: str | None = None):
     async def fake(vectors, members):
         for sv in vectors:
-            for k in CONTEXT:
+            for k in CONTEXT + tuple(f for f in FUNDING if f not in HELD_DIMS):   # 放开之后资金费也是背景维
                 if k not in drop:
                     sv.values[k] = 0.5
         filled = {"held": sorted(HELD_DIMS), "oi_mcap": len(vectors)}

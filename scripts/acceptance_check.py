@@ -19,8 +19,9 @@ EDGE = "https://looloomi.ai"
 DIRECT = "https://web-production-0cdf76.up.railway.app"
 SIGNALS = {"STRONG OUTPERFORM", "OUTPERFORM", "NEUTRAL", "UNDERPERFORM", "UNDERWEIGHT"}
 SIGNAL_KEYS = {"signal", "signal_label", "official_signal", "recommendation", "action", "stance"}
-#: 状态向量里声明过的空维(台账 S-1000)+ 两个预留位。别的位置出现空,或这几位突然有数,都要有人知道。
-HELD_IDX = {11, 12, 21, 22, 23}
+#: 状态向量里声明过的空维(台账 S-1000:stability_OS)+ 两个预留位。别的位置出现空,或这几位突然有数,都要有人知道。
+#: 资金费两维(第 11、12 位)12-11 起进表(Jazz 定)—— 它们再变空,这一项就该红。
+HELD_IDX = {21, 22, 23}
 
 SOURCES = {
     "livez_edge": (EDGE, "/api/v1/livez"), "livez_direct": (DIRECT, "/livez"), "health": (EDGE, "/api/v1/health"),

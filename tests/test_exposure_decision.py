@@ -258,3 +258,39 @@ def test_the_daily_decision_names_the_rule_that_sets_real_money():
                      {"rule_name": "中心风险台(第 5 步;没有生效判断时清单当默认)"}, None)
     assert "中心风险台" in t and "X1V" not in t
     assert "X1V 趋势规则" in ED.rationale("2026-12-08", 1.0, "up|RISK_ON", {"down": 0.2, "flat": 0.5, "up": 0.3}, 0, "all", {}, None)
+
+
+
+def test_the_legacy_arm_keeps_its_ruler_when_funding_enters_the_table():
+    """12-11(G):资金费进了状态向量,旧近邻臂读到的向量在那两位上仍是 0 —— 它的前向记录不换尺。"""
+    from src.data.vector.market_state import DIMS
+    assert tuple(DIMS[i] for i in x.LEGACY_ZERO_IDX) == ("funding_mean", "funding_disp")
+    v = [float(i + 1) for i in range(24)]
+    out = x.legacy_ruler(v)
+    assert [i for i, (a, b) in enumerate(zip(v, out)) if a != b] == [11, 12] and out[11] == out[12] == 0.0
+    assert x.legacy_ruler(out) == out and v[11] == 12.0, "幂等,且不改传进来的那份"
+
+
+def test_vectors_are_put_on_the_legacy_ruler_whether_cached_or_freshly_read(monkeypatch):
+    import src.api.store as store
+    import src.data.style.header as hdr
+    row = "[" + ",".join(str(float(i + 1)) for i in range(24)) + "]"
+
+    async def miss(key):
+        return None, "miss"
+
+    async def hit(key):
+        return {"vectors": {"2026-12-10": [float(i + 1) for i in range(24)]}}, "ok"
+
+    async def rset(key, data, ttl=7200):
+        return True
+
+    async def read_all(table, params):
+        return [{"d": "2026-12-10", "vec": row}]
+
+    monkeypatch.setattr(store, "redis_set_key", rset)
+    monkeypatch.setattr(hdr, "_read_all", read_all)
+    for getter in (miss, hit):
+        monkeypatch.setattr(store, "redis_get_key_status", getter)
+        v = asyncio.run(x._vectors())["2026-12-10"]
+        assert v[11] == v[12] == 0.0 and v[10] == 11.0 and v[13] == 14.0
