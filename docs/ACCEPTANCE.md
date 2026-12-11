@@ -78,7 +78,7 @@ where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by
 | 日内 regime 两个出处不一致,每周期一条 ERROR | 已提给引擎一侧(SYNC §Seth-1210c) | Minimax |
 | T-487(lane-b)、T-485 / T-482(lane-a) | 开着 | lane / Seth 复核 |
 | 客户门户的登录邮件 | 缺 SMTP key | Jazz |
-| **4 张卡在 in_review 等复核 11 – 19 天**(T-425 / T-426 / T-456 / T-458);8 张 claimed 的卡 26 – 65 天没动 | 看板说「在评审 / 在做」,实际没有人在做 —— 规划层的同一个形状 | Seth |
+| 看板(12-11 清点后):in_review 0、claimed 0;blocked 4 张各写明等谁(T-456 等 lane-a 的实测、T-426 / T-370 / T-094 等 Jazz);T-489 是 Seth 欠 S-948 / S-949 的四条更正 | 清点前有 4 张「在评审」等了 11 – 19 天而没有人在评审、8 张 claimed 26 – 65 天没动(台账 S-1005) | 见各卡 |
 | **25 个从来没有过值的列**(17 张表;台账 S-1005 有清单) | 一个已修(资产流预测的结算,见下);其余待逐条定:接上 / 删列 / 声明不写 | Seth |
 | 资产流预测到期不结算(S-1005) | 修复已上线 `3e11a620`:整行写回、写不进去记 error | — |
 | `_ai_briefing_loop` refused | 模型输出不合规时退回模板 —— 是设计 | — |
