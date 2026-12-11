@@ -61,25 +61,55 @@ def test_scanner_catches_each_kind_without_echoing_it() -> None:
     assert scan(b"see https://docs.coingecko.com, header x-cg-pro-api-key") == []
 
 
+def candidate_files(root: Path = ROOT) -> list[str]:
+    """被跟踪的 + **将被提交的**(未跟踪、也没被 .gitignore 挡掉的)。
+
+    只扫被跟踪的文件有一个洞:门在提交**之前**跑,而一个任务新加的文件要到提交那一刻才被跟踪 —— 引进 key 的那个提交
+    永远过得了门,下一个提交才红。S-502 第一次合并时红过一次,2026-12-11 又红了一次(一个测试里的假 token 写成了一整串,
+    25dd4515 过了门,下一个提交被拦)。"""
+    env = {k: v for k, v in __import__("os").environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    out = subprocess.run(["git", "--no-optional-locks", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         cwd=root, check=True, capture_output=True, env=env).stdout.decode()
+    return sorted(set(filter(None, out.split("\0"))))
+
+
+def test_candidates_include_what_a_commit_could_add_and_not_what_is_ignored(tmp_path) -> None:
+    import os
+    env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    run = lambda *a: subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True, env=env)  # noqa: E731
+    run("init", "-q")
+    (tmp_path / ".gitignore").write_text("ignored.txt\n")
+    (tmp_path / "tracked.txt").write_text("a")
+    run("add", "tracked.txt", ".gitignore")
+    (tmp_path / "new_file.py").write_text("b")
+    (tmp_path / "ignored.txt").write_text("c")
+    got = candidate_files(tmp_path)
+    assert "tracked.txt" in got and "new_file.py" in got and "ignored.txt" not in got
+
+
 def test_no_secrets_in_tracked_files() -> None:
-    files = subprocess.run(["git", "--no-optional-locks", "ls-files", "-z"], cwd=ROOT, check=True,
-                           capture_output=True).stdout.decode().split("\0")
     bad = []
-    for rel in filter(None, files):
+    for rel in candidate_files():
         p = ROOT / rel
         if not p.is_file() or p.is_symlink() or p.stat().st_size > 3_000_000:
             continue
         kinds = scan(p.read_bytes())
         if kinds:
             bad.append(f"{rel}: {', '.join(sorted(set(kinds)))}")
-    assert not bad, ("被跟踪的文件里有 key(仓库是 public,推送即公开)—— 改成从环境读,并让 Jazz 换 key:\n  "
+    assert not bad, ("被跟踪或将被提交的文件里有 key(仓库是 public,推送即公开)—— 改成从环境读,并让 Jazz 换 key:\n  "
                      + "\n  ".join(bad))
 
 
 if __name__ == "__main__":
     print("── S-502 被跟踪文件里没有 key ──")
+    import inspect
+    import tempfile
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
-            fn()
+            if "tmp_path" in inspect.signature(fn).parameters:      # 作为模块跑(preflight 那一行)时没有 pytest 的夹具
+                with tempfile.TemporaryDirectory() as d:
+                    fn(Path(d))
+            else:
+                fn()
             print(f"  ✓ {name}")
     print("\n✅ passed")
