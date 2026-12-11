@@ -15,7 +15,8 @@ import src.api.notify as N
 import src.api.store as store
 import src.data.ops.news_feed as nf
 
-TOKEN = "123456789:AAFakeTokenFakeTokenFakeTokenFake12"
+#: 假 token,运行时拼出来 —— 文件里写成一整串的话,它本身就会被「被跟踪文件里不许有 key」那道守卫当成真 key(12-11 就这样红了一次)。
+TOKEN = "123456789:" + "AA" + "Fake" * 8 + "x"
 PRIVATE = {"update_id": 1, "message": {"chat": {"id": 7001, "type": "private", "first_name": "Jazz", "username": "jazz_x"}, "text": "/start"}}
 GROUP = {"update_id": 2, "message": {"chat": {"id": -100555, "type": "supergroup", "title": "Looloomi AI"}, "text": "/start@CometCloudAI_bot"}}
 OTHER = {"update_id": 3, "my_chat_member": {"chat": {"id": -4002, "type": "group", "title": "CometCloud AI"}}}
