@@ -15,6 +15,12 @@
 
 `POST /internal/weekly-letter {week_end, graveyard[], note}` 生成并存 `weekly_letters`;`GET /internal/weekly-letter` 取最近一封。
 发给谁、怎么发是 Jazz 的手;这里只产 markdown。
+
+## 调度(12-11)
+11-03 写好了生成函数和手动接口,从来没有调度者 —— 到 12-11 表里一行都没有(规则 5b:写入端、调度者、第一行真实数据,三缺一不算完)。
+现在 `_weekly_letter_loop` 每小时看一次:每周一 01:00 UTC 之后,上一周(周一 → 周日)那封还没有就自动生成一封(`run_once`)。
+自动生成的那封,坟场一段写「还没补」而不是「没有新的否定」—— 补上之后用手动接口按同一个 week_end 重写。
+判活:`select week_end, created_at from weekly_letters order by week_end desc limit 3`。
 """
 from __future__ import annotations
 
@@ -140,7 +146,7 @@ def layers_section(cycle: list[dict], tilt: list[dict], outcomes: list[dict], d0
 
 
 def compose(week_end: str, live: dict, panel_ret: Optional[float], decisions: list[dict], card: dict, events: dict,
-            graveyard: list[str], note: str = "", layers: Optional[list[str]] = None) -> str:
+            graveyard: Optional[list[str]], note: str = "", layers: Optional[list[str]] = None) -> str:
     d0, d1 = week_range(week_end)
     L = [f"# CometCloud 周信 · {d0} → {d1}", ""]
     days_in = sum(1 for r in decisions if (_f(r.get("rule_exposure")) or 0) >= 0.5)
@@ -154,16 +160,15 @@ def compose(week_end: str, live: dict, panel_ret: Optional[float], decisions: li
         L.append(f"- 净值 {live['equity0']:,.0f} → {live['equity1']:,.0f} USDC({live['d0']} → {live['d1']},{live['days']} 个快照)"
                  + ("(本周有出入金,周收益按 NAV 算)" if live.get("flows") else ""))
         L.append(f"- 周收益 {_pct(live.get('ret'))} · 持有面板 {_pct(panel_ret)} · 差 {_pct((live.get('ret') or 0) - (panel_ret or 0)) if live.get('ret') is not None and panel_ret is not None else '—'}")
-    L += ["", "## 2 · ③ 每日决定(规则给敞口,基率给情景)", "", "| 日 | 敞口 | 基率 跌/平/涨 | 近邻基率 | 标记 |", "|---|---|---|---|---|"]
+    # 12-11(Jazz 定 H):近邻基率不再印 —— 六年回放里它在方向上没有超出历史基率(S-1001 / S-1003);近邻臂照旧在记分表里按作者记分
+    L += ["", "## 2 · ③ 每日决定(规则给敞口,基率给情景)", "", "| 日 | 敞口 | 基率 跌/平/涨 | 标记 |", "|---|---|---|---|"]
     for r in sorted(decisions, key=lambda r: str(r.get("d"))):
         p = r.get("probs") or {}
-        pk = (r.get("inputs") or {}).get("probs_knn") or {}
         e = _f(r.get("rule_exposure"))
         L.append(f"| {str(r.get('d'))[:10]} | {'—' if e is None else f'{e:.0%}'} | {p.get('down', 0):.0%}/{p.get('flat', 0):.0%}/{p.get('up', 0):.0%} "
-                 f"({r.get('bucket')}, n={r.get('n_bucket')}) | " + (f"{pk.get('down', 0):.0%}/{pk.get('flat', 0):.0%}/{pk.get('up', 0):.0%}" if pk else "—")
-                 + f" | {r.get('flag') or ''} |")
+                 f"({r.get('bucket')}, n={r.get('n_bucket')}) | {r.get('flag') or ''} |")
     if not decisions:
-        L.append("| — | 本周没有决定行 | | | |")
+        L.append("| — | 本周没有决定行 | | |")
     L += ["", "## 3 · 记分表(事前写下、事后公开结算)", ""]
     st = card.get("settled") or {}
     if st:
@@ -187,7 +192,10 @@ def compose(week_end: str, live: dict, panel_ret: Optional[float], decisions: li
         for t in (events.get("named") or [])[:8]:
             L.append(f"- {t}")
     L += ["", "## 5 · 坟场(本周否定了什么)", ""]
-    L += [f"- {g}" for g in graveyard] if graveyard else ["- 本周没有新的否定。"]
+    if graveyard is None:                    # 自动生成的那封:没人填过 ≠ 没有否定(12-11)
+        L.append("- 这一段还没补(自动生成的周信;坟场由 Seth 在发出前补上)。")
+    else:
+        L += [f"- {g}" for g in graveyard] if graveyard else ["- 本周没有新的否定。"]
     if layers:
         L += [""] + layers
     L += ["", "---", "", f"*{COMPLIANCE}*"]
@@ -266,7 +274,7 @@ async def build(week_end: str, graveyard: Optional[list[str]] = None, note: str 
     panel_ret = panel_week(panel_rows)
     card = scorecard(entries, scores, d0, d1)
     layers = layers_section(cycle, tilt, outcomes, d0, d1)
-    md = compose(week_end, live, panel_ret, decisions, card, {"counts": counts, "named": named}, graveyard or [], note, layers)
+    md = compose(week_end, live, panel_ret, decisions, card, {"counts": counts, "named": named}, graveyard, note, layers)
     if unreadable:
         md += "\n\n*读不到的段:" + "、".join(unreadable) + "*"
     data = {"live": live, "panel_ret": panel_ret, "decisions": len(decisions), "scorecard": card, "events": counts, "unreadable": unreadable,
@@ -274,3 +282,30 @@ async def build(week_end: str, graveyard: Optional[list[str]] = None, note: str 
     w = await supabase_upsert_table(TABLE, [{"week_end": week_end, "markdown": md, "data": data, "note": note}], on_conflict="week_end")
     return {"ok": bool(w), "week_end": week_end, "markdown": md, "markdown_public": data["markdown_public"], "data": data,
             "why": None if w else f"写 {TABLE} 失败"}
+
+
+AUTO_NOTE = "自动生成(每周一 01:00 UTC 之后);坟场一段由 Seth 在发出前补上。发不发、发给谁由 Jazz 定。"
+
+
+def due_week_end(now: dt.datetime) -> str:
+    """纯函数。此刻应当已经有的最近一封的 week_end:最近一个已经过完、且下一个周一 01:00 UTC 已经到了的周日。"""
+    now = now.astimezone(dt.timezone.utc)
+    sun = now.date() - dt.timedelta(days=(now.weekday() + 1) % 7)
+    if sun == now.date():                                       # 今天就是周日:这一周还没过完
+        sun -= dt.timedelta(days=7)
+    if now < dt.datetime.combine(sun + dt.timedelta(days=1), dt.time(1, 0), dt.timezone.utc):
+        sun -= dt.timedelta(days=7)
+    return sun.isoformat()
+
+
+async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
+    """调度者的一轮:应当有的那封已经有了 ⇒ 什么都不做;没有 ⇒ 生成(坟场留「还没补」)。只存,不发。"""
+    from src.data.style.header import _read_all
+    we = due_week_end(now or dt.datetime.now(dt.timezone.utc))
+    have = await _read_all(TABLE, {"select": "week_end", "week_end": f"eq.{we}", "limit": "1"})
+    if have:
+        return {"ok": True, "status": "already_done", "week_end": we, "why": f"{we} 那一周的周信已经有了"}
+    r = await build(we, None, AUTO_NOTE)
+    return {"ok": bool(r.get("ok")), "week_end": we, "unreadable": (r.get("data") or {}).get("unreadable"),
+            "why": (f"生成了 {we} 那一周的周信(坟场待补)" if r.get("ok") else str(r.get("why")))}
+

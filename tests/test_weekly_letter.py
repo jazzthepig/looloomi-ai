@@ -41,7 +41,8 @@ def test_compose_is_compliant_and_names_unreadable_sections():
     md = wl.compose("2026-11-08", live, 0.01, decisions, card, {"counts": {"listing": 5}, "named": ["listing:FOO — Binance Will List Foo"]},
                     ["④ 套息 ❌:24 名等权资金费 ≈ 5%/yr,低于 8%"], note="本周切换 CIS v2。")
     assert md.startswith("# CometCloud 周信 · 2026-11-02 → 2026-11-08")
-    assert "在场 0/1 天" in md and "+1.60%" in md and "30%/40%/30%" in md and "seth:weekly | 2 | 50%" in md and "等待结算:seth:exposure 3 条" in md
+    assert "在场 0/1 天" in md and "+1.60%" in md and "seth:weekly | 2 | 50%" in md and "等待结算:seth:exposure 3 条" in md
+    assert "30%/40%/30%" not in md, "近邻基率 12-11 起不再印(Jazz 定 H)"
     assert "④ 套息 ❌" in md and "listing 5" in md and wl.COMPLIANCE in md
     assert not re.search(r"\b(buy|sell|accumulate|avoid|reduce)\b", md, re.I) and "买入" not in md and "卖出" not in md
 
@@ -82,7 +83,7 @@ def test_public_edition_keeps_numbers_drops_internals():
                                              "2026-11-02", "2026-11-08"))
     md += "\n\n*读不到的段:cycle_vector_daily、treatment_tilt_daily*"
     pub = wl.public_edition(md)
-    for n in ("+1.60%", "+1.00%", "30%/40%/30%", "22%/45%/33%", "0.090", "50%", "3334"):
+    for n in ("+1.60%", "+1.00%", "22%/45%/33%", "0.090", "50%", "3334"):
         assert n in md and n in pub, n
     for gone in ("seth:", "ai:", "lane-", "`E53`", "cycle_vector_daily", "treatment_tilt_daily", "perp_listing", "turning", "⓪", "③", "④", "真钱"):
         assert gone not in pub, gone

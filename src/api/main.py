@@ -2671,6 +2671,29 @@ async def _start_exposure_decision_loop():
     print("[EXPOSURE] ✅ daily ③ decision scheduled (hourly check)")
 
 
+async def _weekly_letter_loop():
+    """周信(`src/data/ops/weekly_letter.py`):每小时看一次,每周一 01:00 UTC 之后上一周那封还没有就生成一封 —— 只存不发。
+    12-11:生成函数和手动接口 11-03 就有了,调度者从来没有,`weekly_letters` 一行都没有(规则 5b)。"""
+    await _asyncio.sleep(_boot_delay(2400))
+    while True:
+        try:
+            from src.data.ops.weekly_letter import run_once as _wl_run
+            r = await _wl_run()
+            await _iteration_result("_weekly_letter_loop", r)
+            await _beat("_weekly_letter_loop", **_beat_of(r), detail={"week_end": r.get("week_end"), "unreadable": r.get("unreadable")})
+        except Exception as _e:
+            print(f"[WEEKLY-LETTER] ⚠️  pass FAILED: {_e}")
+            await _beat("_weekly_letter_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_weekly_letter_loop", _e)
+        await _asyncio.sleep(3600)
+
+
+@app.on_event("startup")
+async def _start_weekly_letter_loop():
+    _asyncio.create_task(_weekly_letter_loop())
+    print("[WEEKLY-LETTER] ✅ weekly letter scheduled (hourly check, Mondays 01:00 UTC)")
+
+
 async def _decision_record_loop():
     """整体交易升级第 1、2 步(Jazz 12-03):每小时看一次 —— 先写最新数据日的状态概率(`state/state_prob`,S-962;
     校准未过 ⇒ 只作描述),再写同一天的交易决策记录(`execution/decision_record`:⓪ 案卷 + ⓪ 判断 + 状态 + 每个 pod /
