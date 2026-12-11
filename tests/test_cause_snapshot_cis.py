@@ -55,3 +55,30 @@ def test_an_unreadable_universe_does_not_stop_the_snapshot(monkeypatch):
 
     monkeypatch.setattr(cis_router, "get_cis_universe", boom)
     assert asyncio.run(M._cause_cis_universe()) is None
+
+
+def test_the_narrative_snapshot_carries_the_regime(monkeypatch):
+    """narrative_snapshots.macro_regime 2,664 行全空:写函数有 regime 参数,调用点没传(S-1005)。"""
+    got: list[dict] = []
+
+    async def post(table, rows, on_conflict=None):
+        assert table == "narrative_snapshots"
+        got.extend(rows)
+        return len(rows)
+
+    monkeypatch.setattr(CP, "_post_table", post)
+    asyncio.run(CP.persist_narrative_daily({"BTC": {"nma": 0.4}}, regime="RISK_OFF"))
+    assert got and got[0]["macro_regime"] == "RISK_OFF"
+    src = inspect.getsource(M)
+    assert src.count("persist_narrative_daily(_nmap, regime=await _official_regime())") == 1
+
+
+def test_an_unreadable_regime_is_none_not_a_guess(monkeypatch):
+    import src.api.routers.cis as cis_router
+
+    async def boom(*a, **k):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(cis_router, "get_cis_universe", boom)
+    assert asyncio.run(M._official_regime()) is None
+

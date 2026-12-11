@@ -5563,6 +5563,16 @@ _FWD_SUPPLY_INTERVAL_S = 6 * 3600
 _cause_persist_state: dict = {}
 
 
+async def _official_regime() -> str | None:
+    """S-1005:快照里的 regime = 各个面上显示的那一个(正式序列的 `macro_regime`)。读不到 ⇒ None(那一列留空,不挡快照)。"""
+    try:
+        from src.api.routers.cis import get_cis_universe
+        return (await get_cis_universe() or {}).get("macro_regime") or None
+    except Exception as _e:                                           # noqa: BLE001
+        print(f"[CAUSE] ⚠️  official regime for the snapshot unavailable: {type(_e).__name__}: {str(_e)[:120]}")
+        return None
+
+
 async def _cause_cis_universe() -> list | None:
     """S-1005:「因」的快照要带上写下那一刻各个面上显示的 CIS(正式序列:分、信号、regime)。
     两个写函数一直支持这个参数,两个调用点从来没传 —— 3,411 行那三列全空。读不到 ⇒ None(三列留空,不挡快照)。"""
@@ -5700,7 +5710,7 @@ async def _daily_snapshot_loop():
                       "SUI","APT","HYPE","ARB","OP","LINK","UNI","AAVE","MKR"]
             _sigs = await batch_narrative_signals(_nsyms, _sc, _oc)
             _nmap = {s: (v.to_dict() if hasattr(v, "to_dict") else v) for s, v in (_sigs or {}).items()}
-            _nn = await persist_narrative_daily(_nmap)
+            _nn = await persist_narrative_daily(_nmap, regime=await _official_regime())   # S-1005:原来没传,macro_regime 全空
             print(f"[SNAPSHOT] narrative NMA — {_nn} rows persisted")
         except Exception as _e:
             print(f"[SNAPSHOT] ⚠️  narrative persist failed: {_e}")
