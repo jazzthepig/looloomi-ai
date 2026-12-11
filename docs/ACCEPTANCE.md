@@ -40,6 +40,13 @@ union all select 'data_access_log rows', count(*)::text from data_access_log;
 
 **refused 不等于坏**:它是一条循环在正确地拒绝写坏数据,原因写在 `reason` 里。error 才是出错。
 
+**一个不看代码的问法(S-1005 就是这样找到的):** 库里哪些列从来没有过一个值 ——
+
+```sql
+select s.tablename, s.attname, c.reltuples::bigint n from pg_stats s join pg_class c on c.relname = s.tablename and c.relkind = 'r'
+where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by n desc;
+```
+
 **第三层 · 仓库里(说了的能不能复算):**
 - 门:`bash scripts/preflight.sh`(唯一的生产闸;只动状态文档走 `python3 scripts/docs_gate.py --run`)。
 - 部署:`python3 scripts/deploy_switch.py --last` —— 每次切换自己量丢了几个请求。
@@ -71,11 +78,14 @@ union all select 'data_access_log rows', count(*)::text from data_access_log;
 | 日内 regime 两个出处不一致,每周期一条 ERROR | 已提给引擎一侧(SYNC §Seth-1210c) | Minimax |
 | T-487(lane-b)、T-485 / T-482(lane-a) | 开着 | lane / Seth 复核 |
 | 客户门户的登录邮件 | 缺 SMTP key | Jazz |
+| **4 张卡在 in_review 等复核 11 – 19 天**(T-425 / T-426 / T-456 / T-458);8 张 claimed 的卡 26 – 65 天没动 | 看板说「在评审 / 在做」,实际没有人在做 —— 规划层的同一个形状 | Seth |
+| **25 个从来没有过值的列**(17 张表;台账 S-1005 有清单) | 一个已修(资产流预测的结算,见下);其余待逐条定:接上 / 删列 / 声明不写 | Seth |
+| 资产流预测到期不结算(S-1005) | 修复已上线 `3e11a620`:整行写回、写不进去记 error | — |
 | `_ai_briefing_loop` refused | 模型输出不合规时退回模板 —— 是设计 | — |
 | 9 条冻结账 refused | 2026-10-20 冻结,历史保留 —— 是设计 | — |
 
 ## 四、怎么判
 
 第一层全 PASS 只是入场。要验的是第二层的记录与事实是否一致、第三层说过的数能否复算。
-**发现一处「记录说是、事实不是」,就够记一条台账** —— 12-10 / 12-11 两天里我们自己找到四处这种形状(S-1000 / S-1002 / S-1004 与 T-483 的判语),
+**发现一处「记录说是、事实不是」,就够记一条台账** —— 12-10 / 12-11 两天里我们自己找到五处这种形状(S-1000 / S-1002 / S-1004 / S-1005 与 T-483 的判语),
 系统里多半还有。找到它们,就是这次验收的产出。
