@@ -917,9 +917,9 @@ def _synthetic() -> tuple[dict, list]:
         elif i < 280:
             px.append(62.0 + (88.0 - 62.0) * (i - 239) / 41.0)
         elif i < 300:
-            px.append(88.0 - (88.0 - 55.0) * (i - 279) / 21.0)
+            px.append(88.0 - (88.0 - 55.0) * (i - 279) / 20.0)   # i=299 恰好落在 55.0(第二个底)
         else:
-            px.append(55.0 + (130.0 - 55.0) * (i - 299) / 120.0)
+            px.append(55.0 + (130.0 - 55.0) * (i - 300) / 120.0)  # 从 55.0 连续起涨
     base = date(2018, 1, 1)
     closes = {(base + timedelta(days=i)).isoformat(): px[i] for i in range(n)}
     return closes, sorted(closes)
@@ -943,7 +943,7 @@ def _selftest() -> None:
     ser = {d: 100.0 for d in dd}
     for d in dd[300:340]:
         ser[d] = 60.0
-    for d in dd[500:540]:
+    for d in dd[341:381]:        # 第二次探底落在冷却期(距上次开段 41 天 ≤ 180)⇒ 不得再开一段
         ser[d] = 60.0
     ma = {d: 100.0 for d in dd}
     segs = find_segments(dd, ser, ma)
