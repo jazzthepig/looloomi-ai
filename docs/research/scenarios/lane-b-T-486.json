@@ -1,0 +1,37 @@
+{
+  "author": "lane-b",
+  "note": "T-486 量的是本仓库 preflight 门的耗时,不是市场的量 —— 三条命题全部落在 manual(人工结算):observed 由结算人从报告 docs/research/T-486_preflight_profile.md 读出,证据写 TSV 路径 + 取数行号。写下于两遍计时跑之前(尚未看到任何读数)。",
+  "entries": [
+    {
+      "id": "T-486-1",
+      "scenario": "T-486 preflight 计时",
+      "statement": "两遍里较慢那遍的总时长中,「解释器启动 + import」累计占比(%)小于 25 —— observed = 该占比的百分数(取自 TSV 的逐步秒数 ÷ 启动成本中位数 × 步数)",
+      "variable": "manual",
+      "op": "lt",
+      "hi": 25,
+      "prob": 0.55,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-486-2",
+      "scenario": "T-486 preflight 计时",
+      "statement": "最慢的那一步属于 pytest 多文件那一类 —— observed 用形状编码:1=pytest 多文件、2=`python3 -m tests.X` 单模块、3=启动冒烟、4=全仓扫描类(名字含 scan / registry / call_sites / manifest / lesson)、5=其他",
+      "variable": "manual",
+      "op": "between",
+      "lo": 1,
+      "hi": 1,
+      "prob": 0.7,
+      "horizon_d": "2026-12-20"
+    },
+    {
+      "id": "T-486-3",
+      "scenario": "T-486 preflight 计时",
+      "statement": "最慢的单一步用时 ≥ 30 秒 —— observed = 该步的秒数(两遍里较慢那遍的最慢步)",
+      "variable": "manual",
+      "op": "gt",
+      "lo": 30,
+      "prob": 0.8,
+      "horizon_d": "2026-12-20"
+    }
+  ]
+}
