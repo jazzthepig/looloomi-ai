@@ -5563,6 +5563,18 @@ _FWD_SUPPLY_INTERVAL_S = 6 * 3600
 _cause_persist_state: dict = {}
 
 
+async def _cause_cis_universe() -> list | None:
+    """S-1005:「因」的快照要带上写下那一刻各个面上显示的 CIS(正式序列:分、信号、regime)。
+    两个写函数一直支持这个参数,两个调用点从来没传 —— 3,411 行那三列全空。读不到 ⇒ None(三列留空,不挡快照)。"""
+    try:
+        from src.api.routers.cis import get_cis_universe
+        return (await get_cis_universe() or {}).get("universe") or None
+    except Exception as _e:                                           # noqa: BLE001
+        print(f"[CAUSE] ⚠️  CIS universe for the cause snapshot unavailable: {type(_e).__name__}: {str(_e)[:120]}")
+        return None
+
+
+
 async def _forward_supply_loop():
     await _asyncio.sleep(_boot_delay(240))   # 4 min warmup
     while True:
@@ -5577,7 +5589,7 @@ async def _forward_supply_loop():
             _today = _dt.datetime.now(_dt.timezone.utc).date().isoformat()
             if m and _cause_persist_state.get("fwd") != _today:
                 from src.data.cis.cause_persistence import persist_forward_supply_daily
-                _n = await persist_forward_supply_daily(m)
+                _n = await persist_forward_supply_daily(m, await _cause_cis_universe())
                 if _n > 0:
                     _cause_persist_state["fwd"] = _today
                     print(f"[FWD-SUPPLY] 📸 daily cause snapshot persisted — {_n} rows")
@@ -5612,7 +5624,7 @@ async def _positioning_loop():
             _today = _dt.datetime.now(_dt.timezone.utc).date().isoformat()
             if m and _cause_persist_state.get("pos") != _today:
                 from src.data.cis.cause_persistence import persist_positioning_daily
-                _n = await persist_positioning_daily(m)
+                _n = await persist_positioning_daily(m, await _cause_cis_universe())
                 if _n > 0:
                     _cause_persist_state["pos"] = _today
                     print(f"[POSITIONING] 📸 daily cause snapshot persisted — {_n} rows")
