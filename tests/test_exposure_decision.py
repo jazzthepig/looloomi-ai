@@ -170,7 +170,8 @@ def test_knn_rates_shrink_by_independent_segments_and_fall_back_when_thin():
     assert es[0]["id"] == "K-2026-11-02-down" and "近邻臂" in es[0]["scenario"]
     txt = x.rationale("2026-11-02", 0.0, "all", {"down": 0.22, "flat": 0.45, "up": 0.33}, 3334, "all",
                       {"mom_200": 0.04, "probs_knn": p, "knn_segments": segs}, None)
-    assert "近邻基率(150 个最相似的历史交易日" in txt and "各记各的分" in txt
+    # 12-11(H):近邻基率照算、照记,但不印进贴文 —— 回放里它在方向上没有超出历史基率(S-1001 / S-1003)。
+    assert "近邻基率" not in txt and "近邻" not in txt and "历史基率" in txt and "各记各的分" in txt
 
 
 def test_knn_uses_the_latest_vector_within_three_days(monkeypatch):

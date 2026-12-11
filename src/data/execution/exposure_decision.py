@@ -192,13 +192,8 @@ def rationale(d: str, exposure: Optional[float], bucket: str, probs: dict, n: in
         parts.append("近 7 天事件:" + "、".join(f"{k} {v}" for k, v in ev.items()) + "。")
     parts.append(f"历史基率({'同状态' if used != 'all' else '无条件'},n = {n}):之后 30 日 BTC 跌超 10% {probs['down']:.0%} / "
                  f"±10% 内 {probs['flat']:.0%} / 涨超 10% {probs['up']:.0%}。")
-    pk = inputs.get("probs_knn")
-    if pk and inputs.get("knn_segments"):
-        parts.append(f"近邻基率({KNN_K} 个最相似的历史交易日、约 {inputs['knn_segments']} 段):{pk['down']:.0%} / {pk['flat']:.0%} / {pk['up']:.0%}。")
-    pf = inputs.get("probs_knn_fused")
-    if pf and inputs.get("knn_fused_segments"):
-        parts.append(f"融合近邻基率(56 维融合状态、按时点 z;{inputs.get('knn_fused_n')} 个最相似的历史日、约 {inputs['knn_fused_segments']} 段):"
-                     f"{pf['down']:.0%} / {pf['flat']:.0%} / {pf['up']:.0%}。")
+    # 12-11(Jazz 定,台账 S-1001 / S-1003 / T-488):近邻基率与融合近邻基率**不再印进贴文**。六年回放里它们在方向上
+    # 没有比上面那句历史基率多说任何可测的东西;印出来等于暗示它有。各臂照旧算、照旧进 inputs 与情景台账,到期照旧记分。
     parts.append("这些命题已写进情景台账,到期公开结算;每种基率各记各的分。")
     if flag:
         parts.append("⚑ " + flag + "(规则不变;偏离只经预注册与编号)。")
