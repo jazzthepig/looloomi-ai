@@ -314,7 +314,9 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     d = (now.date() - dt.timedelta(days=1)).isoformat()
     have = await _read_all(TABLE, {"select": "d,posted_at", "d": f"eq.{d}", "limit": "1"})
     if have:
-        return {"ok": True, "status": "already_done", "why": f"{d} 已有决定"}
+        if have[0].get("posted_at") or not telegram_configured():
+            return {"ok": True, "status": "already_done", "why": f"{d} 已有决定"}
+        return await _post_late(d, now)                                   # S-1004:写了没发出去的那一条,每小时再试
     buckets, closes = await _history()
     today = await _today_state(d)
     if d not in closes:
@@ -442,6 +444,38 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     w = await supabase_upsert_table(TABLE, [row], on_conflict="d")
     if not w:
         return {"ok": False, "why": f"写 {TABLE} 失败:{(getattr(w, 'why', '') or '')[:200]}"}
-    return {"ok": True, "d": d, "exposure": exposure, "bucket": used, "probs": probs, "n": n, "flag": flag,
-            "scenarios": len(ids), "scenario_why": None if sub.get("ok") else sub.get("why"), "posted": bool(row["posted_at"]),
-            "why": f"{d} 敞口 {exposure} · {used} n={n} · {probs}" + (f" · ⚑ {flag}" if flag else "")}
+    return with_post_status(
+        {"ok": True, "d": d, "exposure": exposure, "bucket": used, "probs": probs, "n": n, "flag": flag,
+         "scenarios": len(ids), "scenario_why": None if sub.get("ok") else sub.get("why"), "posted": bool(row["posted_at"]),
+         "why": f"{d} 敞口 {exposure} · {used} n={n} · {probs}" + (f" · ⚑ {flag}" if flag else "")},
+        configured=telegram_configured(), posted=bool(row["posted_at"]), chat=chat, why=_why)
+
+
+def with_post_status(res: dict, *, configured: bool, posted: bool, chat: str, why: str) -> dict:
+    """纯函数(S-1004)。token 配了而这条决定没发出去 ⇒ 结果不是 ok(决定本身已经写了)。没配 token = 干跑,照旧 ok。"""
+    if not configured or posted:
+        return res
+    reason = "决定已写,没发出去 —— " + (f"群找不到:{why}" if not chat else "发送失败")
+    return {**res, "ok": False, "status": "unposted", "why": reason}
+
+
+async def _post_late(d: str, now: dt.datetime) -> dict[str, Any]:
+    """S-1004:d 那一行写了、`posted_at` 是空的、token 又配着 ⇒ 再找一次群,找到就把同一段文字补发并记下时间。
+    只补**当天这一条**(`run_once` 只看昨天那一行);更早没发的不在这里补。"""
+    from src.api.notify import notify_telegram
+    from src.api.store import supabase_upsert_table
+    from src.data.ops.news_feed import resolve_feed_chat
+    from src.data.style.header import _read_all
+    chat, why = await resolve_feed_chat()
+    if not chat:
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 的决定写了,没发出去 —— 群找不到:{why}"}
+    rows = await _read_all(TABLE, {"select": "*", "d": f"eq.{d}", "limit": "1"})
+    if not rows:
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 那一行读不回来"}
+    row = dict(rows[0])
+    if not await notify_telegram(post_text(row), chat_id=chat, parse_mode="HTML"):
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 的决定写了,发送失败"}
+    row["posted_at"] = now.isoformat()
+    if not await supabase_upsert_table(TABLE, [row], on_conflict="d"):
+        return {"ok": False, "status": "unposted", "d": d, "posted": True, "why": f"{d} 发出去了,但 posted_at 没写回 —— 下一轮会重发一次"}
+    return {"ok": True, "status": "posted_late", "d": d, "posted": True, "why": f"{d} 的决定补发了(→ {why})"}

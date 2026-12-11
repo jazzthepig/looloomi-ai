@@ -120,7 +120,9 @@ def test_run_once_is_dry_without_channel_and_writes_every_new_item(monkeypatch):
     monkeypatch.setattr(store, "redis_get_key_status", rget)
     monkeypatch.setattr(store, "redis_set_key", rset)
     r = asyncio.run(nf.run_once(now))
-    assert r["ok"] and r["dry"] and r["new"] == 2 and r["candidates"] == 1 and r["posted"] == 0 and sent == []
+    # S-1004:token 配着、有候选、群找不到 —— 以前这里断言的是 r["ok"],那正是 12-02 起九天没人知道推送停了的原因。
+    assert not r["ok"] and r["status"] == "failed" and "1 条没发出去" in r["why"]
+    assert r["dry"] and r["new"] == 2 and r["candidates"] == 1 and r["posted"] == 0 and sent == []
     assert {x["id"] for x in up} == {"n1", "n2"} and next(x for x in up if x["id"] == "n1")["hits"] == ["HYPE"]
     assert "STRONG OUTPERFORM" in next(x for x in up if x["id"] == "n1")["post_text"]
     assert r["failed_sources"] == ["SEC"]
