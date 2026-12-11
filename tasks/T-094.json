@@ -1,7 +1,7 @@
 {
   "id": "T-094",
   "owner": "seth",
-  "status": "claimed",
+  "status": "blocked",
   "created": "2026-10-14",
   "verified": null,
   "title": "状态层往前补一个周期 + 矢量库按时点:state_daily 2019 起、FNG 2018 起;market_state_vectors 改扩张窗口 z、13 个空维补或删",
@@ -23,5 +23,6 @@
     "expect": "S-570 / T-093 的情景格子在 2019–2022 多一轮牛熊;S-521 类的匹配不再读到未来。"
   },
   "prior_value": "state_daily 2023-01 起(一个周期);FNG 2021-06 起;market_state_vectors 24 维里 13 维恒空、全史一次 z(看未来)。",
-  "notes": "2026-10-14 Seth 开卡自做。\n\n2026-10-14 Seth(Jazz「从 2020 年起」,S-575):2020 起的 ① 只能用 asset_mcap_daily(CG Pro;binance_hist 2020-01 只有 14 个币)。**先补退市 / 崩盘的大币**,否则 2020–22 的 ① 有幸存者偏差:terra-luna(LUNA / LUNC)、terrausd(UST)、eos、bitcoin-cash-sv、celsius-degree-token、serum,以及 2020–22 曾进前 30、今天不在 asset_mcap_daily 的其他名字(用 CG 全局市值与前 N 名合计的缺口逐月核对)。然后各账本的回放起点改到 2020-01-06(回放行不锚,forward_lock 不受影响)。"
+  "notes": "2026-10-14 Seth 开卡自做。\n\n2026-10-14 Seth(Jazz「从 2020 年起」,S-575):2020 起的 ① 只能用 asset_mcap_daily(CG Pro;binance_hist 2020-01 只有 14 个币)。**先补退市 / 崩盘的大币**,否则 2020–22 的 ① 有幸存者偏差:terra-luna(LUNA / LUNC)、terrausd(UST)、eos、bitcoin-cash-sv、celsius-degree-token、serum,以及 2020–22 曾进前 30、今天不在 asset_mcap_daily 的其他名字(用 CG 全局市值与前 N 名合计的缺口逐月核对)。然后各账本的回放起点改到 2020-01-06(回放行不锚,forward_lock 不受影响)。\n\n**Seth 2026-12-11 09:35 UTC(看板清点,台账 S-1005):** claimed 改 blocked:按时点与扩张窗口 10-30 已上线;剩下的「空维补或删」就是 S-1000 的三维,等 Jazz 定(G)。看板上的状态要说的是「现在卡在谁手里」。",
+  "blocked_by": "Jazz(G:资金费两维与 stability_OS)"
 }

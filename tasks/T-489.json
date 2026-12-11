@@ -1,0 +1,38 @@
+{
+  "id": "T-489",
+  "title": "S-948 / S-949 的四条更正(lane-c 复核 T-458 提的):rulings 补裁定、登记补两处、核私有 builder 的可得日、窗口末端",
+  "lane": "seth",
+  "owner": "seth",
+  "status": "open",
+  "created": "2026-12-11",
+  "source": "lane-c T-458 的复核报告末尾四条 @seth,11-30 起没有做(台账 S-1005 看板清点)。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-11T09:35:44Z",
+  "acceptance": {
+    "check": "逐条对 tasks/T-458.json notes 里的 ①–④;改的只是 s949 的 HOUSE_RULES['rulings']、台账补注与登记文字,不重算。",
+    "expect": "① s949 的 rulings 补 X1V 的 +15% 止盈(「相抵、不判」)与 11-13 另两条裁定;② 登记补「CHK 腿 10bp」,S-948 结果段补那四个只报项;③ 核私有 builder 是否按 crash_atlas_common.available() 把宏观转成可得日,结论写进台账;④ S-949 登记补「窗口末端 = 数据实际最后一天(2026-11-20)」。做完后 S-948 / S-949 才能去掉「未复核」。",
+    "verify_query": ""
+  },
+  "prior_value": "T-458:规则 / 算式 / 基准 / 报数 / 标准已由 lane-c 复核;「结论对不对」不在其范围。",
+  "depends_on": [
+    "T-458"
+  ],
+  "allowed_paths": [
+    "docs/research/",
+    "tasks/T-489.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [],
+  "notes": "",
+  "verified": null
+}
