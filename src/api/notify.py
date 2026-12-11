@@ -15,6 +15,7 @@ no exceptions bubble into the request path.
 from __future__ import annotations
 
 import os
+import re
 import logging
 from typing import Optional
 
@@ -25,6 +26,35 @@ _log = logging.getLogger("notify")
 _TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 _DEFAULT_CHAT = os.environ.get("TELEGRAM_ALERT_CHAT_ID", "")
 _API = "https://api.telegram.org"
+
+#: 最近一次 getUpdates 看到了什么(S-1004 补注 3)。找群失败时,失败原因里带上它 —— 不然「群找不到」分不出是没有更新、
+#: 只有私聊、群名对不上,还是请求本身失败了。私聊只记个数,不记名字。
+TELEGRAM_SCAN: dict = {}
+
+
+def _scrub(text: object) -> str:
+    """错误文本里不许出现 token。12-10 之前 httpx 的请求日志把整条 URL(里面就是 bot<token>)写进了 Railway 日志 135 次。"""
+    s = str(text)
+    if _TOKEN:
+        s = s.replace(_TOKEN, "<token>")
+    return re.sub(r"bot\d{6,}:[A-Za-z0-9_-]{20,}", "bot<token>", s)
+
+
+def title_key(title: object) -> str:
+    """群名的比较键:不分大小写、不看空格与标点(「Looloomi AI」=「looloomi ai」=「LooloomiAI」)。"""
+    return re.sub(r"[\W_]+", "", str(title or "").casefold())
+
+
+def scan_summary(scan: dict) -> str:
+    """纯函数。最近一次 getUpdates 的一句话:失败原因 / HTTP 状态、待处理更新几条、看到哪些 chat。没扫过 ⇒ 空串。"""
+    if not scan:
+        return ""
+    if scan.get("error"):
+        return f"getUpdates 失败:{scan['error']}"
+    if scan.get("http") != 200:
+        return f"getUpdates HTTP {scan.get('http')}:{scan.get('body', '')}"
+    chats = scan.get("chats") or []
+    return f"getUpdates 待处理 {scan.get('updates', 0)} 条,看到:" + ("、".join(chats) if chats else "没有任何 chat")
 
 
 def telegram_configured() -> bool:
@@ -63,7 +93,7 @@ async def notify_telegram(
                 return True
             _log.warning("[NOTIFY] telegram HTTP %s: %s", r.status_code, r.text[:160])
     except Exception as e:
-        _log.warning("[NOTIFY] telegram error: %s", e)
+        _log.warning("[NOTIFY] telegram error: %s", _scrub(e))
     return False
 
 
@@ -73,19 +103,34 @@ async def telegram_find_chat(title: str) -> Optional[dict]:
     找不到 / 没 token ⇒ None。不设 webhook、不消费更新(不带 offset)。"""
     if not _TOKEN or not title:
         return None
+    want = title_key(title)
+    TELEGRAM_SCAN.clear()
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.get(f"{_API}/bot{_TOKEN}/getUpdates", params={"limit": 100, "allowed_updates": '["message","my_chat_member","channel_post"]'})
+            TELEGRAM_SCAN["http"] = r.status_code
             if r.status_code != 200:
-                _log.warning("[NOTIFY] getUpdates HTTP %s: %s", r.status_code, r.text[:160])
+                TELEGRAM_SCAN["body"] = _scrub(r.text[:160])
+                _log.warning("[NOTIFY] getUpdates HTTP %s: %s", r.status_code, TELEGRAM_SCAN["body"])
                 return None
-            for u in reversed(r.json().get("result") or []):
+            result = r.json().get("result") or []
+            TELEGRAM_SCAN["updates"] = len(result)
+            seen: dict[str, int] = {}
+            hit: Optional[dict] = None
+            for u in reversed(result):                                   # 新的在前:同名的群以最近出现的那个为准
                 for k in ("message", "channel_post", "my_chat_member"):
                     chat = ((u.get(k) or {}).get("chat") or {})
-                    if str(chat.get("title") or "").strip().lower() == title.strip().lower():
-                        return {"id": str(chat.get("id")), "title": chat.get("title"), "type": chat.get("type")}
+                    if not chat:
+                        continue
+                    label = "私聊" if chat.get("type") == "private" else f"{chat.get('type')}「{chat.get('title')}」"
+                    seen[label] = seen.get(label, 0) + 1
+                    if hit is None and want and title_key(chat.get("title")) == want:
+                        hit = {"id": str(chat.get("id")), "title": chat.get("title"), "type": chat.get("type")}
+            TELEGRAM_SCAN["chats"] = [f"{k} ×{n}" if n > 1 else k for k, n in list(seen.items())[:8]]
+            return hit
     except Exception as e:  # noqa: BLE001
-        _log.warning("[NOTIFY] getUpdates error: %s", e)
+        TELEGRAM_SCAN["error"] = _scrub(f"{type(e).__name__}: {e}")[:160]
+        _log.warning("[NOTIFY] getUpdates error: %s", TELEGRAM_SCAN["error"])
     return None
 
 

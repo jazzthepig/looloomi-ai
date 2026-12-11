@@ -452,6 +452,13 @@ CHAT_TTL_S = 30 * 86400
 DEFAULT_CHAT_TITLE = "Looloomi AI"
 
 
+def feed_titles() -> list[str]:
+    """要找的群名:env `TELEGRAM_FEED_CHAT_TITLE`(可以逗号分隔给几个),否则「Looloomi AI」。比较不分大小写、不看空格与标点。
+    **不会自己认一个没指定过的群**(S-1004 补注 3)—— 往哪个群发是 Jazz 定的;发到错的群,就是对错的人公开发内容。"""
+    raw = os.environ.get("TELEGRAM_FEED_CHAT_TITLE", "")
+    return [t.strip() for t in raw.split(",") if t.strip()] or [DEFAULT_CHAT_TITLE]
+
+
 def unsent_reason(configured: bool, chat: str, chat_why: str, n: int) -> Optional[str]:
     """纯函数(S-1004)。token 配了、有东西要发、群却找不到 ⇒ 这不是「干跑」,是没发出去 → 原因;否则 None。
     没配 token 才是干跑:那是选择,不是故障。"""
@@ -463,7 +470,7 @@ def unsent_reason(configured: bool, chat: str, chat_why: str, n: int) -> Optiona
 async def resolve_feed_chat() -> tuple[str, str]:
     """→ (chat_id, 来源)。优先 env `TELEGRAM_FEED_CHAT_ID`;否则 Redis 缓存;否则按群名(`TELEGRAM_FEED_CHAT_TITLE`,
     默认「Looloomi AI」)从 getUpdates 找一次并缓存 30 天(11-02 Jazz 建群加机器人,chat_id 不用他去查)。找不到 ⇒ ("", why)。"""
-    from src.api.notify import telegram_find_chat
+    from src.api.notify import TELEGRAM_SCAN, scan_summary, telegram_find_chat
     from src.api.store import redis_get_key_status, redis_set_key
     env = os.environ.get("TELEGRAM_FEED_CHAT_ID", "").strip()
     if env:
@@ -472,12 +479,15 @@ async def resolve_feed_chat() -> tuple[str, str]:
     if cached and cached.get("id"):
         await redis_set_key(CHAT_KEY, cached, ttl=CHAT_TTL_S)          # 在用的群不过期(S-1004)
         return str(cached["id"]), f"redis({cached.get('title')})"
-    title = os.environ.get("TELEGRAM_FEED_CHAT_TITLE", DEFAULT_CHAT_TITLE)
-    found = await telegram_find_chat(title)
-    if found:
-        await redis_set_key(CHAT_KEY, found, ttl=CHAT_TTL_S)
-        return found["id"], f"getUpdates({found.get('title')}, {found.get('type')})"
-    return "", f"没有 TELEGRAM_FEED_CHAT_ID,getUpdates 里也没有叫「{title}」的群(机器人加进群后 24 小时内会出现;或直接填 env)"
+    titles = feed_titles()
+    for title in titles:
+        found = await telegram_find_chat(title)
+        if found:
+            await redis_set_key(CHAT_KEY, found, ttl=CHAT_TTL_S)
+            return found["id"], f"getUpdates({found.get('title')}, {found.get('type')})"
+    seen = scan_summary(TELEGRAM_SCAN)                                    # S-1004 补注 3:说清这一次到底看到了什么
+    return "", (f"没有 TELEGRAM_FEED_CHAT_ID,getUpdates 里也没有叫「{' / '.join(titles)}」的群" + (f"({seen})" if seen else "")
+                + "。私聊机器人不算 —— 要在那个群里发一条点名机器人的命令(/start@机器人用户名),或直接填 TELEGRAM_FEED_CHAT_ID")
 
 
 async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
