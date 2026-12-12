@@ -266,6 +266,36 @@ def test_marking_on_a_carried_listing_is_recorded_not_silent(monkeypatch):
         "'observed today' and 'reused from last week' are the same NAV row")
 
 
+def test_a_fresh_cache_hit_is_an_observation_not_a_carried_listing(monkeypatch):
+    """12-12:一小时内取到的挂牌被标成 `memory`(与「取不到、沿用」同一个词)⇒ ① 每天记一条假的「场馆取不到」。
+    性质:取到之后一小时内再问 ⇒ source = cache,不在 beta_core 记异常的那两个词里;真取不到才是 memory。"""
+    import src.data.market.hyperliquid_collector as hc
+    import src.data.market.price_route as pr
+    import src.api.store as store
+
+    async def _up(client=None):
+        return ["BTC", "ETH"], None
+
+    async def _noop(*a, **k):
+        return True
+
+    monkeypatch.setattr(hc, "hyperliquid_universe_detailed", _up)
+    monkeypatch.setattr(store, "redis_set_key", _noop)
+    _reset_route(pr)
+    _, first = asyncio.run(pr.venue_symbols_detailed())
+    _, second = asyncio.run(pr.venue_symbols_detailed())
+    assert first["source"] == "venue" and second["source"] == "cache" and second["error"] is None
+    src_txt = (ROOT / "src" / "data" / "signals" / "beta_core_paper.py").read_text()
+    assert 'in ("memory", "persisted")' in src_txt, "记异常的只能是沿用,不能是一小时内的观测"
+
+    async def _down(client=None):
+        return [], "ReadTimeout: boom"
+
+    monkeypatch.setattr(hc, "hyperliquid_universe_detailed", _down)
+    _, third = asyncio.run(pr.venue_symbols_detailed(force=True))
+    assert third["source"] == "memory" and third["error"], "真取不到仍然说出来"
+
+
 def test_a_stale_persisted_listing_still_refuses(monkeypatch):
     """NEGATIVE CONTROL. Persistence must not become 'guess forever'."""
     import time

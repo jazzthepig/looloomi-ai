@@ -95,7 +95,7 @@ _VENUE_PERSIST_MAX_AGE_S = 7 * 24 * 3600
 async def venue_symbols_detailed(force: bool = False) -> tuple[set[str], dict]:
     """场馆挂牌 + **它是从哪来的**。
 
-    `meta["source"]` ∈ `venue` / `memory` / `persisted`,并带 `age_s`。
+    `meta["source"]` ∈ `venue` / `cache`(一小时内取到的,算观测)/ `memory` / `persisted`(这两个是取不到时的沿用),并带 `age_s`。
     打标用的是不是当场取回来的挂牌,是一件必须能事后回答的事 ——
     S-287 已经为「被前向填充的价格」立过同样的规矩:
     **一个被沿用的值满足所有 not-NaN 检查,而它不是一次观测。**
@@ -106,7 +106,10 @@ async def venue_symbols_detailed(force: bool = False) -> tuple[set[str], dict]:
 
     if not force and _VENUE_CACHE["symbols"] is not None \
             and now - _VENUE_CACHE["ts"] < _VENUE_TTL:
-        meta.update(source="memory", age_s=round(now - _VENUE_CACHE["ts"], 1),
+        # 12-12:一小时内取回来的挂牌是一次观测,叫 `cache`。原来这里也叫 `memory` —— 和下面「取不到、沿用上一次」
+        # 是同一个词 ⇒ ① 每天 00:05 打标都记一条「场馆取不到、沿用挂牌」的 flagged 异常(12-03 → 12-12 每天一条,
+        # error 全是 null、年龄都 < 1 小时)。87 条里没有一条是真的取不到。
+        meta.update(source="cache", age_s=round(now - _VENUE_CACHE["ts"], 1),
                     n=len(_VENUE_CACHE["symbols"]))
         return _VENUE_CACHE["symbols"], meta
 
