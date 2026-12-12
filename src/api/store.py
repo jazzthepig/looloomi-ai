@@ -1061,9 +1061,11 @@ async def supabase_fresh_t1_symbols(max_age_minutes: int = 90) -> set[str] | Non
     # hour earlier. Knowing a fact and encoding it are different acts; only the
     # second one survives, which is why the column name is now pinned by
     # `test_occupancy_query_filters_on_a_column_that_exists`.
+    # 12-12:时间写成 `…Z`,不写 `isoformat()` 的 `+00:00` —— 直接拼进查询串的 `+` 被当成空格,PostgREST 回 400
+    # (「invalid input syntax for type timestamp」),这里照规矩映射成 None(问不了),T2 写端照规矩不写:每小时一次,静默。
     url = (f"{_SB_URL}/rest/v1/{_SB_TABLE}"
            f"?select=symbol&data_tier=eq.T1"
-           f"&recorded_at=gte.{cutoff.isoformat()}&limit=5000")
+           f"&recorded_at=gte.{cutoff.strftime('%Y-%m-%dT%H:%M:%SZ')}&limit=5000")
     try:
         r = await _supabase_request_with_retry(
             "GET", url, headers={"apikey": _SB_KEY,
