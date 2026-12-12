@@ -1,0 +1,29 @@
+{
+  "settled_by": "lane-a",
+  "note": "lane-a 2026-12-12:本轮上下文护栏在 ~76k token 处触发,只交 1 条 —— 手头已读到的数就能判的。其余到期人工命题(点时口径要 recorded_at / seen_at 过滤)列在下面的 skipped 里,下一轮补。成没成由登记时的 op/lo/hi 算,这里只交观测值 + 证据。",
+  "skipped": [
+    {"id": "T-365-3", "reason": "regime_calls 读库 403(不在只读名单上),量取不到"},
+    {"id": "t244-p1", "reason": "全表只有 1 行,子集计数可能是 0 也可能 1,量不准不交(不要填 0)"},
+    {"id": "T-243-3", "reason": "需点时口径(perp_bv_pairs 的 seen_at / classified_at < 2026-12-06),本轮未跑"},
+    {"id": "T-246-3", "reason": "同上;另注:与 T-243-3 是同一条命题的两次登记(基准 649 与 653),登记侧重复,建议 Seth 判作废其一"},
+    {"id": "T-246-4", "reason": "需点时口径(ohlcv_daily recorded_at < 2026-12-06 下 distinct symbol),本轮未跑"},
+    {"id": "T-238-v2-1", "reason": "需点时口径(perp_bv_daily recorded_at < 2026-12-06 的行数),本轮未跑"},
+    {"id": "T-238-v2-2", "reason": "需点时口径(最早交易日),本轮未跑"},
+    {"id": "T-238-v2-3", "reason": "需读出 r_tickets_paper 那 1 行的字段(signal_d / entry_d / exit_d)才能判,本轮未跑"},
+    {"id": "t238-r2-1", "reason": "需点时口径(perp_bv_daily d=2026-10-28 且 recorded_at < 2026-12-06),本轮未跑"},
+    {"id": "t238-r2-2", "reason": "需 point-in-time 的 PEPE 行数,本轮未跑"},
+    {"id": "t238-r2-3", "reason": "需点时口径(最新交易日),本轮未跑"},
+    {"id": "T-232-4", "reason": "需 BTC 收盘 200 日均线(2026-04→2026-11 的日线),本轮未跑"},
+    {"id": "T-269-6", "reason": "需 S-746 的 G_d / L_d 复算,不在本轮"},
+    {"id": "T-269-7", "reason": "同上"},
+    {"id": "T-269-8", "reason": "需 DVOL 定价复算,不在本轮"},
+    {"id": "T-282-P6", "reason": "需 events × perp_bv_daily 的次日join,不在本轮"}
+  ],
+  "settlements": [
+    {
+      "id": "t238-r2-4",
+      "observed": 0,
+      "evidence": "Supabase 只读,读于 2026-12-12 UTC:select * from r_tickets_paper limit=1 → Content-Range 0-0/1,全表 1 行;命题「到 2026-12-05,r_tickets_paper 里 signal_d >= '2026-10-19' 且 exit_d 非空的票 >= 5 张」的子集必 <= 1 < 5 ⇒ 命题不成立 ⇒ observed 0。旁证(另一份独立读数):seth-2026-12-12.json 里同表点时读数 count(*) where created_at < '2026-12-06' = 0 ⇒ 2026-12-05 时该表为空。"
+    }
+  ]
+}
