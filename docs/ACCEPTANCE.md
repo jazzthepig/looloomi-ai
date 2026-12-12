@@ -69,22 +69,24 @@ where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by
 - CIS 的五个分项**没有一个**过了预注册的挑选力判据(T-483;判语口径的返工在 T-487)。
 - 真钱记录从 2026-11-30 起算,此前是试运行,不计。
 
-## 三、现在已知是红的或开着的(2026-12-11)
+## 三、现在已知是红的或开着的(2026-12-12 更新)
 
 | 项 | 状态 | 在谁手里 |
 |---|---|---|
 | ③ 每日贴文与新闻推送 12-02 起没发出去(S-1004) | **已恢复**:12-11 群认回来,12:56 UTC 补发了 12-10 的决定,13:07 新闻推送恢复;找群失败现在记 error 并写明看到了什么 | — |
 | 12-02 → 12-09 没发的八条决定 | 不补发,除非 Jazz 定 | Jazz |
-| 匿名读还开着 | lane 已走自己的 token(lane-a 685 次读、全部 200);但 Mac 上还有两个非 lane 的进程用 publishable key 读(约 1,150 次 / 24 小时,台账 S-1004 补注 5)—— 先认出它们、换成 token,再关 | Seth + Minimax |
+| 匿名读还开着 | lane 已走自己的 token(lane-a 685 次读、全部 200)。「Mac 上两个非 lane 进程」**认出来了:是我们自己的门**(台账 S-1007 ④)—— 两条真实数据测试读三张表、一条路由守卫让 `/internal/` 处理函数读库,只在每次 preflight 时出现。前者已改成读一次落本机副本;后者的结论依赖读库,关匿名读之前要给门一把自己的读 token 或改测法。关本身是安全改动,等 Jazz 点头 | Seth;关 = Jazz |
+| 状态向量:12-11 那行稳定币与未平仓两维是空的(12-12 验收第一层唯一的 FAIL)| 成因:循环开机后跑一次、之后隔 24 小时,那一轮早于两个源落库。修复:最后一天的源没到就先不写那天、1 小时后再算(`trailing_gaps`);部署后重算即补上 | Seth |
 | 状态向量:资金费两维 12-11 起进表(Jazz 定);`stability_OS` 仍按住(没有源) | 最新一行 21 维;资金费离散的 z 最大 13.84,表里**没截尾**;历史行在两轮重算之间只在未平仓那一维的末位上变(5 位小数的指纹不变,台账 S-1000 补注 8) | Seth |
 | 日内 regime 两个出处不一致,每周期一条 ERROR | 已提给引擎一侧(SYNC §Seth-1210c) | Minimax |
 | T-487 / T-426 / T-425(lane-b)、T-482(lane-a) | 开着 | lane |
-| T-485(lane-a)第二版已交 | 复核到一半:只核了测试夹具的改动,数没核 | Seth |
-| T-370 实盘开关 | Jazz 已定「开」,差他在执行主机上改一个环境变量 | Jazz |
+| T-485(lane-a)第二版 | 复核完:数逐格对(SQL 独立重算),报告七处要改(§Seth-1211d);lane-a 12-11 三轮「上下文超长」没交 —— 12-12 用一份只给定位命令、不许整读大文件的任务重新叫醒 | lane-a |
+| T-370 实盘开关 | **已开**(12-12 07:37 UTC,心跳 `short_mode: live`)。还没有空票:12-06 签的 short 到 12-20 到期,BTC / ETH 收盘在 20 日低点上方 9%,未触发;第一张触发后核发件箱与止损单再结卡 | Seth(核) |
 | 客户门户的登录邮件 | 缺 SMTP key | Jazz |
 | 10-21 Railway 入侵后的变量轮换没做完(OPEN RISKS 第 1 条)—— `TELEGRAM_BOT_TOKEN` 也在其中,且 12-10 之前出现在 Railway 日志里 | 按 `docs/RAILWAY_ROTATION_RUNBOOK.md` 一次换完;密钥只经 Jazz | Jazz(换)· Seth(验) |
 | 看板(12-11 清点后):in_review 0、claimed 0;blocked 4 张各写明等谁(T-456 等 lane-a 的实测、T-426 / T-370 / T-094 等 Jazz);T-489 是 Seth 欠 S-948 / S-949 的四条更正 | 清点前有 4 张「在评审」等了 11 – 19 天而没有人在评审、8 张 claimed 26 – 65 天没动(台账 S-1005) | 见各卡 |
-| **25 个从来没有过值的列**(17 张表;台账 S-1005 有清单) | 一个已修(资产流预测的结算,见下)。其余粗分过(只按代码里谁提到它):5 列没有任何写者(旧结构,建议删)、3 列写者明确写空、3 列归引擎一侧、其余写者提到但从没有值;其中「因」的快照里 CIS 三列 12-11 起有值了(调用点一直没传参)—— 剩下的逐个定之前只是地图 | Seth;删列等 Jazz |
+| **18 个从来没有过值的列**(12-12 起实查:统计只挑候选,每列再 `exists` 查一次 —— 之前只看 pg_stats,统计过期时把已经有值的列也算进去,例如资产流预测已结算 35 行的 x30) | 逐列分好了:**按设计为空 3**(`hl_book_daily.jev_error` 只在出错时写 —— 空 = 没出过错;`entities.lead_score` 维度未定义,写者显式记「未测」;`conviction_verdicts_daily.season` 等 Minimax 第二阶段)· **写者传了空 4**(`asset_embeddings_history.vec`、`decision_pods_daily.cycle`、`execution_quality_daily.mean_opportunity_bps`、`rr_matrix_daily.turnover` —— 换手要持仓历史,调用点没传)· **源不给 / 已停 2**(`sharpe_mindshare_snap.delta7d` 源不给这个字段、Sharpe 12-09 已停;`trending_log.twitter_followers`)· **归引擎一侧 3**(`trade_results.data_tier`、`signal_journal` 两列)· **旧结构 6**(`treasury_entities` 五列:写者只带 id / 名字,国家与代码在当日快照表里;`nav_exceptions.symbol` 只在单币例外时写,73 行都是整本的例外)。没有一列是「该有、断了」 | Seth;删列等 Jazz |
+| ① 每天往 `nav_exceptions` 记一条「场馆取不到、沿用挂牌」(12-03 起每天一条,共 87 条) | 是假的:一小时内取到的挂牌被标成和「取不到」同一个词。已修:那种叫 `cache`,只有真取不到才记 | — |
 | 资产流预测到期不结算(S-1005) | 修复已上线 `3e11a620`:整行写回、写不进去记 error | — |
 | `_ai_briefing_loop` refused | 模型输出不合规时退回模板 —— 是设计 | — |
 | 9 条冻结账 refused | 2026-10-20 冻结,历史保留 —— 是设计 | — |
