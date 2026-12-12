@@ -714,6 +714,20 @@ def context_problems(filled: dict[str, Any], vectors: list[StateVector]) -> list
     return bad
 
 
+def trailing_gaps(vectors: list[StateVector]) -> dict[str, list[str]]:
+    """纯函数(12-12)。最后一天里哪些可达维是空的、而前一天有读数 —— 那是**源还没到**,不是没有源。
+
+    实测 12-12:这条循环开机后 150 秒跑一次、之后每 24 小时一次,开机时刻跟着部署漂。04:05 UTC 那一轮,
+    12-11 的稳定币市值与全市场市值还没落库 ⇒ 12-11 那一行 `stable_supply_chg` / `oi_mcap` 写成空,
+    而下一轮要等 24 小时;当天的决定已经读了这行(空维当 0)。返回 `{最后一天: [空着的维]}`,没有就是 `{}`。"""
+    if len(vectors) < 2:
+        return {}
+    prev, last = sorted(vectors, key=lambda sv: sv.d)[-2:]
+    live = [k for k in DIMS if not k.startswith("_reserved") and k not in UNWIRED_DIMS and k not in HELD_DIMS]
+    gaps = [k for k in live if last.values.get(k) is None and prev.values.get(k) is not None]
+    return {last.d: gaps} if gaps else {}
+
+
 async def attach_regime(vectors: list[StateVector]) -> int:
     """贴 `regime_label`。没有读数的日子留 None —— 那是 2025-05 之前的真实情况。"""
     by_day = {sv.d: sv for sv in vectors}
@@ -853,6 +867,12 @@ async def recompute_all(start: str = DEFAULT_START, *,
         return RecomputeResult(False, False, 0, None, spec,
                                "这一轮不写 —— " + ";".join(bad) + "。整表重写会把这一维在全部历史行里一起抹掉(S-1000)",
                                context=filled)
+    # 12-12:最后一天的源还没到 ⇒ 这一天先不写(决定读 ≤ d 最近 3 天内的那条,少一天不挡它),其余照写;
+    # 循环看到 `awaiting` 就 1 小时后再算,而不是 24 小时。删掉最后一天不改前面任何一天的 z(扩张窗口只看 ≤ d)。
+    awaiting = trailing_gaps(vectors) if v2 else {}
+    if awaiting:
+        vectors = [sv for sv in vectors if sv.d not in awaiting]
+        filled["awaiting"] = awaiting
     await attach_regime(vectors)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

@@ -4651,11 +4651,24 @@ async def _start_outcome_tracker():
 # 系统健康)和「失败」(写出错了)分开了 —— S-220 记的就是把这两者压成一个
 # status 的代价。让分类器去猜一个已经分好的东西,是把信息再丢一次。
 _MARKET_STATE_INTERVAL_S = 24 * 3600   # daily
+#: 12-12:最后一天的背景源还没到(`market_state_writer.trailing_gaps`)⇒ 那天先不写,1 小时后再算;
+#: 连着 6 次还没到就回到每天一次(源停了的话,验收的「状态向量在更新」会在 3 天内变红,不靠这条循环自己喊)。
+_MARKET_STATE_RETRY_S = 3600
+_MARKET_STATE_MAX_RETRIES = 6
+
+
+def _market_state_next_sleep(awaiting: bool, retries: int) -> tuple[float, int]:
+    """纯函数:(下一次睡多久, 连续重试次数)。"""
+    if awaiting and retries < _MARKET_STATE_MAX_RETRIES:
+        return _MARKET_STATE_RETRY_S, retries + 1
+    return _MARKET_STATE_INTERVAL_S, 0
 
 
 async def _market_state_loop():
     await _asyncio.sleep(_boot_delay(150))
+    _retries = 0
     while True:
+        _awaiting = False
         try:
             from src.data.vector.market_state_writer import recompute_all
             res = await recompute_all()
@@ -4674,6 +4687,7 @@ async def _market_state_loop():
                 reason=str(res.reason)[:400] if res.reason else None,
                 detail=res.loop_detail(),                # S-1000:每个背景维读到了多少 / 哪个没读到,也在里面
                 writer="src.api.main._market_state_loop")
+            _awaiting = bool((res.context or {}).get("awaiting"))
         except Exception as _e:
             print(f"[MSV] ⚠️  daily recompute failed: {_e}")
             await _beat("_market_state_loop", ok=False, error=str(_e))
@@ -4682,7 +4696,8 @@ async def _market_state_loop():
                 "_market_state_loop", "error",
                 reason=f"{type(_e).__name__}: {str(_e)[:300]}",
                 writer="src.api.main._market_state_loop")
-        await _asyncio.sleep(_MARKET_STATE_INTERVAL_S)
+        _sleep_s, _retries = _market_state_next_sleep(_awaiting, _retries)
+        await _asyncio.sleep(_sleep_s)
 
 
 @app.on_event("startup")
