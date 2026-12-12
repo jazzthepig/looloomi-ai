@@ -178,6 +178,9 @@ KEYSET_SPECS: dict[str, tuple[tuple[tuple[str, ...], frozenset[str]], ...]] = {
     "ohlcv_daily": ((("trade_date", "symbol"), frozenset({"source"})),),
     "state_daily": ((("d", "entity", "feature"), frozenset()),),
     "asset_mcap_daily": ((("d", "symbol"), frozenset({"source"})),),
+    # 12-12:库里最大的一块时间(自 09-24 起 456,250 次、平均 706 ms、合计 89 小时 = 全库 41%)是 CIS 重建整读这张视图的
+    # OFFSET 深页。底表 funding_daily 的主键是 (symbol, d) ⇒ 键唯一,可以按键续读。
+    "v_funding_daily": ((("symbol", "d"), frozenset()),),
 }
 #: 续读谓词最多嵌套几列。1/2/3 列的形状都在线上验过(PostgREST 接受 + 与 OFFSET 读逐行相同);
 #: 4 列以上没验过 ⇒ 不上。

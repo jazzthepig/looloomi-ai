@@ -297,3 +297,33 @@ def test_fetch_panel_uses_keyset_paging_and_returns_the_same_panel(monkeypatch):
     assert len(panel_key) == 3 and sum(len(v) for v in panel_key.values()) == 18
     assert "offset" not in key.calls[1], "第二页起应带续读谓词,不带 offset"
     assert key.calls[1].get("or"), "第二页应带 or= 续读谓词"
+
+
+def test_funding_view_reads_by_key_and_cis_rebuild_reads_only_its_names():
+    """12-12:库里最大的一块时间是 CIS 重建整读 v_funding_daily 的 OFFSET 深页(全库 41%)。
+    性质:三种调用点(重建 / cis_tilt / 选股板)的排序在 stable_order 补齐后都含唯一键 (symbol, d) ⇒ 都按键续读;
+    重建只读它用到的名字。"""
+    for params in ({"select": "symbol,d,funding_rate", "d": "gte.2022-11-01", "symbol": "in.(BTC,ETH)"},
+                   {"select": "symbol,d,funding_rate,n", "symbol": "in.(SOL)", "and": "(d.gte.2026-01-01,d.lt.2026-02-01)",
+                    "order": "d.asc"}):
+        plan = hd.keyset_plan("v_funding_daily", hd.stable_order(params))
+        assert plan and {c for c, _ in plan} >= {"symbol", "d"}, (params, plan)
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "src" / "data" / "cis" / "rebuild.py").read_text(encoding="utf-8")
+    seg = src[src.index('_read_all("v_funding_daily"'):][:200]
+    assert '"symbol": f"in.(' in seg and "all_syms" in seg, "重建只读要用的名字"
+
+
+def test_keyset_on_the_funding_view_reads_the_same_rows_as_offset(monkeypatch):
+    rows = [{"symbol": s, "d": f"2025-01-{d + 1:02d}", "funding_rate": 0.0001 * (d + i)}
+            for d in range(30) for i, s in enumerate(("1000PEPE", "BTC", "ETH"))]
+    params = {"select": "symbol,d,funding_rate", "d": "gte.2025-01-01"}
+    off = _Fake(rows)
+    _setup(monkeypatch, off, cap=7)
+    monkeypatch.setitem(hd.KEYSET_SPECS, "v_funding_daily", ())
+    a = asyncio.run(hd._read_all("v_funding_daily", dict(params)))
+    key = _Fake(rows)
+    _setup(monkeypatch, key, cap=7)
+    monkeypatch.setitem(hd.KEYSET_SPECS, "v_funding_daily", ((("symbol", "d"), frozenset()),))
+    b = asyncio.run(hd._read_all("v_funding_daily", dict(params)))
+    assert a == b and len(b) == 90 and "offset" not in key.calls[1] and key.calls[1].get("or")

@@ -495,7 +495,10 @@ async def load_inputs(end: pd.Timestamp) -> tuple[dict, dict]:
     ptvl = await _read_all("protocol_tvl_daily", {"select": "symbol,d,tvl_usd"})
     ctvl = await _read_all("chain_activity_daily", {"select": "gecko_id,d,tvl_usd",
                                                     "gecko_id": f"in.({','.join(L2_CHAIN.values())})"})
-    fund = await _read_all("v_funding_daily", {"select": "symbol,d,funding_rate", "d": "gte.2022-11-01"})
+    # 12-12:只读要用的名字(_assemble 只取 cg_ids 与迁移前的旧名)。原来整读全部永续(~500 个名字)、OFFSET 深页 ——
+    # 库里最大的一块时间(全库 41%,见 style/header.KEYSET_SPECS)。读到的行对用到的名字逐行不变。
+    fund = await _read_all("v_funding_daily", {"select": "symbol,d,funding_rate", "d": "gte.2022-11-01",
+                                               "symbol": f"in.({','.join(all_syms)})"})
     cur = await get_cg_markets(list(cg_ids.values()))
     # 11-15 看门线程:这一段在事件循环里停 5.9 秒(`_series` 对几十万行逐名字扫一遍)⇒ 整段进线程(S-862 同一类)
     static, crypto, migration_eff, tradfi, tvl, macro_s, funding = await asyncio.to_thread(
