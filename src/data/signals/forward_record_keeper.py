@@ -52,6 +52,12 @@ _log = logging.getLogger("forward_record")
 # 5-day outage into a 3-day one, which is not a fix.
 MAX_SILENT_DAYS = 1
 
+#: 12-12:按表的日期口径给容忍度。`beta_core_nav.mark_date` 是**打标那天**(00:05 UTC 打今天),1 天就够;
+#: `depth_divergence_log.d` 是**收盘日**(d 的那根日线收完、上游收盘落库之后才写,coingecko 收盘常在次日上午才到)——
+#: 次日凌晨看,它天然是「前天」。7 天里 5 次 error 全是 04:2x UTC 的「停了」,同一天 10:43 之前就自己写上了。
+#: 收盘日表多容 1 天:真停的话晚一天发现,换掉每天早上一条假警报(假警报会教人忽略真警报)。
+MAX_SILENT_DAYS_BY_TABLE = {"depth_divergence_log": MAX_SILENT_DAYS + 1}
+
 # After the first page, at most one per 24h for the same book.
 _ALERT_COOLDOWN_S = 24 * 3600
 _last_alert: dict[str, float] = {}
@@ -206,7 +212,7 @@ async def check_book_continuity() -> list[dict[str, Any]]:
             row["status"] = "unknown"
             _log.warning("[FWD] %s: could not read %s.%s — continuity UNKNOWN, "
                          "not assumed fine", label, table, col)
-        elif age > MAX_SILENT_DAYS:
+        elif age > MAX_SILENT_DAYS_BY_TABLE.get(table, MAX_SILENT_DAYS):
             row["status"] = "stalled"
             await _page(table,
                         f"🔴 {label} has not marked in {age} day(s).\n"
