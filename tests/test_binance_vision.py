@@ -70,3 +70,42 @@ def test_missing_files_are_recorded_only_when_final(monkeypatch):
     monkeypatch.setattr(dl, "get_binance_vision_um_daily", boom)
     row, err = asyncio.run(bv._fetch_one("BTC", "2024-01-01", today, sem))
     assert row is None and "451" in err, "读不到 ≠ 没有"
+
+
+def test_property_frontier_is_held_only_when_the_directory_says_it_is_not_there():
+    """**性质** (S-979):目录里没有昨天的日档 ⇒ 昨天那一天的日档任务全部拿掉,**别的一个都不动**;
+    目录里有、或目录没读到 ⇒ 任务原样。
+
+    起因:日档次日 08–10 点 UTC 才传;在那之前每小时把 ~900 个合约的那一天各问一遍(12-09 九轮 × 899 个请求,写 0 行)。
+    """
+    import random
+    from src.data.market.perp_bv_daily import hold_frontier
+    rng = random.Random(979)
+    yday = "2026-12-08"
+    for _ in range(300):
+        tasks = []
+        for i in range(rng.randint(0, 60)):
+            kind = rng.choice(("yday", "older", "month"))
+            if kind == "yday":
+                tasks.append((f"P{i}USDT", yday, False))
+            elif kind == "older":
+                tasks.append((f"P{i}USDT", f"2026-12-{rng.randint(1, 7):02d}", False))
+            else:
+                tasks.append((f"P{i}USDT", "2026-11", True))
+        same, waiting = hold_frontier(list(tasks), yday, ["2026-12-07", yday])
+        assert same == tasks and waiting is False                       # 目录里有 ⇒ 原样
+        same, waiting = hold_frontier(list(tasks), yday, None)
+        assert same == tasks and waiting is False                       # 目录没读到 ⇒ 原样(照常取)
+        kept, waiting = hold_frontier(list(tasks), yday, ["2026-12-07"])
+        assert kept == [t for t in tasks if t[1] != yday]               # 只拿掉昨天的日档,顺序不变
+        assert waiting == any(t[1] == yday for t in tasks)
+        assert all(t in tasks for t in kept)
+
+
+def test_run_once_asks_the_directory_once_before_asking_every_pair():
+    from pathlib import Path
+    src = (Path(__file__).resolve().parents[1] / "src" / "data" / "market" / "perp_bv_daily.py").read_text(encoding="utf-8")
+    body = src[src.index("async def run_once"):]
+    assert body.index("hold_frontier(tasks, yday") < body.index("asyncio.gather(*[_fetch(")
+    assert '"frontier_waiting"' in body
+

@@ -83,7 +83,7 @@ from typing import Any, Optional, Sequence
 from src.data.market.single_source import (
     CrossSourceError, SeriesSource, assert_single_source)
 from src.data.vector.market_state import (
-    DIMS, StateVector, build_rows_for_upsert, breadth_above_ma, downside_ratio,
+    DIMS, HELD_DIMS, UNWIRED_DIMS, StateVector, build_rows_for_upsert, breadth_above_ma, downside_ratio,
     herfindahl, mean, mean_pairwise_corr, pct_change, realized_vol, skew,
     stdev, trend_phase, zscore_columns, zscore_expanding)
 
@@ -155,6 +155,12 @@ ADV_DAYS = 30
 Z_MIN_OBS = 180
 PANEL_EXCLUDE = frozenset({"USDC", "USDT", "FDUSD", "TUSD", "BUSD", "USDP", "DAI", "BTCDOM", "DEFI"})
 
+#: 横截面库函数(`msv_*_xs`)单次调用的读时限(S-1000)。共享客户端是 10 秒,而这几个函数每轮从 2019 年算到今天、
+#: 结果超过 1,000 行时每一页都把整个函数重算一遍 —— 库忙的时候 10 秒不够,不够的那一轮整维留空。
+XS_TIMEOUT_S = 60.0
+#: 资金费横截面第一次读不到时,等这么久再试一次(12-11,G)。开机后那一轮正撞上一百多条循环同时读库。
+FUNDING_RETRY_WAIT_S = 90.0
+
 #: 一次拉取的分页大小 = PostgREST 服务端上限(S-416)。
 #:
 #: ⚠️ 原来是 10_000,注释写着「上限保守取值」—— 而服务端 `db-max-rows` 是 1000。
@@ -218,6 +224,14 @@ class RecomputeResult:
     zscore_pass: Optional[str]
     panel: Optional[PanelSpec]
     reason: str = ""
+    #: 这一轮每个背景维读到了多少天 / 哪个没读到 / 哪几维是声明过的空(S-1000)。原来只进了每一行的 provenance 文字,
+    #: 循环的记录里没有 —— 资金费两维六个星期没有读数,而每一轮都记 ok。
+    context: Optional[dict] = None
+
+    def loop_detail(self) -> dict[str, Any]:
+        """循环记录用的明细:心跳和 `loop_attempt` 用同一份,`context` 在里面(S-1000)。"""
+        return {"ok": self.ok, "refused": self.refused, "rows": self.rows,
+                "zscore_pass": self.zscore_pass, "context": self.context}
 
     def as_payload(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -607,16 +621,23 @@ async def attach_context_dims(vectors: list[StateVector],
     mem = {m: list(v) for m, v in members.items()}
     filled: dict[str, Any] = {}
 
-    rows = await supabase_rpc_all("msv_funding_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"})
-    if rows is None:
-        filled["funding_error"] = "msv_funding_xs 读不到"
-    else:
-        for r in rows:
-            sv = by_day.get(str(r.get("d"))[:10])
-            if sv is not None and (r.get("n") or 0) >= 5:
-                sv.values["funding_mean"] = r.get("mean_rate")
-                sv.values["funding_disp"] = r.get("sd_rate")
-        filled["funding"] = sum(1 for sv in vectors if sv.values.get("funding_mean") is not None)
+    filled["held"] = sorted(HELD_DIMS)
+    if "funding_mean" not in HELD_DIMS:          # 按住期间不读(S-1000):读得通与否取决于那一刻库忙不忙
+        rows = await supabase_rpc_all("msv_funding_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"},
+                                      timeout=XS_TIMEOUT_S)
+        if rows is None:                         # 这是三个横截面里最重的一个(274 万行上的聚合,三页各算一遍):歇一会儿再试一次
+            await asyncio.sleep(FUNDING_RETRY_WAIT_S)
+            rows = await supabase_rpc_all("msv_funding_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"},
+                                          timeout=XS_TIMEOUT_S)
+        if rows is None:
+            filled["funding_error"] = "msv_funding_xs 读不到"
+        else:
+            for r in rows:
+                sv = by_day.get(str(r.get("d"))[:10])
+                if sv is not None and (r.get("n") or 0) >= 5:
+                    sv.values["funding_mean"] = r.get("mean_rate")
+                    sv.values["funding_disp"] = r.get("sd_rate")
+            filled["funding"] = sum(1 for sv in vectors if sv.values.get("funding_mean") is not None)
 
     try:
         tm = {str(r["d"])[:10]: float(r["value"]) for r in await _read_all(
@@ -624,7 +645,8 @@ async def attach_context_dims(vectors: list[StateVector],
             if r.get("value")}
     except RuntimeError as e:
         tm, filled["total_mcap_error"] = {}, str(e)[:120]
-    rows = await supabase_rpc_all("msv_oi_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"})
+    rows = await supabase_rpc_all("msv_oi_xs", {"p_members": mem, "p_from": lo}, params={"order": "d.asc"},
+                                  timeout=XS_TIMEOUT_S)
     if rows is None:
         filled["oi_error"] = "msv_oi_xs 读不到"
     else:
@@ -635,7 +657,7 @@ async def attach_context_dims(vectors: list[StateVector],
                 sv.values["oi_mcap"] = float(r["oi_value"]) / tm[d]
         filled["oi_mcap"] = sum(1 for sv in vectors if sv.values.get("oi_mcap") is not None)
 
-    rows = await supabase_rpc_all("msv_cis_xs", {"p_from": lo}, params={"order": "d.asc"})
+    rows = await supabase_rpc_all("msv_cis_xs", {"p_from": lo}, params={"order": "d.asc"}, timeout=XS_TIMEOUT_S)
     if rows is None:
         filled["cis_error"] = "msv_cis_xs 读不到"
     else:
@@ -679,6 +701,17 @@ async def attach_context_dims(vectors: list[StateVector],
     except RuntimeError as e:
         filled["stable_supply_error"] = str(e)[:120]
     return filled
+
+
+def context_problems(filled: dict[str, Any], vectors: list[StateVector]) -> list[str]:
+    """纯函数(S-1000)。这一轮的向量为什么不能落库 —— 空列表 = 可以。
+
+    两种情形,都指名:① 某个背景维这一轮读不到(`filled` 里的 `*_error`);② 某个可达维整段历史没有一个读数,
+    而它不在 `HELD_DIMS` / `UNWIRED_DIMS` 里。在标准化**之前**调用(标准化会把读数不足 180 个的日子记成 None)。"""
+    bad = [f"{k[:-len('_error')]} 读不到({str(v)[:80]})" for k, v in filled.items() if k.endswith("_error")]
+    live = [k for k in DIMS if not k.startswith("_reserved") and k not in UNWIRED_DIMS and k not in HELD_DIMS]
+    bad += [f"{k} 整段历史没有一个读数" for k in live if not any(sv.values.get(k) is not None for sv in vectors)]
+    return bad
 
 
 async def attach_regime(vectors: list[StateVector]) -> int:
@@ -813,6 +846,13 @@ async def recompute_all(start: str = DEFAULT_START, *,
         filled = await attach_context_dims(vectors, members or {})
     else:
         filled = await attach_cis_and_funding(vectors)
+    # S-1000:读不全 ⇒ 这一轮不写,留着上一轮的表。每一轮都重写全部历史行,带着一个没读到的维落库,
+    # 等于把那一维在两千多行里一起抹成空;已经写下的行按时点不变,晚一轮只是少最新的一天。
+    bad = context_problems(filled, vectors) if v2 else []
+    if bad:
+        return RecomputeResult(False, False, 0, None, spec,
+                               "这一轮不写 —— " + ";".join(bad) + "。整表重写会把这一维在全部历史行里一起抹掉(S-1000)",
+                               context=filled)
     await attach_regime(vectors)
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -844,7 +884,7 @@ async def recompute_all(start: str = DEFAULT_START, *,
             f"z-scored in one pass across the full history.")
 
     if dry_run:
-        return RecomputeResult(True, False, len(rows), zpass, spec, "dry_run — 未写入")
+        return RecomputeResult(True, False, len(rows), zpass, spec, "dry_run — 未写入", context=filled)
 
     from src.api.store import supabase_upsert_table
     ok = await supabase_upsert_table("market_state_vectors", rows, on_conflict="d")
@@ -853,7 +893,7 @@ async def recompute_all(start: str = DEFAULT_START, *,
         return RecomputeResult(False, False, 0, zpass, spec,
                                "upsert 返回 False(角色门、凭证或传输)")
     log.info("[MSV] %d rows, pass=%s, %d symbols", len(rows), zpass, spec.n_symbols)
-    return RecomputeResult(True, False, len(rows), zpass, spec)
+    return RecomputeResult(True, False, len(rows), zpass, spec, context=filled)
 
 
 assert len(DIMS) == 24, "写者与 market_state.DIMS 的契约是 24 维"

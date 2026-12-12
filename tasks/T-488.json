@@ -1,0 +1,48 @@
+{
+  "id": "T-488",
+  "title": "融合场(56 键)的近邻,对 BTC 之后 7 天的波动与方向,比基率 / 比尾随波动回归多知道什么?—— 用 S-1003 定过标的仪器,只读",
+  "lane": "lane-c",
+  "owner": "lane-c",
+  "status": "done",
+  "created": "2026-12-10",
+  "source": "seth 12-10(Jazz「向量库够不够」→「开始吧」→「继续」)。S-1001 / S-1003 量了 24 维的 market_state_vectors:经近邻读出来有波动信息(少于尾随波动回归)、没有可测的方向信息。没测的是融合场(feature_matrix_daily,线上第四条描述臂 seth:exposure-knn-fused 读的那张)。仪器已经在仓库里并定过标:docs/research/s1003_readout.py。",
+  "assigned_by": "seth",
+  "assigned_at": "2026-12-10T14:44:35Z",
+  "acceptance": {
+    "check": "python3 docs/research/t488_fused_readout.py --selftest 然后 --run(长跑后台 nohup,产物落 /Volumes/CometCloudAI/cometcloud-local/research/t488/,再把结果 JSON 放进仓库)。读库只经 anon:feature_matrix_daily、ohlcv_daily(BTC,source=binance_hist)。**仪器不许改、不许复制重写**:评分与目标从 docs/research/s1003_readout.py import(crps / mixture / segments / targets / known_before / persistence / pearson / corr_ci / paired;同目录脚本用 sys.path.insert(0, HERE) 引);向量与距离从 src/data/state/fused_knn.py import(pit_vectors / distance / KEYS / K / MIN_HIST / MIN_OVERLAP)。研究脚本声明 HOUSE_RULES。**不写任何生产表、不改 src/。**",
+    "expect": "① 向量 = fused_knn.pit_vectors(feature_matrix_daily 全史),与线上融合近邻臂同一份按时点 z;邻居 = fused_knn.distance 最近的 150 个;候选 = 决定日之前 31 天以上、且 7 天结果在决定日之前已经出来(s1003 的 known_before)。凑不满 150 个的决定日跳过,报跳过了几个。② 决定日 = 2021-01-03 起每 7 天一个(互不重叠);融合场历史不够的话从够的第一天起,报实际区间与 n。③ 目标两个:V = 之后 7 天已实现波动的对数,D = 7 天对数收益。臂:F(融合近邻)、U(基率)、P(尾随波动回归,只对 V)。读出两个:CRPS 的配对差(F 对 U、F 对 P;自助 10,000 次、种子 1003、95% 区间)与邻居均值对实际结果的相关(自助区间 + 秩相关)。④ 对照三个,做法照 s1003:D 上埋相关 0.26 / 0.15 的假信号、按日期打乱向量;埋法写清楚。**0.26 那个对照看不见 ⇒ 仪器在这个场上没定标,主结果不下结论,照实写。**⑤ 报告 docs/research/T-488_fused_readout.md(检验 / 挖掘两半),逐条答三个问题,每条带数与区间:1 仪器在这个场上能不能用(V 上 F 胜 U);2 V 上 F 胜不胜 P;3 D 上相关的区间跨不跨 0。旁边并排列出 24 维那张表的同一组数(读 docs/research/s1003_results.json,不重算)。⑥ 前向预期 3–5 条写在跑之前(docs/research/scenarios/lane-c-T-488.json),每条都要机器可结算。**Seth 写在跑之前的预期:**1 成立;2 不成立(F 胜不过 P);3 跨 0。哪一条与预期相反,都只是「值得立一条前向臂」,不是发现,报告里不要写成发现。",
+    "verify_query": "select count(*), min(d), max(d) from feature_matrix_daily"
+  },
+  "prior_value": "S-1003(24 维状态向量,309 个周决定日):邻居均值对实际结果的相关 —— V 上 旧尺 0.29 / 掩码 0.20 / 七组 0.16,尾随波动回归 0.39;D 上 +0.01 / −0.06 / −0.07(区间 ±0.13);埋 0.26 读出 0.16 – 0.18,埋 0.15 看不见。CRPS:V 上旧尺对基率 −0.0106 [−0.0174, −0.0040],对回归 +0.0123 [−0.0013, +0.0261]。",
+  "depends_on": [],
+  "allowed_paths": [
+    "docs/research/t488_fused_readout.py",
+    "docs/research/T-488_fused_readout.md",
+    "docs/research/T-488_fused_readout_results.json",
+    "docs/research/scenarios/lane-c-T-488.json",
+    "tasks/T-488.json",
+    "tasks/BOARD.md"
+  ],
+  "forbidden_paths": [
+    "src/",
+    "docs/DECISIONS.md",
+    "MINIMAX_SYNC.md",
+    "Shadow/",
+    ".seth_bot/",
+    ".lane_bot/",
+    "scripts/lane_bot/",
+    "scripts/seth_bot/"
+  ],
+  "deliverables": [
+    "docs/research/t488_fused_readout.py",
+    "docs/research/T-488_fused_readout.md",
+    "docs/research/T-488_fused_readout_results.json",
+    "docs/research/scenarios/lane-c-T-488.json"
+  ],
+  "notes": "12-10 lane-c 跑完,三问逐条有区间(全部照 Seth 跑前预期,故无可宣称的发现,只立前向臂)。\n样本:feature_matrix_daily 全史 2900 行(count_exact 2900=2900,2019-01-01→2026-12-09,一 d 一行);ohlcv_daily BTC/binance_hist 3402 天(2017-08-17→2026-12-09,count_exact 3402=3402)。向量=fused_knn.pit_vectors(56 键,每键 365 天严格更早历史;卡标题写 53 键,以仓库 KEYS=56 为准);邻居=150 个;候选=决定日之前 31 天以上+known_before+距离不 None。决定日 310 个,**72 个凑不满 150 个候选被跳过**(早期键没满 365 天、共有维不足 70%)⇒ 实际 2022-05-01→2026-11-29,n=237(V/D 各 237)。\n问1 V 上 F 胜 U:成立 —— F−U = −0.03949 [−0.04906,−0.02969];CRPS U 0.34965→F 0.31016;邻居均值相关 r=+0.181 [+0.054,+0.300],秩 +0.163。\n问2 V 上 F 胜不胜 P:不成立(F 胜不过 P)—— F−P = +0.00234 [−0.01607,+0.02105](跨 0);CRPS P 0.30782 < F 0.31016;相关 P +0.211 > F +0.181。与 24 维表同向(那边 K−P +0.0123、M−P +0.0152、R−P +0.0167)。\n问3 D 上相关跨 0:跨 0 —— r=−0.039 [−0.170,+0.092],秩 −0.076;CRPS F−U = −0.00007 [−0.00083,+0.00075];零场基线(真场−打乱场,同一批 141 天)+0.00070 [−0.00073,+0.00209]。\n对照:埋 0.26 → D 上读出 r=+0.205 [+0.086,+0.310] n=237 **看得见 ⇒ 仪器在这个场定标了 ⇒ 主结果可下结论**(卡上条件满足);埋 0.15 → r=+0.046 [−0.086,+0.178] 看不见(分辨率下限 0.15–0.26,与 24 维表同结论);按日期打乱 → D 上 r=+0.081 [−0.090,+0.240] n=141 看不见。\n探索性(需另立预注册、在新数据上过零信号对照):①「F 胜 U」里约四成是机械的 —— 同一批 141 天上真场 F−U=−0.0409、打乱场 −0.0165,逐日配对差 −0.02445 [−0.03499,−0.01406] ⇒ 场自己的内容约值 0.024 CRPS(不足 P 的 0.042 的六成);②150 个近邻平均只有 16.2 个独立 7 天段(邻居权重 0.765),近邻多落在少数几个时间段;③方向分辨率下限在 0.2 附近(埋 0.26 读 0.205 vs 24 维表 0.16–0.18,样本不同不可直接比)。\n并排 24 维表(s1003_results.json,不重算)见报告 §四。交付:docs/research/t488_fused_readout.py、docs/research/T-488_fused_readout.md、docs/research/T-488_fused_readout_results.json、docs/research/scenarios/lane-c-T-488.json(5 条:3 条事前预期人工结算 + 1 条 close:BTC + 1 条前向臂);产物 /Volumes/CometCloudAI/cometcloud-local/research/t488/。未写生产表、未改 src/。",
+  "verified": {
+    "by": "seth",
+    "at": "2026-12-10T16:10:00Z",
+    "value": "合并 42cbde00(lane-c/T-488@e05f1949),不触发部署。验收不是 SQL;Seth 核的是:分支上的脚本 --selftest 过;仪器是 import 的(s1003_readout / fused_knn),没有复制;报告三问、三个对照、零场基线逐个对结果 JSON,0 处不符 —— V:F−U −0.03949 [−0.04906, −0.02969]、F−P +0.00234 [−0.01607, +0.02105],邻居均值相关 F +0.181 [+0.054, +0.300] / P +0.211;D:r −0.039 [−0.170, +0.092];埋 0.26 读出 +0.205 [+0.086, +0.310](看得见),埋 0.15 看不见;n = 237(2022-05-01 → 2026-11-29),72 个决定日凑不满 150 个邻居被跳过。verify_query(2026-12-10 15:40 UTC,截到 12-09):feature_matrix_daily 2900 行 / 2900 天,2019-01-01 → 2026-12-09;BTC binance_hist 3402 天,12-09 收 50433.1 —— 与报告相同。三问都照跑前预期 ⇒ 没有可宣称的发现。情景文件写在第一次 --run 之前(lane 那一轮的记录:文件 14:50:54Z,首次结果 14:53Z);T-488-1 / 2 / 3 入账时答案已在仓库里,记的是事前预期对不对,不当前向样本读。标题原写「53 键」是 Seth 的笔误,仓库 KEYS 是 56,已改。零场基线(F 胜基率里约四成是机械的)是事后加的,探索性。"
+  }
+}

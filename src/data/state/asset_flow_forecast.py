@@ -147,17 +147,24 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     now = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc)
     out: dict[str, Any] = {}
     # 1. 结算:到期的旧预测补 x30
-    pend = await _read_all(TABLE, {"select": "d,symbol,model", "x30": "is.null", "order": "d.asc,symbol.asc"})
+    pend = await _read_all(TABLE, {"select": "*", "x30": "is.null", "order": "d.asc,symbol.asc"})
     due = sorted({r["d"] for r in pend or [] if (now.date() - dt.date.fromisoformat(str(r["d"])[:10])).days > 31})
-    settled = 0
+    settled, settle_fail = 0, []
     for d in due:
         xs = await _read_all("asset_flow_daily", {"select": "symbol,x30", "d": f"eq.{d}", "x30": "not.is.null", "order": "symbol.asc"})
         xmap = {x["symbol"]: x["x30"] for x in xs or []}
-        upd = [{"d": d, "symbol": r["symbol"], "model": r["model"], "x30": xmap[r["symbol"]],
-                "settled_at": now.isoformat()} for r in pend if r["d"] == d and r["symbol"] in xmap]
-        if upd and await supabase_upsert_table(TABLE, upd, on_conflict="d,symbol,model"):
+        # S-1005:**整行**写回。原来只带 5 个键去 upsert,而 pred / code_ref 是 NOT NULL —— 库先按「要插入的行」查非空,
+        # 冲突处理轮不到,整批被拒。第一批到期的那天(2026-12-11)结算就是 0,循环照记 ok。
+        upd = [{**r, "x30": xmap[r["symbol"]], "settled_at": now.isoformat()} for r in pend if r["d"] == d and r["symbol"] in xmap]
+        if not upd:
+            continue                                        # 结果还没出来:不是失败
+        if await supabase_upsert_table(TABLE, upd, on_conflict="d,symbol,model"):
             settled += len(upd)
+        else:
+            settle_fail.append(d)
     out["settled"] = settled
+    if settle_fail:
+        return {"ok": False, **out, "why": f"到期的预测结算写不进去:{settle_fail}(结果在 asset_flow_daily 里是有的)"}
     # 2. 预测:前向起点之后、最新一天及之前的每个周一,还没写过的按时间顺序补(S-922:按日历推周一,不按行数)
     rd = await _sb_get("asset_flow_daily", {"select": "d", "vec": "not.is.null", "order": "d.desc", "limit": "1"})
     latest = (rd.rows or [{}])[0].get("d") if rd.ok and rd.rows else None

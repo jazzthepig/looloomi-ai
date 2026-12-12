@@ -37,6 +37,16 @@ import os, sys, json
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# 12-10(S-994):Railway 每个副本每秒最多收 500 行日志,多出来的直接丢(部署日志里的「Messages dropped: 81」)。
+# 量过线上一段 10 秒的日志:绝大多数是 httpx 给**每一个出站请求**记的那行 INFO —— 挂载的 MCP 库把根 logger 配成 INFO + Rich,
+# Rich 在非终端里按 80 列折行,一条带长 URL 的记录折成 4–11 行。上百条循环一齐开工时,这些把真正的报错挤掉了
+# (12-09 23:07 那次 500 的调用栈就缺了一截)。两处都必须在任何会配置日志的 import 之前:
+# ① httpx / httpcore 只留 WARNING 以上(子 logger 自己的级别不会被之后的 basicConfig 改掉);② 列宽给够,一条记录一行。
+import logging as _logging_boot
+os.environ.setdefault("COLUMNS", "220")
+for _noisy_logger in ("httpx", "httpcore"):
+    _logging_boot.getLogger(_noisy_logger).setLevel(_logging_boot.WARNING)
+
 from fastapi import FastAPI, Request, Header, Response, HTTPException
 from src.api.auth_internal import require_internal_token   # S-371 A-1:全仓库唯一的 token 校验
 from fastapi.middleware.cors import CORSMiddleware
@@ -949,8 +959,12 @@ async def _start_hyperliquid_loop():
 # Resolves 30-day directional outcomes (WIN/LOSS/EXPIRED) for matured signals.
 # Runs ~once/day in-process so the LP track-record metrics stay current without
 # depending on the Mac Mini OHLCV pipeline. Idempotent (only touches NULL rows).
-import asyncio as _asyncio
-import datetime as _dt
+from src.api.loop_timing import TimedAsyncio as _TimedAsyncio
+
+#: 这个文件里的 `_asyncio` = asyncio 的薄代理:`sleep()` 醒来时给当前任务记一个时刻,好让每一轮循环的用时进
+#: `loop_attempt.elapsed_ms`(S-981;那一列建表起就在,而 144 条循环没有一个调用点传过)。其余属性原样转给 asyncio。
+_asyncio = _TimedAsyncio()
+import datetime as _dt  # noqa: E402
 
 _OUTCOME_INTERVAL_S = 24 * 3600   # daily
 
@@ -3371,6 +3385,62 @@ async def _start_nav_chain_loop():
     print("[NAV-CHAIN] ✅ book continuity check (S-979) scheduled (6-hourly)")
 
 
+async def _read_posture_loop():
+    """读权限姿态的常设检查(`src/data/ops/read_posture.py`,S-983):公开 schema 里没有不开 RLS 的表;匿名实际读得到的对象
+    都在 `/lane` 清单或登记的例外里(库函数 `read_posture`,一次调用)。不一致 ⇒ 这一轮记故障并点名;只读,不改任何权限。
+    每 24 小时一轮。判活:`select at, outcome, reason from loop_attempt where loop_name = '_read_posture_loop' order by at desc limit 3`。"""
+    await _asyncio.sleep(_boot_delay(11280))
+    while True:
+        try:
+            from src.data.ops.read_posture import run_once as _rp_run
+            r = await _rp_run()
+            print(f"[READ-POSTURE] {str(r.get('why'))[:200]}")
+            await _record_loop_attempt("_read_posture_loop", "ok" if r.get("ok") else "error", reason=str(r.get("why"))[:400],
+                                       detail={k: r.get(k) for k in ("n_relations", "n_anon_readable", "n_allowlist", "no_rls",
+                                                                     "readable_not_in_allowlist", "stale_exceptions",
+                                                                     "allowlist_only", "named_reads_7d")},
+                                       writer="src.api.main._read_posture_loop")
+            await _beat("_read_posture_loop", **_beat_of(r), detail={"n_anon_readable": r.get("n_anon_readable")})
+        except Exception as _e:
+            print(f"[READ-POSTURE] ⚠️  pass FAILED: {_e}")
+            await _beat("_read_posture_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+            await _iteration_error("_read_posture_loop", _e)
+        await _asyncio.sleep(24 * 3600)
+
+
+@app.on_event("startup")
+async def _start_read_posture_loop():
+    _asyncio.create_task(_read_posture_loop())
+    print("[READ-POSTURE] ✅ read-posture check (S-983) scheduled (daily)")
+
+
+async def _boot_gate_loop():
+    """重启一次,哪些开机重跑是白跑(`src/api/boot_gate.py`,S-988)—— **只量:不让任何循环少跑一轮。**
+    开机后跑一次:登记的每条循环,上一次成功是否晚于它最近一个该跑的时刻、且跑的是同一份代码。回执里是这次开机「白跑」的名单与秒数。
+    判活:`select at, build, reason, detail from loop_attempt where loop_name = '_boot_gate_loop' order by at desc limit 1`。"""
+    await _asyncio.sleep(_boot_delay(30))
+    try:
+        from src.api.boot_gate import run_once as _bg_run
+        r = await _bg_run()
+        await _record_loop_attempt("_boot_gate_loop", "ok" if r.get("ok") else "error", reason=str(r.get("why"))[:400],
+                                   detail={k: r.get(k) for k in ("mode", "n", "would_skip", "would_run", "saved_s", "codes") if k in r},
+                                   writer="src.api.main._boot_gate_loop")
+        await _beat("_boot_gate_loop", ok=bool(r.get("ok")), error=None if r.get("ok") else str(r.get("why"))[:200],
+                    detail={"would_skip": len(r.get("would_skip") or []), "saved_s": r.get("saved_s")})
+        print(f"[BOOT-GATE] {str(r.get('why'))[:160]}")
+    except Exception as _e:
+        print(f"[BOOT-GATE] ⚠️  pass FAILED: {_e}")
+        await _beat("_boot_gate_loop", ok=False, error=f"{type(_e).__name__}: {str(_e)[:180]}")
+        await _record_loop_attempt("_boot_gate_loop", "error", reason=f"{type(_e).__name__}: {str(_e)[:300]}",
+                                   writer="src.api.main._boot_gate_loop")
+
+
+@app.on_event("startup")
+async def _start_boot_gate_loop():
+    _asyncio.create_task(_boot_gate_loop())
+    print("[BOOT-GATE] ✅ restart-cost measurement (S-988) scheduled (once per boot, record only)")
+
+
 async def _decision_outcomes_loop():
     """决策 → 结果(`src/data/entity/decision_outcomes.py`,11-04):每 6 小时把到期的 7 / 30 / 90 天结果结进 decision_outcomes;只追加。"""
     await _asyncio.sleep(_boot_delay(11400))
@@ -4056,7 +4126,20 @@ async def _start_interpret_loop():
 
 # 心跳只记录,不重试不终止 —— 一个顺手改行为的记录器,下一个人就不敢用。
 from src.api.loop_beat import classify as _classify  # noqa: E402  (S-299)
-from src.api.rpc_diagnostics import _record_loop_attempt  # S-408-2 (A-408-2) per-iteration record
+from src.api.rpc_diagnostics import _record_loop_attempt as _record_loop_attempt_raw  # S-408-2 (A-408-2) per-iteration record
+from src.api.loop_timing import elapsed_ms as _loop_elapsed_ms  # noqa: E402
+
+
+async def _record_attempt_timed(loop_name, outcome, reason=None, *, elapsed_ms=None, detail=None, writer=None):
+    """`rpc_diagnostics._record_loop_attempt`,多一件事:调用点没给 `elapsed_ms` 时,填「这条循环任务上一次从 sleep
+    醒来到现在」(S-981,`loop_timing`)。158 个调用点一个都不用改;量不到就照旧是空。"""
+    if elapsed_ms is None:
+        elapsed_ms = _loop_elapsed_ms()
+    return await _record_loop_attempt_raw(loop_name, outcome, reason, elapsed_ms=elapsed_ms, detail=detail, writer=writer)
+
+
+#: 调用点照旧写 `_record_loop_attempt(...)`。(def 的名字里不带 loop:心跳覆盖的清点按 `async def _…loop…(` 数循环。)
+_record_loop_attempt = _record_attempt_timed
 
 #: S-408-2 follow-up PR 候选 —— 16 个 `_beat()`-using 循环待 wire `_record_loop_attempt`:
 #: _forward_record_loop · _deep_panel_loop · _hyperliquid_loop
@@ -4167,6 +4250,8 @@ async def _beat(name: str, *, ok: bool, error: str | None = None,
 
 
 _TREASURY_INTERVAL_S = 24 * 3600
+#: 这一轮有没轮到的 ⇒ 多久之后接着来(S-979)。已经取过 / 问过的有记号,接着来的那一轮只做剩下的。
+_TREASURY_CATCHUP_S = 600
 
 
 async def _treasury_decisions_loop():
@@ -4178,6 +4263,7 @@ async def _treasury_decisions_loop():
     """
     await _asyncio.sleep(_boot_delay(300))
     while True:
+        _deferred = 0
         try:
             from src.api.store import supabase_rpc, supabase_upsert_table
             from src.data.entity.writer import _cg_headers, run_once
@@ -4202,6 +4288,9 @@ async def _treasury_decisions_loop():
                                      supabase_upsert=_up)
             print(f"[TREASURY] {res['reason'][:160]}")
             _ok = bool(res.get("ok"))
+            # S-979:这一轮的名额用完、还有没轮到的(实体的决策流 / 候选 id 的探测)⇒ 10 分钟后接着来。
+            # 没有这一步,一天一轮 + 每轮 60 个名额 = 每天都是同一批前 60 个,排在后面的永远轮不到。
+            _deferred = int(res.get("n_decisions_deferred") or 0) + int(res.get("n_probes_deferred") or 0)
             await _beat("_treasury_decisions_loop", ok=_ok,
                         error=None if _ok else str(res.get("errors"))[:180])
             # A-408-5: per-iteration record (success / error path).
@@ -4215,7 +4304,9 @@ async def _treasury_decisions_loop():
                 reason=str(res.get("reason") or "")[:400] or None,
                 detail={"ok":      _ok,
                         "errors":  (res.get("errors") or [])[:5],
-                        "reason":  str(res.get("reason") or "")[:200]},
+                        "reason":  str(res.get("reason") or "")[:200],
+                        **{k: res.get(k) for k in ("n_entities_fetched", "n_decisions_skipped", "n_decisions_deferred",
+                                                   "n_probes", "n_probes_skipped", "n_probes_deferred")}},
                 writer="src.api.main._treasury_decisions_loop")
         except Exception as _e:
             print(f"[TREASURY] ⚠️  run failed: {_e}")
@@ -4225,7 +4316,7 @@ async def _treasury_decisions_loop():
                 "_treasury_decisions_loop", "error",
                 reason=f"{type(_e).__name__}: {str(_e)[:300]}",
                 writer="src.api.main._treasury_decisions_loop")
-        await _asyncio.sleep(_TREASURY_INTERVAL_S)
+        await _asyncio.sleep(_TREASURY_CATCHUP_S if _deferred else _TREASURY_INTERVAL_S)
 
 
 #: 面板日线同步的间隔。6 小时 —— 日线一天一根,多跑几轮是为了**一次失败
@@ -4548,7 +4639,7 @@ async def _market_state_loop():
                   f"{('· ' + res.reason) if res.reason else ''}")
             await _beat("_market_state_loop", ok=res.ok, refused=res.refused,
                         error=res.reason or None,
-                        detail={"rows": res.rows, "zscore_pass": res.zscore_pass})
+                        detail=res.loop_detail())
             # A-408-4: per-iteration record (success / refused / error path).
             # `res` is a StoreResult (typed object, not dict): .ok / .refused /
             # .reason / .rows / .zscore_pass. Same shape as `_cg_panel_loop`.
@@ -4556,10 +4647,7 @@ async def _market_state_loop():
                 "_market_state_loop",
                 "ok" if res.ok else "refused" if res.refused else "error",
                 reason=str(res.reason)[:400] if res.reason else None,
-                detail={"ok":           res.ok,
-                        "refused":      res.refused,
-                        "rows":         res.rows,
-                        "zscore_pass":  res.zscore_pass},
+                detail=res.loop_detail(),                # S-1000:每个背景维读到了多少 / 哪个没读到,也在里面
                 writer="src.api.main._market_state_loop")
         except Exception as _e:
             print(f"[MSV] ⚠️  daily recompute failed: {_e}")
@@ -4627,8 +4715,16 @@ async def _frozen_skip(book_id: str, loop_name: str, tag: str, because: str = ""
         return False
     note = because + startup_note(book_id)
     print(f"[{tag}] ⏸ {note[:160]}")
-    await _beat(loop_name, ok=False, refused=True, error=note[:200])
-    await _record_loop_attempt(loop_name, "refused", reason=note[:400], writer=f"src.api.main.{loop_name}")
+
+    async def frozen_note_loop() -> None:
+        # S-984:这两条记录各是一次网络往返。以前九个冻结循环的十八次往返是在启动处理函数里一个个等完的 ——
+        # 排在应用开始接请求之前,库慢的时候开机就慢。判断(上面)是同步的;记录放进任务,启动不等它。
+        # 名字带 _loop:开机探针按名字不起后台任务(S-161),这条记录就是后台任务;它写的正是 `loop_name` 的心跳,
+        # 所以自己不另接心跳。
+        await _beat(loop_name, ok=False, refused=True, error=note[:200])
+        await _record_loop_attempt(loop_name, "refused", reason=note[:400], writer=f"src.api.main.{loop_name}")
+
+    _asyncio.create_task(frozen_note_loop())
     return True
 
 
@@ -5423,14 +5519,19 @@ async def _holder_refresh_loop():
                 await _record_loop_attempt("_holder_refresh_loop", "refused", reason=_why,
                                            writer="src.api.main._holder_refresh_loop")
             else:
-                from src.data.cis.holder_provider import refresh_holder_map
+                from src.data.cis.holder_provider import gate_refused, last_errors, refresh_holder_map
                 m = await refresh_holder_map()
                 print(f"[HOLDER] map refreshed — {len(m)} tokens")
                 _ok = len(m) > 0
-                await _beat("_holder_refresh_loop", ok=_ok, detail={"tokens": len(m)},
-                            error=None if _ok else "0 个代币取到集中度 —— 读不到 ≠ 没有")
-                await _record_loop_attempt("_holder_refresh_loop", "ok" if _ok else "error",
-                                           reason=f"{len(m)} tokens", detail={"tokens": sorted(m)[:20]},
+                # 12-10(S-992):一个都没取到分两种 —— CoinGecko 闸门不让问(当日额度用完 / 熔断中)是按设计拒绝,记 refused;
+                # 真去问了没答上来才是 error。两种情况下上一份 map 都留着(refresh_holder_map 不再用空表盖掉它)。
+                _gate = None if _ok else gate_refused(last_errors)
+                _why = None if _ok else (_gate or ("0 个代币取到集中度 —— 读不到 ≠ 没有:"
+                                                   + "; ".join(f"{k} {v}" for k, v in sorted(last_errors.items())[:3]))[:400])
+                await _beat("_holder_refresh_loop", ok=_ok, refused=bool(_gate), detail={"tokens": len(m)}, error=_why)
+                await _record_loop_attempt("_holder_refresh_loop", "ok" if _ok else ("refused" if _gate else "error"),
+                                           reason=f"{len(m)} tokens" if _ok else _why,
+                                           detail={"tokens": sorted(m)[:20], "not_fetched": sorted(last_errors)[:20]},
                                            writer="src.api.main._holder_refresh_loop")
         except Exception as _e:
             print(f"[HOLDER] ⚠️  refresh failed: {_e}")
@@ -5867,18 +5968,28 @@ except Exception as _mcp_err:
     _MCP_MOUNT_ERROR = f"{type(_mcp_err).__name__}: {str(_mcp_err)[:180]}"
 
 
-@app.on_event("startup")
-async def _mcp_mount_check():
+async def _mcp_mount_loop(delay_s: float) -> None:
     """11-03:/mcp 没挂上(mcp 2.x 改名 FastMCP)从 10 月底一直到 11-03 没人看见 —— agent_call_log 0 行被当成日志管道的问题。
-    开机记一条 loop_attempt(`_mcp_mount`):没挂 = error,简报的「不 ok 的循环」会把它列出来。"""
-    await _asyncio.sleep(_boot_delay(120))
+    开机记一条 loop_attempt(`_mcp_mount`):没挂 = error,简报的「不 ok 的循环」会把它列出来。一次开机记一次,不循环。"""
+    await _asyncio.sleep(delay_s)
     try:
         if _MCP_MOUNT_ERROR:
             await _iteration_result("_mcp_mount", {"ok": False, "why": f"/mcp 没挂上:{_MCP_MOUNT_ERROR}"})
         else:
             await _iteration_result("_mcp_mount", {"ok": True, "why": "/mcp + /mcp-sse 已挂"})
+        await _beat("_mcp_mount_loop", ok=not _MCP_MOUNT_ERROR,
+                    error=(f"/mcp 没挂上:{_MCP_MOUNT_ERROR}" if _MCP_MOUNT_ERROR else None))
     except Exception as _e:  # noqa: BLE001
         print(f"[MCP] mount check record failed: {_e}")
+
+
+@app.on_event("startup")
+async def _start_mcp_mount_loop():
+    """S-984:这一步从 11-03 到 12-09 是在启动处理函数里**直接等** 120 秒。启动处理函数一个接一个跑,
+    应用要等它们全部返回才开始接请求 —— 于是每次开机多等两分钟(每次部署 1 次,preflight 里开机 3 次),
+    排在它后面注册的两个循环也跟着晚两分钟才起。等待挪进任务;开机次序的那个槽仍在这里取,位置不变。
+    守卫:`tests/test_boot_does_not_stampede.py::test_no_startup_handler_waits`。"""
+    _asyncio.create_task(_mcp_mount_loop(_boot_delay(120)))
 
 
 # ── Agent Discovery (A2A v0.3) ────────────────────────────────────────────────
@@ -6326,6 +6437,19 @@ async def beta_core_curve(limit: int = 400):
         return await get_curve(limit=limit)
     except Exception as e:
         return JSONResponse(status_code=503, content={"error": str(e)[:160]})
+
+
+@app.get("/livez")
+@app.get("/api/v1/livez")
+async def livez():
+    """部署切换用的存活探针(S-989):进程能接请求就回 200,**不看数据层**。Railway 等它回 2xx 才把流量切到新进程
+    (`railway.json` 的 `deploy.healthcheckPath`,清单在 `scripts/deploy_paths.py`)。数据层的好坏看下面的 `/health`。
+
+    `build` = 这个进程的构建(与 `loop_attempt.build` 同一个取法):`scripts/deploy_switch.py` 在每次部署时每秒问一次,
+    靠它知道每一次是新进程还是旧进程答的。`/api/v1/livez` 是同一个回答 —— looloomi.ai 由 Cloudflare Pages 提供,
+    只有 /api 等几个前缀转发到这里,不带前缀的 `/livez` 经它问到的是首页。"""
+    from src.api.loop_beat import build_sha
+    return {"ok": True, "build": build_sha()}
 
 
 @app.get("/health")

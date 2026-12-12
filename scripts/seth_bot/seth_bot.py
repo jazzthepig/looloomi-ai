@@ -174,6 +174,27 @@ def preflight(cwd: Path) -> tuple[bool, str]:
     return p.returncode == 0 and "PREFLIGHT PASSED" in out, out
 
 
+def docs_only(paths: list[str]) -> bool:
+    """这批提交的每一个路径都只是状态文档(清单在 scripts/docs_gate.py)⇒ True,走短闸。
+    清单读不到、路径不规整、差任何一个 ⇒ False,走全闸。"""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("docs_gate", ROOT / "scripts" / "docs_gate.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return bool(m.eligible(paths))
+    except Exception:                                                    # noqa: BLE001
+        return False
+
+
+def preflight_docs(cwd: Path) -> tuple[bool, str]:
+    """短闸(Jazz 12-10,S-996):只跑全闸里读状态文档的那几条。约 10 秒。"""
+    p = subprocess.run(["python3", "scripts/docs_gate.py", "--run"], cwd=cwd, capture_output=True, text=True,
+                       timeout=900, env=dict(os.environ))
+    out = p.stdout + p.stderr
+    return p.returncode == 0 and "DOCS GATE PASSED" in out, out
+
+
 def verify_after_deploy(paths: list[str], sha: str) -> dict:
     env = dict(os.environ, WANT_SHA=sha)
     p = subprocess.run(["bash", "scripts/wait_for_deploy.sh"], cwd=ROOT, capture_output=True, text=True,
@@ -333,11 +354,12 @@ def do_commit(job: dict) -> dict:
         code, out = git("rm", "--cached", "--quiet", "--", *untrack)
         if code != 0:
             return {"ok": False, "stage": "untrack", "detail": out}
-    ok, out = preflight(ROOT)
+    short = not untrack and docs_only(paths)
+    ok, out = (preflight_docs if short else preflight)(ROOT)
     if not ok:
         if untrack:
             git("reset", "--quiet", "--", *untrack)
-        return {"ok": False, "stage": "preflight", "detail": failure_digest(out)}
+        return {"ok": False, "stage": "preflight", "detail": failure_digest(out), "gate": "docs" if short else "full"}
     _clear_index_lock()
     code, out = git("add", "--", *paths)
     if code != 0:
@@ -361,7 +383,8 @@ def do_commit(job: dict) -> dict:
     if code != 0:
         return {"ok": False, "stage": "push", "detail": out}
     sha = git("rev-parse", "HEAD")[1].strip()
-    return {"ok": True, "stage": "pushed", "sha": sha, "verify": verify_after_deploy(job.get("verify") or [], sha)}
+    return {"ok": True, "stage": "pushed", "sha": sha, "verify": verify_after_deploy(job.get("verify") or [], sha),
+            "gate": "docs" if short else "full"}
 
 
 def batches(jobs: list[tuple[Path, Optional[dict]]]) -> list[list[tuple[Path, Optional[dict]]]]:
@@ -421,7 +444,9 @@ def do_commit_batch(jobs: list[dict]) -> list[dict]:
         return fail_all("sync", why, live)
     if git("diff", "--cached", "--quiet")[0] != 0:
         return fail_all("index", "索引里已有别人 stage 的东西;执行器不替任何人提交", live)
-    ok, out = preflight(ROOT)
+    # 12-10(S-996):整批只动状态文档 ⇒ 短闸;只要有一个路径不在清单上(或有 untrack)就是全闸。
+    short = all(not jobs[k].get("untrack") for k in live) and docs_only([p for k in live for p in (jobs[k].get("paths") or [])])
+    ok, out = (preflight_docs if short else preflight)(ROOT)
     if not ok:
         return fail_all("preflight", failure_digest(out), live)
     _clear_index_lock()
@@ -464,7 +489,8 @@ def do_commit_batch(jobs: list[dict]) -> list[dict]:
     head = git("rev-parse", "HEAD")[1].strip()
     verify = verify_after_deploy([p for k in ks for p in (jobs[k].get("verify") or [])], head)
     for k, sha in committed:
-        res[k] = {"ok": True, "stage": "pushed", "sha": sha, "pushed_head": head, "batch": len(jobs), "verify": verify}
+        res[k] = {"ok": True, "stage": "pushed", "sha": sha, "pushed_head": head, "batch": len(jobs), "verify": verify,
+                  "gate": "docs" if short else "full"}
     return res
 
 
@@ -505,7 +531,8 @@ def process_batch(items: list[tuple[Path, dict]]) -> None:
         res.update({"id": job["id"], "op": "commit", "finished_at": now()})
         (DONE / f"{job['id']}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
         jf.unlink(missing_ok=True)
-        line = f"{'✓' if res['ok'] else '✗'} {job['id']} commit → {res['stage']} {res.get('sha', '')[:8]} (batch {len(jobs)})"
+        line = (f"{'✓' if res['ok'] else '✗'} {job['id']} commit → {res['stage']} {res.get('sha', '')[:8]} (batch {len(jobs)})"
+                + (" · 短闸" if res.get("gate") == "docs" else ""))
         log(line)
         notify("seth_bot", line)
 
@@ -627,7 +654,8 @@ def process(job_file: Path) -> None:
     DONE.mkdir(parents=True, exist_ok=True)
     (DONE / f"{job['id']}.json").write_text(json.dumps(res, ensure_ascii=False, indent=2), encoding="utf-8")
     job_file.unlink(missing_ok=True)
-    line = f"{'✓' if res['ok'] else '✗'} {job['id']} {job.get('op')} → {res['stage']} {res.get('sha', '')[:8]}"
+    line = (f"{'✓' if res['ok'] else '✗'} {job['id']} {job.get('op')} → {res['stage']} {res.get('sha', '')[:8]}"
+            + (" · 短闸" if res.get("gate") == "docs" else ""))
     log(line)
     notify("seth_bot", line)
 

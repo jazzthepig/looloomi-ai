@@ -192,13 +192,8 @@ def rationale(d: str, exposure: Optional[float], bucket: str, probs: dict, n: in
         parts.append("近 7 天事件:" + "、".join(f"{k} {v}" for k, v in ev.items()) + "。")
     parts.append(f"历史基率({'同状态' if used != 'all' else '无条件'},n = {n}):之后 30 日 BTC 跌超 10% {probs['down']:.0%} / "
                  f"±10% 内 {probs['flat']:.0%} / 涨超 10% {probs['up']:.0%}。")
-    pk = inputs.get("probs_knn")
-    if pk and inputs.get("knn_segments"):
-        parts.append(f"近邻基率({KNN_K} 个最相似的历史交易日、约 {inputs['knn_segments']} 段):{pk['down']:.0%} / {pk['flat']:.0%} / {pk['up']:.0%}。")
-    pf = inputs.get("probs_knn_fused")
-    if pf and inputs.get("knn_fused_segments"):
-        parts.append(f"融合近邻基率(56 维融合状态、按时点 z;{inputs.get('knn_fused_n')} 个最相似的历史日、约 {inputs['knn_fused_segments']} 段):"
-                     f"{pf['down']:.0%} / {pf['flat']:.0%} / {pf['up']:.0%}。")
+    # 12-11(Jazz 定,台账 S-1001 / S-1003 / T-488):近邻基率与融合近邻基率**不再印进贴文**。六年回放里它们在方向上
+    # 没有比上面那句历史基率多说任何可测的东西;印出来等于暗示它有。各臂照旧算、照旧进 inputs 与情景台账,到期照旧记分。
     parts.append("这些命题已写进情景台账,到期公开结算;每种基率各记各的分。")
     if flag:
         parts.append("⚑ " + flag + "(规则不变;偏离只经预注册与编号)。")
@@ -240,6 +235,17 @@ async def _history() -> tuple[dict[str, str], dict[str, float]]:
     return buckets, closes
 
 
+#: 旧近邻臂(K / K7,作者 `seth:exposure-knn`)的尺钉在资金费进表之前的样子:第 11、12 位(funding_mean / funding_disp)恒为 0。
+#: 12-11 Jazz 定资金费进状态向量(G)。这条臂从 11-07 起的前向记录一直在这把尺上,表多了两维不等于它换了尺;
+#: 带资金费的读法在另外两条臂上(`ruler_knn` 的 M / R,它们的记录按 `code_ref` 分段)。
+LEGACY_ZERO_IDX = (11, 12)
+
+
+def legacy_ruler(v: list[float]) -> list[float]:
+    """纯函数。把向量摆回旧近邻臂的尺:资金费两位置 0,其余原样。幂等。"""
+    return [0.0 if i in LEGACY_ZERO_IDX else x for i, x in enumerate(v)]
+
+
 def parse_vec(v) -> list[float]:
     """纯函数。pgvector 经 PostgREST 回来是字符串 "[0.1,0.2,…]",不是列表。
     11-03 → 11-05 近邻臂每天都在这里抛 ValueError(逐字符 float('[')),knn_n = 0,情景台账里的「近邻臂」三天都退回了无条件频率。"""
@@ -261,10 +267,10 @@ async def _vectors() -> dict[str, list[float]]:
     from src.data.style.header import _read_all
     cached, _st = await redis_get_key_status(VEC_KEY)
     if cached and cached.get("vectors"):
-        return cached["vectors"]
+        return {k: legacy_ruler(v) for k, v in cached["vectors"].items()}
     rows = await _read_all("market_state_vectors", {"select": "d,vec", "order": "d.asc"})
     vectors = {str(r["d"])[:10]: parse_vec(r.get("vec")) for r in rows if r.get("vec")}
-    vectors = {k: v for k, v in vectors.items() if v}
+    vectors = {k: legacy_ruler(v) for k, v in vectors.items() if v}
     await redis_set_key(VEC_KEY, {"vectors": vectors}, ttl=20 * 3600)
     return vectors
 
@@ -314,7 +320,9 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     d = (now.date() - dt.timedelta(days=1)).isoformat()
     have = await _read_all(TABLE, {"select": "d,posted_at", "d": f"eq.{d}", "limit": "1"})
     if have:
-        return {"ok": True, "status": "already_done", "why": f"{d} 已有决定"}
+        if have[0].get("posted_at") or not telegram_configured():
+            return {"ok": True, "status": "already_done", "why": f"{d} 已有决定"}
+        return await _post_late(d, now)                                   # S-1004:写了没发出去的那一条,每小时再试
     buckets, closes = await _history()
     today = await _today_state(d)
     if d not in closes:
@@ -397,6 +405,14 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
             inputs["knn_fused_error"] = fr["why"]
     except Exception as e:                                                # noqa: BLE001
         inputs["probs_knn_fused"], inputs["knn_fused_error"] = None, f"{type(e).__name__}: {str(e)[:120]}"
+    rk_subs: list = []
+    try:                                                                  # 12-10(S-1001):三把尺 × 两种期限的前向对照 —— 只记不动;旧近邻臂的 30 天命题原样,贴文一个字不加
+        from src.data.state import ruler_knn as _rk
+        rk = await _rk.daily(d, closes, await _vectors(), k=KNN_K, shrink_k=SHRINK_K, exclude_days=KNN_EXCLUDE_DAYS)
+        inputs["rulers"] = rk
+        rk_subs = _rk.submissions(d, closes[d], rk["arms"])
+    except Exception as e:                                                # noqa: BLE001 —— 对照臂读不到不挡决定
+        inputs["rulers"] = {"error": f"{type(e).__name__}: {str(e)[:120]}"}
     try:                                                                  # 11-13(S-844 / S-848):背景栏 —— 边际流动性 · 减半相位与估值 · 信用;只描述,规则与概率都不读它
         from src.data.execution.dossier_context import context as _ctx
         inputs["context"] = await _ctx(d)
@@ -414,6 +430,17 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
         from src.data.state.fused_knn import AUTHOR as AUTHOR_KNN_FUSED
         sub3 = await submit(scenario_entries(d, closes[d], pf, prefix="F"), AUTHOR_KNN_FUSED, now)
         ids += list(sub3.get("ids") or [])
+    rk_ids: list[str] = []
+    for _author, _entries in rk_subs:                                     # S-1001:对照臂的命题 —— 写不进去不挡决定;id 记在 inputs 里,不进 scenario_ids
+        try:
+            _s = await submit(_entries, _author, now)
+            rk_ids += list(_s.get("ids") or []) if _s.get("ok") else []
+            if not _s.get("ok"):
+                inputs["rulers"].setdefault("submit_problems", {})[_author] = str(_s.get("why"))[:160]
+        except Exception as e:                                            # noqa: BLE001
+            inputs["rulers"].setdefault("submit_problems", {})[_author] = f"{type(e).__name__}: {str(e)[:120]}"
+    if rk_subs:
+        inputs["rulers"]["ids"] = rk_ids
     row = {"d": d, "sleeve": SLEEVE, "rule_exposure": exposure, "mult_arm": MULT_ARM, "mult_m": _f(mult[0].get("m")) if mult else None,
            "inputs": inputs, "bucket": used, "probs": probs, "n_bucket": n, "flag": flag, "rationale": text, "scenario_ids": ids,
            "posted_at": None, "code_ref": CODE_REF}
@@ -423,6 +450,38 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
     w = await supabase_upsert_table(TABLE, [row], on_conflict="d")
     if not w:
         return {"ok": False, "why": f"写 {TABLE} 失败:{(getattr(w, 'why', '') or '')[:200]}"}
-    return {"ok": True, "d": d, "exposure": exposure, "bucket": used, "probs": probs, "n": n, "flag": flag,
-            "scenarios": len(ids), "scenario_why": None if sub.get("ok") else sub.get("why"), "posted": bool(row["posted_at"]),
-            "why": f"{d} 敞口 {exposure} · {used} n={n} · {probs}" + (f" · ⚑ {flag}" if flag else "")}
+    return with_post_status(
+        {"ok": True, "d": d, "exposure": exposure, "bucket": used, "probs": probs, "n": n, "flag": flag,
+         "scenarios": len(ids), "scenario_why": None if sub.get("ok") else sub.get("why"), "posted": bool(row["posted_at"]),
+         "why": f"{d} 敞口 {exposure} · {used} n={n} · {probs}" + (f" · ⚑ {flag}" if flag else "")},
+        configured=telegram_configured(), posted=bool(row["posted_at"]), chat=chat, why=_why)
+
+
+def with_post_status(res: dict, *, configured: bool, posted: bool, chat: str, why: str) -> dict:
+    """纯函数(S-1004)。token 配了而这条决定没发出去 ⇒ 结果不是 ok(决定本身已经写了)。没配 token = 干跑,照旧 ok。"""
+    if not configured or posted:
+        return res
+    reason = "决定已写,没发出去 —— " + (f"群找不到:{why}" if not chat else "发送失败")
+    return {**res, "ok": False, "status": "unposted", "why": reason}
+
+
+async def _post_late(d: str, now: dt.datetime) -> dict[str, Any]:
+    """S-1004:d 那一行写了、`posted_at` 是空的、token 又配着 ⇒ 再找一次群,找到就把同一段文字补发并记下时间。
+    只补**当天这一条**(`run_once` 只看昨天那一行);更早没发的不在这里补。"""
+    from src.api.notify import notify_telegram
+    from src.api.store import supabase_upsert_table
+    from src.data.ops.news_feed import resolve_feed_chat
+    from src.data.style.header import _read_all
+    chat, why = await resolve_feed_chat()
+    if not chat:
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 的决定写了,没发出去 —— 群找不到:{why}"}
+    rows = await _read_all(TABLE, {"select": "*", "d": f"eq.{d}", "limit": "1"})
+    if not rows:
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 那一行读不回来"}
+    row = dict(rows[0])
+    if not await notify_telegram(post_text(row), chat_id=chat, parse_mode="HTML"):
+        return {"ok": False, "status": "unposted", "d": d, "posted": False, "why": f"{d} 的决定写了,发送失败"}
+    row["posted_at"] = now.isoformat()
+    if not await supabase_upsert_table(TABLE, [row], on_conflict="d"):
+        return {"ok": False, "status": "unposted", "d": d, "posted": True, "why": f"{d} 发出去了,但 posted_at 没写回 —— 下一轮会重发一次"}
+    return {"ok": True, "status": "posted_late", "d": d, "posted": True, "why": f"{d} 的决定补发了(→ {why})"}

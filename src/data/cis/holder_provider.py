@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from typing import Optional
 
 from src.data.market.data_layer import (
     CG_API_KEY, _redis_get, _redis_set, get_cg_top_holders,
@@ -32,7 +34,13 @@ from src.data.market.data_layer import (
 logger = logging.getLogger(__name__)
 
 _HOLDER_MAP_KEY = "cis:holder_map"
-_MAP_TTL = 6 * 3600
+#: 12-10(S-992):6 → 18 小时。刷新每 6 小时一轮;TTL 与间隔相等时,一轮失败(或晚到几秒)这张表就过期,
+#: 「留着上一份」无从谈起。18 小时 = 连续两轮失败之内还有数;每行带 `as_of`,读的人看得见它多旧。
+_MAP_TTL = 18 * 3600
+#: 最近一轮每个没取到的代币为什么没取到(符号 → 原因)。循环用它区分「闸门不让问」与「问了没答上来」。
+last_errors: dict[str, str] = {}
+#: CoinGecko 闸门(`market/cg_guard.denied_response`)合成的 503 里带这个词。
+GUARD_MARK = "coingecko_guard"
 
 # Curated symbol → (Moralis chain, contract). EVM ERC-20 first — our DeFi/RWA mid-caps, exactly
 # where 出圈 matters most. Solana SPL (Moralis solana-gateway) is Phase 2. TradFi / native L1s
@@ -88,10 +96,12 @@ def _stage_from(top10_share: float) -> float:
 async def _fetch_one(symbol: str, chain: str, address: str) -> dict | None:
     res = await get_cg_top_holders(address, network=chain, holders=50)
     if not isinstance(res, dict) or res.get("error"):
-        logger.warning(f"[HOLDER] {symbol} top_holders 读不到:{(res or {}).get('error')}")
+        last_errors[symbol] = str((res.get("error") if isinstance(res, dict) else None) or "响应不是字典")[:200]
+        logger.warning(f"[HOLDER] {symbol} top_holders 读不到:{last_errors[symbol]}")
         return None
     conc = _concentration(res.get("holders", []))
     if not conc:
+        last_errors[symbol] = "holders 列表算不出集中度"
         return None
     return {
         "stage": _stage_from(conc["top10_share"]),
@@ -105,9 +115,29 @@ async def _fetch_one(symbol: str, chain: str, address: str) -> dict | None:
     }
 
 
+def merged_map(prev: object, fresh: dict, registry: object) -> Optional[dict]:
+    """纯函数。要写进 Redis 的 map:这一轮取到的,加上上一份里这一轮没取到、且仍在名单上的(各自带着原来的 `as_of`)。
+    这一轮一个都没取到 ⇒ None = **不写**:读不到 ≠ 没有,上一份还在 TTL 内就继续用。"""
+    if not fresh:
+        return None
+    kept = {s: r for s, r in (prev.items() if isinstance(prev, dict) else ()) if s not in fresh and s in registry}
+    return {**kept, **fresh}
+
+
+def gate_refused(errors: dict[str, str]) -> Optional[str]:
+    """纯函数。没取到的每一个都是被 CoinGecko 闸门挡下的(当日额度用完 / 熔断中)⇒ 回一句原因;
+    只要有一个是真去问了没答上来 ⇒ None(那是 error,不是按设计拒绝)。"""
+    if not errors or not all(GUARD_MARK in e for e in errors.values()):
+        return None
+    m = re.search(r'reason\W+([A-Za-z_]+:?[^"}\s]*)', next(iter(errors.values())))
+    return f"CoinGecko 闸门不让问({m.group(1) if m else GUARD_MARK}):{len(errors)} 个代币这一轮都没问,上一份 map 留着"
+
+
 async def refresh_holder_map() -> dict:
     """Background refresh: fetch concentration for every registry token, write the map to Redis
-    and append today's snapshot to history. Gated on the CoinGecko key (T-004)."""
+    and append today's snapshot to history. Gated on the CoinGecko key (T-004).
+    返回这一轮**真取到**的那些;没取到的原因在 `last_errors`。"""
+    last_errors.clear()
     if not CG_API_KEY:
         logger.warning("[HOLDER] COINGECKO_API_KEY not set — skipping holder map")
         return {}
@@ -124,7 +154,14 @@ async def refresh_holder_map() -> dict:
                 logger.warning(f"[HOLDER] {sym} failed: {e}")
 
     await asyncio.gather(*[_go(s, c, a) for s, (c, a) in _TOKEN_REGISTRY.items()])
-    await _redis_set(_HOLDER_MAP_KEY, out, ttl=_MAP_TTL)
+    # 12-10(S-992):这里原来无条件 `_redis_set(map, out)`。12-09 23:56 UTC 当日额度用完,8 个代币全被闸门挡下,
+    # 一张空表盖掉了上一份 —— 之后 6 小时这 8 个名字的 cause_proximity 退回兜底值。现在:一个都没取到就不写;
+    # 取到一部分,没取到的沿用上一份。历史表只记这一轮真取到的。
+    todo = merged_map(await _redis_get(_HOLDER_MAP_KEY) if out else None, out, _TOKEN_REGISTRY)
+    if todo is None:
+        logger.warning(f"[HOLDER] 0/{len(_TOKEN_REGISTRY)} 取到 —— 不覆盖上一份 map(读不到 ≠ 没有)")
+        return out
+    await _redis_set(_HOLDER_MAP_KEY, todo, ttl=_MAP_TTL)
     await _persist_history(out)
     logger.info(f"[HOLDER] refreshed: {len(out)}/{len(_TOKEN_REGISTRY)} tokens "
                 f"({', '.join(sorted(out)) or 'none'})")

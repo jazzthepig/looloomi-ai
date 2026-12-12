@@ -50,6 +50,20 @@ def _redis_get(key: str) -> Optional[str]:
         return None
 
 
+def pipeline_body(key: str, value: str, ttl: int) -> list[list[str]]:
+    """纯函数。Upstash REST `/pipeline` 的请求体:命令的数组,这里只有一条 SET … EX。"""
+    return [["SET", key, value, "EX", str(int(ttl))]]
+
+
+def pipeline_ok(raw: bytes) -> bool:
+    """纯函数。`/pipeline` 的回答是每条命令一个对象;任何一条带 error、或回答不是这个形状 ⇒ 没写成(200 不等于写成了)。"""
+    try:
+        res = json.loads(raw)
+    except ValueError:
+        return False
+    return isinstance(res, list) and bool(res) and all(isinstance(x, dict) and "error" not in x and "result" in x for x in res)
+
+
 def _redis_set(key: str, value: str, ttl: int = _TTL) -> bool:
     """Synchronous Upstash REST SET EX."""
     import os, urllib.request
@@ -58,7 +72,9 @@ def _redis_set(key: str, value: str, ttl: int = _TTL) -> bool:
     if not url or not token:
         return False
     try:
-        payload = json.dumps(["SET", key, value, "EX", str(ttl)]).encode()
+        # 12-10(S-995):/pipeline 收的是「命令的数组」(二维)。这里原来发的是一条命令本身(一维)⇒ Upstash 回 400,
+        # 每个 CIS 周期三次、每四分钟一轮,日志里一直有这行 WARNING,而这份缓存从来没有过数据(读的一侧每次都落到库里那份)。
+        payload = json.dumps(pipeline_body(key, value, ttl)).encode()
         req = urllib.request.Request(
             f"{url}/pipeline",
             data=payload,
@@ -66,8 +82,7 @@ def _redis_set(key: str, value: str, ttl: int = _TTL) -> bool:
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=5) as r:
-            r.read()
-        return True
+            return pipeline_ok(r.read())
     except Exception as e:
         _logger.warning(f"[VectorStore] Redis SET {key} failed: {e}")
         return False

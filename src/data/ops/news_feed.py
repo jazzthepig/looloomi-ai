@@ -446,7 +446,18 @@ async def fetch_items(now: dt.datetime) -> tuple[list[dict], list[str]]:
 
 LAST: dict = {"run": None, "llm_drop": None}      # 进程内最近一轮,`GET /internal/news-feed` 读
 CHAT_KEY = "feed:chat_id"
+#: 群的 chat_id 在 Redis 里放多久。**每次用到都续期**(S-1004):原来只在第一次找到时写一次、30 天后过期,而过期之后
+#: getUpdates 里早就没有这个群的消息了 —— 11-02 建群,12-02 13:10 UTC 起新闻推送与每日决定一条都没发出去,循环照旧记 ok。
+CHAT_TTL_S = 30 * 86400
 DEFAULT_CHAT_TITLE = "Looloomi AI"
+
+
+def unsent_reason(configured: bool, chat: str, chat_why: str, n: int) -> Optional[str]:
+    """纯函数(S-1004)。token 配了、有东西要发、群却找不到 ⇒ 这不是「干跑」,是没发出去 → 原因;否则 None。
+    没配 token 才是干跑:那是选择,不是故障。"""
+    if configured and not chat and n > 0:
+        return f"{n} 条没发出去 —— 群找不到:{chat_why}"
+    return None
 
 
 async def resolve_feed_chat() -> tuple[str, str]:
@@ -459,11 +470,12 @@ async def resolve_feed_chat() -> tuple[str, str]:
         return env, "env"
     cached, _st = await redis_get_key_status(CHAT_KEY)
     if cached and cached.get("id"):
+        await redis_set_key(CHAT_KEY, cached, ttl=CHAT_TTL_S)          # 在用的群不过期(S-1004)
         return str(cached["id"]), f"redis({cached.get('title')})"
     title = os.environ.get("TELEGRAM_FEED_CHAT_TITLE", DEFAULT_CHAT_TITLE)
     found = await telegram_find_chat(title)
     if found:
-        await redis_set_key(CHAT_KEY, found, ttl=30 * 86400)
+        await redis_set_key(CHAT_KEY, found, ttl=CHAT_TTL_S)
         return found["id"], f"getUpdates({found.get('title')}, {found.get('type')})"
     return "", f"没有 TELEGRAM_FEED_CHAT_ID,getUpdates 里也没有叫「{title}」的群(机器人加进群后 24 小时内会出现;或直接填 env)"
 
@@ -522,8 +534,12 @@ async def run_once(now: Optional[dt.datetime] = None) -> dict[str, Any]:
                    "llm_configured": _llm_on(), "llm_last_error": dict(_llm_err), "llm_drop": LAST.get("llm_drop"),
                    "failed_sources": failed}
     llm_bad = bool(cand) and _llm_on() and (_llm_err.get("why") or LAST.get("llm_drop"))   # 配了模型却没用上 ⇒ 降级,原因进 loop_attempt
-    return {"ok": not llm_bad, "new": len(new), "candidates": len(cand), "posted": posted, "dry": not chat, "chat": chat_why,
+    res = {"ok": not llm_bad, "new": len(new), "candidates": len(cand), "posted": posted, "dry": not chat, "chat": chat_why,
             "unpostable": skipped, "llm": _llm_on(), "failed_sources": failed, "by_source": by_source, "eodhd": eodhd,
             **({"status": "degraded", "degraded": True,
                 "reason": f"模型没用上,回落模板:{_llm_err.get('why') or LAST.get('llm_drop')}"} if llm_bad else {}),
             "why": f"新 {len(new)} 条,候选 {len(cand)},发 {posted}" + (f"(干跑:{chat_why})" if not chat else f"(→ {chat_why})")}
+    unsent = unsent_reason(telegram_configured(), chat, chat_why, len(cand))
+    if unsent:                                                            # S-1004:不是 ok —— 循环要把它记成出错
+        res.update({"ok": False, "status": "failed", "reason": unsent, "why": unsent})
+    return res

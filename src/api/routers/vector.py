@@ -36,6 +36,27 @@ def _load_store():
 
 
 
+def _json_safe(obj):
+    """没量到的维度在内存里是 NaN(相似度计算靠它跳过那一维),JSON 里没有 NaN / Infinity ⇒ 出站时写成 null,其余原样。
+    12-10(S-995):原来直接把带 NaN 的向量交给响应,序列化抛 ValueError,`/api/v1/cis/embeddings` 整个回 500。"""
+    if isinstance(obj, float):
+        return obj if obj == obj and obj not in (float("inf"), float("-inf")) else None
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    return obj
+
+
+def _dim_labels(n: int):
+    """前 n 维各叫什么(`embedder.ASSET_DIM_LABELS`);n 超出定义的长度 ⇒ None —— 不拿一份对不上的标签充数。"""
+    try:
+        from src.data.vector.embedder import ASSET_DIM_LABELS
+    except ImportError:
+        from data.vector.embedder import ASSET_DIM_LABELS
+    return list(ASSET_DIM_LABELS[:n]) if 0 <= n <= len(ASSET_DIM_LABELS) else None
+
+
 def _embeddings_read_through():
     """Redis first, then the SYSTEM OF RECORD. Returns (embeddings, meta).
 
@@ -248,7 +269,7 @@ async def get_embeddings(
 ):
     """
     Return raw embedding vectors. Agent / research use.
-    Returns all 84 if symbol omitted, or one specific 18-dim vector.
+    Returns every asset's vector if symbol omitted, or one symbol's; `dims` is the real length (27 for v2 rows).
     """
     load_embeddings, load_meta, embedding_age_seconds = _load_store()
 
@@ -268,21 +289,19 @@ async def get_embeddings(
             raise HTTPException(404, f"Symbol '{sym}' not found")
         return {
             "symbol": sym,
-            "vector": vec,
+            "vector": _json_safe(vec),
             "dims":   len(vec),
-            "dim_labels": [
-                "F/100","M/100","O/100","S/100","A/100","CIS/100",
-                "log_mcap/15","chg_24h_norm","chg_7d_norm","chg_30d_norm",
-                "vol_mcap","funding_rate","oi_mcap_ratio","ath_proximity",
-                "las/100","confidence","asset_class_enc","regime_alignment",
-            ],
+            "dim_labels": _dim_labels(len(vec)),
             "embedding_meta": meta,
         }
 
     return {
         "total": len(embeddings),
-        "dims":  18,
-        "embeddings": embeddings,
+        # 12-10(S-995 补注 1):这里原来写死 18,而库里的向量是 27 维。报真实的长度;长度不齐时如实列出来。
+        "dims":  max((len(v) for v in embeddings.values()), default=0),
+        "dims_seen": sorted({len(v) for v in embeddings.values()}),
+        "dim_labels": _dim_labels(max((len(v) for v in embeddings.values()), default=0)),
+        "embeddings": _json_safe(embeddings),
         "embedding_age_seconds": round(age, 0) if age is not None else None,
         "embedding_meta": meta,
     }

@@ -312,6 +312,11 @@ def app(monkeypatch):
         return None
     monkeypatch.setattr(cp, "_note_view", _no_view)
 
+    async def _never_over(key, limit, window_s):
+        # S-987:节流计数走线上的 Redis(`rate_limit._redis_incr`)—— 配了 Redis 的机器上这些测试每个请求都真的去加一下。
+        return False
+    monkeypatch.setattr(cp, "_over", _never_over)
+
     a = FastAPI()
     a.include_router(cp.router)
     return TestClient(a), f

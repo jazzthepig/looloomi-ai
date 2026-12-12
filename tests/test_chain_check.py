@@ -75,3 +75,35 @@ def test_the_loop_is_scheduled_and_records_what_it_found():
     seg = seg[:seg.index("@app.on_event")]
     assert "_record_loop_attempt" in seg and '"breaks"' in seg and "_beat(" in seg
     assert "_asyncio.create_task(_nav_chain_loop())" in main
+
+
+def test_property_public_integrity_never_turns_an_unread_check_into_a_zero():
+    """**性质**(证据面的「连续性」一段):① 没查成 ⇒ unavailable 且**没有任何计数字段**;② chain_breaks 恰好等于
+    不是隔日记账的行数;隔日记账单列、不计入、也不隐藏;③ 对外文字里没有台账编号、没有结论句、没有买卖词。"""
+    import json
+    rng = random.Random(981)
+    for bad in (None, {}, "x", {"message": "permission denied"}):
+        r = cc.public_integrity(bad, "2026-12-09T12:00:00+00:00")
+        assert r["status"] == "unavailable" and "chain_breaks" not in r and "records" not in r, r
+    for _ in range(300):
+        rows = [_row(i, rng) for i in range(rng.randint(0, 50))]
+        r = cc.public_integrity(rows, "2026-12-09T12:00:00+00:00")
+        n_gap = sum(1 for x in rows if x["kind"] == "day_gap")
+        assert r["status"] == "ok" and r["chain_breaks"] == len(rows) - n_gap
+        assert len(r["multi_day_marks"]) == min(n_gap, cc.MAX_LISTED) and len(r["breaks"]) == min(len(rows) - n_gap, cc.MAX_LISTED)
+        assert all(set(m) == {"record", "key", "d", "prev_d"} for m in r["multi_day_marks"])
+    clean = cc.public_integrity([], "2026-12-09T12:00:00+00:00")
+    assert clean["chain_breaks"] == 0 and clean["records"] == len(cc.CHAIN_TABLES) and clean["checked_from"] == cc.PUBLIC_SINCE
+    text = json.dumps(clean, ensure_ascii=False)
+    import re as _re
+    assert not _re.search(r"\bS-\d{2,4}\b|\bT-\d{2,4}\b", text), "对外文字不带台账 / 卡编号"
+    assert not _re.search(r"(?i)\b(buy|sell|accumulate|avoid|reduce)\b", text)
+    assert "/api/v1/proof/anchors/{d}" in clean["how_to_verify"], "外人自己核的入口"
+
+
+def test_the_proof_surface_carries_the_integrity_section_and_survives_its_failure():
+    src = (ROOT / "src" / "api" / "routers" / "ohlcv.py").read_text(encoding="utf-8")
+    seg = src[src.index("async def proof_books"):src.index("# ── T-074 / S-522")]
+    assert "load_public_integrity()" in seg and '"integrity": integrity' in seg
+    assert seg.index("load_public_integrity()") < seg.index('integrity = {"status": "unavailable"'), "读不到只影响这一段"
+

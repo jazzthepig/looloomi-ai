@@ -632,8 +632,15 @@ async def proof_books():
         execution = {"status": "ok", "rows": public_rows(eq_rows), "how_to_read": HOW_TO_READ_EXEC}
     except Exception as e:  # noqa: BLE001
         execution = {"status": "unavailable", "why": f"{type(e).__name__}: {str(e)[:160]}"}
+    # 12-09:连续性 —— 每本账的每一行都接得上上一行(库函数对全部历史逐行核);读不到只影响这一段,而且写成 unavailable,不写 0
+    try:
+        from src.data.accounting.chain_check import load_public_integrity
+        integrity = await load_public_integrity()
+    except Exception as e:  # noqa: BLE001
+        integrity = {"status": "unavailable", "why": f"{type(e).__name__}: {str(e)[:160]}"}
     body = {"status": "ok", "as_of": asof.date().isoformat(), "allocation_as_of": last_d,
-            "core": CORE, "books": rows, "other_lines": other, "execution": execution, "how_to_read": HOW_TO_READ,
+            "core": CORE, "books": rows, "other_lines": other, "execution": execution, "integrity": integrity,
+            "how_to_read": HOW_TO_READ,
             "note": "Paper records, not live-traded P&L, except the lines marked live under other_lines (the real-money "
                     "account, marked daily and anchored) and the execution section (real fills against the decision "
                     "mid). Every number is labelled with its evidence class; no book is pre-judged here.",

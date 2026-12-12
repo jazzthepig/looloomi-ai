@@ -256,8 +256,12 @@ def t_the_overlap_window_can_reach_the_hole_it_has_to_repair():
             "先确认 `deep_panel_state_detailed()` 现在调的是哪个函数。")
         return seen["days"]
 
+    # S-984:`collect_deep_panel` 每取一个标的停 `_BATCH_PAUSE_S`(对场馆的礼貌)。这里取数是假的,262 个标的 × 3 轮
+    # 却真的等了 25 秒 —— 门自己的逐命令计时点的名。被测的是窗口怎么推,不是停顿;停顿置 0,断言一条不动。
+    orig_pause = dpc._BATCH_PAUSE_S
     try:
         dpc._fetch_one = _stub
+        dpc._BATCH_PAUSE_S = 0.0
         # ⚠️ S-367:断言**性质**,不断言那个 `+2` 的余量。
         #
         # 原来写的是 `== 23`,而这条断言自己的失败信息说的是
@@ -283,6 +287,7 @@ def t_the_overlap_window_can_reach_the_hole_it_has_to_repair():
                f"窗口 {seen.get('days')} —— 用了 min 而不是中位数?")
     finally:
         dpc._fetch_one, _rpcd.rpc_with_detail = orig_fetch, orig_rpc
+        dpc._BATCH_PAUSE_S = orig_pause
 
 
 def main() -> int:

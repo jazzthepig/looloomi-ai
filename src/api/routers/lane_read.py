@@ -18,7 +18,10 @@
 
 ## 切换(三步;做完第三步才算「不能匿名」)
 
-1. Jazz 在 Railway 配 `LANE_READ_TOKENS`,把各自的 token 放进各 lane 的环境(地址改成 `<本服务>/lane`);
+1. Jazz 在 Mac 上跑 `python3 scripts/lane_tokens.py`:生成每个读者的 token、把 Railway 变量 `LANE_READ_TOKENS` 的值放进剪贴板,
+   他贴进 Railway;脚本拿每一把去问线上,全通之后才把入口地址写进 `~/.cometcloud/lane.env`,lane_bot 下一次叫醒时把
+   「地址 + 这条 lane 自己的 token」交给它(12-10,S-990:在这之前这一步没有实现 —— lane_bot 只认 publishable key、三条 lane 共用一把;
+   限流也把带 token 的读者算进匿名的 IP 桶,一天 2,000 次。地址必须是 railway.app 的域名:looloomi.ai 不转发 /lane);
 2. 看 `data_access_log` 一整天:三条 lane 都在这里读、Supabase 的边缘日志里不再有匿名 GET;
 3. 迁移:删掉全部 `to anon` 的只读策略、收回匿名对视图的 SELECT。
 

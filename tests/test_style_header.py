@@ -194,3 +194,61 @@ def test_mcap_backfill_refuses_a_symbol_that_already_belongs_to_another_coin(mon
     out = asyncio.run(h.backfill_mcap([{"symbol": "OM", "coin_id": "olympique-de-marseille-fan-token", "tier_base": "L1"}],
                                       date(2026, 10, 30)))
     assert out["rows"] == 0 and "符号撞车" in out["failed"]["OM"] and "mantra-dao" in out["failed"]["OM"]
+
+
+def test_property_mcap_backfill_asks_only_for_coins_behind_the_last_closed_day(monkeypatch):
+    """**性质** (S-979):库里最新一行 ≥ 昨天的币,这一轮一次 market_chart 都不打;落后的、没有历史的照打。
+    过了零点,昨天还是最新的币全部重新要问一次(判据跟墙上时钟走)。"""
+    import asyncio
+    import random
+    from datetime import date, datetime, timedelta, timezone
+    from src.data.style import header as h
+    from src.data.vector import market_state_writer as msw
+    import src.api.store as store
+    import src.data.market.data_layer as dl
+
+    rng = random.Random(979)
+    for _ in range(40):
+        today = date(2026, 1, 1) + timedelta(days=rng.randint(0, 700))
+        closed = today - timedelta(days=1)
+        members, last = [], {}
+        for i in range(rng.randint(1, 30)):
+            sym = f"S{i}"
+            members.append({"symbol": sym, "coin_id": f"c{i}", "tier_base": rng.choice(["L1", "mid", None])})
+            last[sym] = rng.choice([None, closed.isoformat(), (closed - timedelta(days=rng.randint(1, 9))).isoformat()])
+        asked: list = []
+
+        async def fake_get(table, params):
+            if params.get("coin_id", "").startswith("neq."):
+                return msw.SbRead([], None)
+            sym = params["symbol"][3:]
+            return msw.SbRead([{"d": last[sym]}] if last[sym] else [], None)
+
+        async def chart(coin, a, b, interval=None):
+            asked.append(coin)
+            t0 = int(datetime.combine(today, datetime.min.time(), tzinfo=timezone.utc).timestamp() * 1000)
+            return {"available": True, "prices": [[t0, 1.0]], "market_caps": [[t0, 5.0]], "volumes": [[t0, 2.0]]}
+
+        async def upsert(table, rows, on_conflict=None):
+            for r in rows:
+                last[r["symbol"]] = max(last[r["symbol"]] or "", r["d"])
+            class R: ok = True; why = None
+            return R()
+
+        async def no_sleep(*a, **k):
+            return None
+
+        monkeypatch.setattr(msw, "_sb_get", fake_get)
+        monkeypatch.setattr(dl, "get_cg_market_chart_range", chart)
+        monkeypatch.setattr(store, "supabase_upsert_table", upsert)
+        monkeypatch.setattr(h.asyncio, "sleep", no_sleep)
+        styled = [m for m in members if m["tier_base"] is not None]
+        behind = sorted(m["coin_id"] for m in styled if last[m["symbol"]] != closed.isoformat())
+        out = asyncio.run(h.backfill_mcap(members, today))
+        assert sorted(asked) == behind and out["fresh"] == len(styled) - len(behind) and not out["failed"]
+        asked.clear()
+        out2 = asyncio.run(h.backfill_mcap(members, today))                  # 同一天第二轮:一个都不问
+        assert asked == [] and out2["rows"] == 0 and out2["fresh"] == len(styled)
+        asyncio.run(h.backfill_mcap(members, today + timedelta(days=1)))     # 过了零点:每个有风格的币各问一次
+        assert sorted(asked) == sorted(m["coin_id"] for m in styled)
+

@@ -59,6 +59,13 @@ _logger = logging.getLogger(__name__)
 SCHEMA_VERSION   = 3   # v3 (2026-08-09): pillar dims 0..4 were identically zero in every stored vector; see pillar_of()
 ASSET_DIMS_V1    = 18          # dims [0..17] — the original dense snapshot vector
 ASSET_DIMS_V2    = 27          # + [18..24] deltas(5)+stability(2) + [25..26] risk moments(2)
+#: 每一维叫什么 —— 唯一一份(12-10,S-995 补注 1)。前 18 个是 `/api/v1/cis/embeddings` 一直在用的写法;后 9 个对应上面文档的 [18..26]。
+ASSET_DIM_LABELS = (
+    "F/100", "M/100", "O/100", "S/100", "A/100", "CIS/100", "log_mcap/15", "chg_24h_norm", "chg_7d_norm", "chg_30d_norm",
+    "vol_mcap", "funding_rate", "oi_mcap_ratio", "ath_proximity", "las/100", "confidence", "asset_class_enc", "regime_alignment",
+    "d_F", "d_M", "d_O", "d_S", "d_A", "stability_O", "stability_S", "edge_vol", "edge_p10",
+)
+assert len(ASSET_DIM_LABELS) == ASSET_DIMS_V2, "标签的个数必须等于向量的维数"
 _DELTA_NORM      = 50.0        # a 50-pt pillar swing ⇒ ±1 (pillar moves are usually small)
 _STABILITY_NORM  = 25.0        # trailing std of 25 pillar-pts ⇒ 1.0 (very unstable)
 _STABILITY_MIN_OBS = 3         # < this many window obs ⇒ NaN (I1), never a fabricated 0

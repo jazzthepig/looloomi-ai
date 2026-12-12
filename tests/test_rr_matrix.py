@@ -129,3 +129,95 @@ def test_run_once_reads_the_price_features_it_slices_on(monkeypatch):
     feats = seen["state_daily"]["feature"]
     assert rr.STATE_DIST_200_FEATURE in feats and rr.STATE_VOL_PCT_3Y_FEATURE in feats
     assert any(r["cell"] == "trend_vol=UP_MID" for r in written), sorted({r["cell"] for r in written})
+
+
+# ── S-984:随机组合模拟换了实现(每段不再新建三个 pandas 对象),判据是「和写法最直白的那一版给出同一条净值」 ──
+def _reference_simulate(rets, n_positions, weighting, single_name_cap=0.40, market_caps=None, turnover_days=7, rng=None):
+    """规格版:按名字抽成员、按名字对齐权重 —— 慢,但每一步都能对着 T-069 的文字读。只在测试里用。"""
+    n_cols, n_days = rets.shape[1], len(rets)
+    if n_cols == 0 or n_days == 0:
+        return pd.Series(dtype=float)
+    n_pos = max(1, min(n_positions, n_cols))
+    cuts = list(range(0, n_days, turnover_days))
+    if cuts[-1] != n_days:
+        cuts.append(n_days)
+    parts = []
+    for start, end in zip(cuts[:-1], cuts[1:]):
+        members = rng.choice(rets.columns, size=n_pos, replace=False)
+        if weighting == "equal":
+            w = pd.Series(1.0 / n_pos, index=members)
+        elif weighting == "market_cap":
+            if market_caps is None:
+                w = pd.Series(1.0 / n_pos, index=members)
+            else:
+                mc = pd.Series({m: float(market_caps.get(m, 1.0)) for m in members})
+                w = (mc / mc.sum()).clip(upper=single_name_cap)
+                excess = 1.0 - w.sum()
+                if excess > 0 and not w.empty:
+                    w = w + excess * (1.0 / n_pos)
+            w = pd.Series(1.0 / n_pos, index=members) if w.sum() <= 0 else w / w.sum()
+        else:
+            raise ValueError(f"unknown weighting: {weighting!r}")
+        seg = rets.iloc[start:end].fillna(0.0)
+        parts.append(pd.Series(seg.values @ w.reindex(seg.columns).fillna(0.0).values, index=seg.index))
+    return (1 + pd.concat(parts).sort_index()).cumprod()
+
+
+def _random_panel(rng):
+    n_days, n_cols = int(rng.integers(1, 160)), int(rng.integers(1, 20))
+    x = rng.normal(0.0005, 0.03, (n_days, n_cols))
+    if rng.random() < 0.6:
+        x[rng.random((n_days, n_cols)) < rng.choice([0.01, 0.1, 0.5])] = np.nan
+    if rng.random() < 0.1:
+        x[:, int(rng.integers(0, n_cols))] = np.nan
+    cols = [f"A{i:02d}" for i in range(n_cols)]
+    rets = pd.DataFrame(x, index=pd.date_range("2025-01-01", periods=n_days, freq="D"), columns=cols)
+    weighting = "equal" if rng.random() < 0.5 else "market_cap"
+    caps = None
+    if weighting == "market_cap" and rng.random() < 0.8:
+        caps = pd.Series({c: float(np.exp(rng.normal(20, 2))) for c in cols if rng.random() < 0.85}, dtype=float)
+        if rng.random() < 0.1 and len(caps):
+            caps.iloc[0] = 0.0
+    return (rets, int(rng.integers(1, n_cols + 4)), weighting, float(rng.choice([0.05, 0.2, 0.4, 1.0])), caps,
+            int(rng.choice([1, 3, 7, 14, 30, 500])))
+
+
+def test_property_the_fast_simulation_is_the_reference_simulation():
+    """300 个随机面板(两种加权、有无市值、缺市值的名字、市值为 0、单币上限咬住 / 不咬、整列缺、持仓数超过列数、
+    周期 1 天到比样本还长):同一个种子下,两版净值逐日相差不超过 1e-12,索引相同。
+    不要求逐位相同:规格版自己的最后一位取决于那一段有没有缺口(补 0 复不复制 → 内存对齐),量到的最大差是 1.8e-15。"""
+    rng = np.random.default_rng(984)
+    for case in range(300):
+        rets, n_pos, weighting, cap, caps, td = _random_panel(rng)
+        seed = int(rng.integers(0, 10**9))
+        want = _reference_simulate(rets, n_pos, weighting, cap, caps, td, np.random.default_rng(seed))
+        got = rr.simulate_random_portfolio(rets, n_pos, weighting, cap, caps, td, np.random.default_rng(seed))
+        assert got.index.equals(want.index), case
+        assert np.allclose(got.to_numpy(), want.to_numpy(), rtol=0, atol=1e-12, equal_nan=True), (case, weighting, td)
+
+
+def test_the_random_draws_are_the_same_draws():
+    """换实现不换抽样:同一个种子,基准分布的每一个样本都在 1e-12 以内 —— 已经落库的 p99 与离群判定不因这次改动而变。"""
+    rng = np.random.default_rng(7)
+    rets = pd.DataFrame(rng.normal(0, 0.02, (200, 24)), index=pd.date_range("2026-01-01", periods=200),
+                        columns=[f"A{i:02d}" for i in range(24)])
+    fast = rr.compute_random_baseline(rets, 8, "equal", 0.4, None, 14, n_random=60, seed=8888)
+    keep = rr.simulate_random_portfolio
+    rr.simulate_random_portfolio = _reference_simulate
+    try:
+        ref = rr.compute_random_baseline(rets, 8, "equal", 0.4, None, 14, n_random=60, seed=8888)
+    finally:
+        rr.simulate_random_portfolio = keep
+    assert np.allclose(fast["distribution"], ref["distribution"], rtol=0, atol=1e-12)
+    assert abs(fast["p99"] - ref["p99"]) < 1e-12 and fast["n_valid"] == ref["n_valid"] == 60
+
+
+def test_empty_unknown_and_duplicate_inputs():
+    one = np.random.default_rng(1)
+    assert rr.simulate_random_portfolio(pd.DataFrame(), 3, "equal", rng=one).empty
+    assert rr.simulate_random_portfolio(pd.DataFrame(columns=["A", "B"], dtype=float), 3, "equal", rng=one).empty
+    with pytest.raises(ValueError):
+        rr.simulate_random_portfolio(pd.DataFrame({"A": [0.1, 0.2]}), 1, "by_vibes", rng=one)
+    dup = pd.DataFrame([[0.01, 0.02], [0.0, 0.01]], columns=["A", "A"])
+    with pytest.raises(ValueError, match="重复"):          # 以前:有时抛错,有时两列都按满权重算(权重和 > 1)
+        rr.simulate_random_portfolio(dup, 1, "equal", rng=one)

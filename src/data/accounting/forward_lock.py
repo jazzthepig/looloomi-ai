@@ -133,7 +133,11 @@ def rebase_before_frozen(replay: list[dict], fwd: dict[Any, list[dict]], stored:
             r = replay[i]
             if str(r["d"]) < d1 and r.get(nav) is not None:
                 replay[i] = {**r, nav: round(float(r[nav]) * f, 10)}
-        fwd[k] = [({**r, nav: round(float(r[nav]) * f, 10)} if str(r["d"]) < d1 and r.get(nav) is not None else r) for r in todo]
+        # 12-10(S-991):这个 key 本轮没有前向行要写(全部已冻结)时,不能往 fwd 里放一个空列表 ——
+        # lock_rows 接着对 fwd 的每一项取 todo[0],空列表就是 IndexError,整轮什么都不写。
+        # 每天 00:00 UTC 到昨天的收盘入库之间,截止日刚好追上表里最新的一天,落在这段时间里的那一轮就是这个形状。
+        if todo:
+            fwd[k] = [({**r, nav: round(float(r[nav]) * f, 10)} if str(r["d"]) < d1 and r.get(nav) is not None else r) for r in todo]
     return replay
 
 

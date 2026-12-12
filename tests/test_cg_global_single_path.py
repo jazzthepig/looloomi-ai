@@ -52,6 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tests._segments import Segments                     # noqa: E402
 from src.data.cis import cis_provider                    # noqa: E402
 from src.data.market import data_layer, global_history    # noqa: E402
 
@@ -80,11 +81,12 @@ def _files_hitting_global() -> dict[str, list[int]]:
             except Exception:
                 continue
             lines: list[int] = []
+            segment_of = Segments(text)
             for n in ast.walk(tree):
                 if not (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
                         and n.func.attr in ("get", "post", "request")):
                     continue
-                seg = ast.get_source_segment(text, n) or ""
+                seg = segment_of(n) or ""
                 if _GLOBAL_RE.search(seg):
                     lines.append(n.lineno)
             if lines:

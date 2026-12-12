@@ -361,7 +361,7 @@ async def mark_and_rebalance(dry_run: bool = False, force: bool = False,
     # state 永远是默认值,于是「state 说今天做过」这道门永远不开 —— 每次部署后的重跑都去写
     # 今天已有的那一行,写失败,报 `degraded`。读不到(None)时**不跳过** —— 读不到 ≠ 已经写过。
     if not dry_run and await _row_exists_for(NAV_TABLE, str(today)):
-        return {"status": "skipped", "reason": "already_marked_today",
+        return {"status": "already_marked", "reason": "already_marked_today",   # 今天那行已在 = ok,不是拒绝(S-862)
                 "date": str(today), "nav": state.get("nav")}
     if not state.get("last_mark_date"):
         # state 是空的(从没存过):起点与天数以表为准,而不是「今天」—— 否则 validated 永远到不了。

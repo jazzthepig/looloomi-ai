@@ -10,7 +10,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+import pytest  # noqa: E402
+
 from src.data.ops import news_feed as nf  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_live_model(monkeypatch):
+    """S-987(12-09):这份文件里测模板分支的用例没有关模型 —— 在配了模型地址的机器上,它们会去打真的模型端点,
+    `test_run_once_is_dry_without_channel_and_writes_every_new_item` 因此直接红(走了模型分支,模板断言不成立)。
+    门的结论不能取决于那台机器的环境变量。默认:没配模型;谁碰到 `_chat` 谁红。要测模型分支的用例照旧自己把这两个换成假的。"""
+    from src.data.narrative import llm_narrator as ln
+    monkeypatch.setattr(ln, "configured", lambda: False)
+
+    async def reached_the_model(*a, **k):
+        raise AssertionError("测试打到了真的模型端点 —— 要测模型分支就自己接假的 _chat")
+    monkeypatch.setattr(ln, "_chat", reached_the_model)
 
 
 def test_relevance_matches_whole_words_and_scores_sources():
@@ -105,7 +120,9 @@ def test_run_once_is_dry_without_channel_and_writes_every_new_item(monkeypatch):
     monkeypatch.setattr(store, "redis_get_key_status", rget)
     monkeypatch.setattr(store, "redis_set_key", rset)
     r = asyncio.run(nf.run_once(now))
-    assert r["ok"] and r["dry"] and r["new"] == 2 and r["candidates"] == 1 and r["posted"] == 0 and sent == []
+    # S-1004:token 配着、有候选、群找不到 —— 以前这里断言的是 r["ok"],那正是 12-02 起九天没人知道推送停了的原因。
+    assert not r["ok"] and r["status"] == "failed" and "1 条没发出去" in r["why"]
+    assert r["dry"] and r["new"] == 2 and r["candidates"] == 1 and r["posted"] == 0 and sent == []
     assert {x["id"] for x in up} == {"n1", "n2"} and next(x for x in up if x["id"] == "n1")["hits"] == ["HYPE"]
     assert "STRONG OUTPERFORM" in next(x for x in up if x["id"] == "n1")["post_text"]
     assert r["failed_sources"] == ["SEC"]

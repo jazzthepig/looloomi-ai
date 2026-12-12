@@ -28,11 +28,16 @@ Plus S-167's JSX component name matched inside a docstring, and
 from __future__ import annotations
 
 import ast
+import functools
 import re
 
 
+@functools.lru_cache(maxsize=4096)
 def code_only(src: str) -> str:
-    """Source with comments and docstrings blanked, line numbers preserved."""
+    """Source with comments and docstrings blanked, line numbers preserved.
+
+    纯函数,按源码原文记忆(S-984):门里的守卫对同一份文件反复调它 —— `test_python_version_landmines` 一个测试 6,285 次调用,
+    而被跟踪的文件只有七百多个(每个文件解析八遍,11 秒)。同一份源码只解析一次;结果不变。"""
     try:
         tree = ast.parse(src)
     except SyntaxError:

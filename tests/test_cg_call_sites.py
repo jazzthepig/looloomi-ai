@@ -39,6 +39,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import os
 import re
 import sys
@@ -47,6 +48,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+from tests._segments import Segments  # noqa: E402
 
 # ── 扫描范围 ─────────────────────────────────────────────────────────────────
 
@@ -190,6 +193,7 @@ def scan_file(path: Path) -> list[Site]:
     except Exception:
         return []
     rel = str(path.relative_to(ROOT))
+    segment_of = Segments(text)
 
     # 文件级事实:这个文件自己造了什么 client。
     file_constructs_bare = any(_is_bare_ctor(n) for n in ast.walk(tree))
@@ -239,7 +243,7 @@ def scan_file(path: Path) -> list[Site]:
                     assigns[item.optional_vars.id] = "gated"
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr in ("get", "post", "put", "delete", "request")):
-            seg = ast.get_source_segment(text, node) or ""
+            seg = segment_of(node) or ""
             # `requests.get(url, …)` —— URL 在变量里 ⇒ 调用点看不出厂商,
             # 只能靠「这个文件有 CG 的 base」判断。同步点永远在闸门外。
             is_requests_call = (isinstance(node.func.value, ast.Name)
@@ -278,7 +282,9 @@ def scan_file(path: Path) -> list[Site]:
     return out
 
 
+@functools.lru_cache(maxsize=1)
 def scan_repo() -> dict[str, list[Site]]:
+    """一个进程里只扫一遍:测试之间树不会变(S-984 —— 以前八个测试各扫一遍)。调用方只读,不改返回值。"""
     out: dict[str, list[Site]] = {}
     for dirpath, dirnames, filenames in os.walk(SCAN_ROOT):
         dirnames[:] = [d for d in dirnames
@@ -635,3 +641,32 @@ def test_动态端点的登记没有变成死的():
     assert not missing, (
         "这些文件扫出了动态端点但没登记 —— 登记必须写明端点由谁决定:\n  "
         + "\n  ".join(missing))
+
+
+def test_快的切片和标准库的逐个相等():
+    """`Segments` 必须和 `ast.get_source_segment` 逐个字符相等 —— 它换掉的是速度,不是判据。
+    取样:几个真实文件(含中文行、多行调用)里的每个调用 / 属性 / 常量 / f-string 节点,加一段手写的刁钻源码
+    (多行调用、行内 U+2028、换页符、\\r\\n、文件末尾没有换行)。"""
+    tricky = (
+        "x = f(\n    '中文参数', b,\n)\n"
+        "y = g('a')  # 行尾注释 \u2028 不是换行\n"
+        "z = h(\x0c1)\n"
+        "w = client.get(f\"{CG_BASE}/coins/{cid}/market_chart\",\n               params={'days': 1})\r\n"
+        "v = k()"
+    )
+    texts = [tricky]
+    for rel in ("src/data/market/cg_guard.py", "src/data/market/cg_supply.py",
+                "src/data/channels/cg_channels.py", "src/api/loop_timing.py"):
+        texts.append((ROOT / rel).read_text(encoding="utf-8"))
+    n = 0
+    for text in texts:
+        seg = Segments(text)
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, (ast.Call, ast.Attribute, ast.Constant, ast.JoinedStr)):
+                n += 1
+                assert seg(node) == ast.get_source_segment(text, node), (ast.dump(node)[:80],)
+    assert n > 500, n
+
+
+def test_一个进程里只扫一遍():
+    assert scan_repo() is scan_repo()
