@@ -23,6 +23,11 @@ from src.data.cis import cg_less_fallback as fb
 
 D = pd.Timestamp("2026-11-19")
 REAL_PICKLE = Path("/Volumes/CometCloudAI/cometcloud-local/research/t422/data_2026-11-19.pkl")
+#: 12-12:真实数据那两条每跑一次门就用 publishable key 读生产库 ~110 页(Supabase 边缘日志里「Mac 上的 Python-urllib/3.14」
+#: 就是它 —— 每次 preflight 一轮,读 ohlcv_daily / asset_mcap_daily / coin_supply_daily)。读一次落到本机,之后离线;
+#: 副本一落下,两条测试读的就是同一份、不再随线上的日子长(那条「偶尔不稳」的成因之一是两次读之间线上多了一天)。
+#: 要换新数据:删掉这个目录再跑一次门。
+REAL_CACHE = Path(__file__).resolve().parents[1] / ".test_cache" / "t422_real"
 CRYPTO_SYMS = ["BTC", "ETH", "SOL", "AAVE", "LINK", "UNI"]
 
 
@@ -268,10 +273,19 @@ def _run_apply_if_enabled(assets, data):
 
 # ── 真实数据(2026-11-19):开关关 ⇒ 逐字节相同;开关开 ⇒ 确实接管 ────────────
 
+def _real_ready() -> bool:
+    """有凭证,或者已经落过本机副本。"""
+    return bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY")) or any(REAL_CACHE.glob("*.json"))
+
+
 def _http_get(table: str, qs: str) -> list[dict]:
-    """读库(只读)。翻页带 order= ⇒ 边界不漂;每页最多 1000 行。"""
+    """读库(只读)。翻页带 order= ⇒ 边界不漂;每页最多 1000 行。读过一次就从本机副本读(12-12)。"""
+    import hashlib
     import urllib.request
 
+    cached = REAL_CACHE / f"{table}-{hashlib.sha256(qs.encode()).hexdigest()[:16]}.json"
+    if cached.exists():
+        return json.loads(cached.read_text())
     url = os.environ["SUPABASE_URL"].rstrip("/") + f"/rest/v1/{table}?"
     hdr = {"apikey": os.environ["SUPABASE_KEY"],
            "Authorization": f"Bearer {os.environ['SUPABASE_KEY']}"}
@@ -283,6 +297,8 @@ def _http_get(table: str, qs: str) -> list[dict]:
             page = json.loads(resp.read().decode())
         rows.extend(page)
         if len(page) < 1000:
+            REAL_CACHE.mkdir(parents=True, exist_ok=True)
+            cached.write_text(json.dumps(rows))
             return rows
         off += 1000
 
@@ -346,8 +362,8 @@ def _real_data():
 
 def test_real_data_switch_off_is_byte_identical(monkeypatch):
     """真实 2026-11-19 数据:开关关 ⇒ data 与 score_day 的输出一个字节都不变。"""
-    if not (os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY")):
-        pytest.skip("没有凭证")
+    if not _real_ready():
+        pytest.skip("没有凭证,也没有本机副本")
     monkeypatch.setenv(fb.ENABLE_ENV, "0")          # S-900:没设 ≠ 关
     assets, data, raw, sym2cg = _real_data()
     before = copy.deepcopy(data)
@@ -361,8 +377,8 @@ def test_real_data_switch_off_is_byte_identical(monkeypatch):
 
 def test_real_data_switch_on_actually_takes_over(monkeypatch):
     """同一份真实数据:开关开 + CG 那条路模拟取不到 ⇒ 兜底真的接管(不是装饰品)。"""
-    if not (os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY")):
-        pytest.skip("没有凭证")
+    if not _real_ready():
+        pytest.skip("没有凭证,也没有本机副本")
     assets, data, raw, sym2cg = _real_data()
     rows_before = _rows(assets, data)
     monkeypatch.setenv(fb.ENABLE_ENV, "1")

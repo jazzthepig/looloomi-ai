@@ -136,3 +136,6 @@ _data/research/
 /docs/strategy_sources/sidecars/
 # ⓪ 台(scripts/zero_desk.py)的草稿与审计 —— 只在 Jazz 的 Mac 上
 .zero_desk/
+
+# 测试读生产库的本机副本(tests/test_cis_cg_less_fallback.py,12-12)—— 只在跑门的那台 Mac 上
+.test_cache/
