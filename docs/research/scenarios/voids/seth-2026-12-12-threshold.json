@@ -1,0 +1,16 @@
+{
+  "voided_by": "seth",
+  "note": "2026-12-12 Seth 写(台账 S-1007 ⑥ 补)。命题文字是「仍不少于 649」(≥ 649),登记的 op 却是 gt 649(> 649):到期观测正好是 649,文字成立、登记判不成立 —— 登记与命题对不上,按哪边结都不对。",
+  "voids": [
+    {
+      "id": "T-243-3",
+      "reason": "defective_threshold",
+      "evidence": "statement「kind='coin' 的合约数仍不少于 649」vs 登记 op = gt、lo = 649;select count(*) from perp_bv_pairs where kind = 'coin' → 649(2026-12-12;按 classified_at / seen_at 到 12-05 也是 649)"
+    },
+    {
+      "id": "T-246-3",
+      "reason": "defective_threshold",
+      "evidence": "statement「kind='coin' 的合约数仍不少于 649」vs 登记 op = gt、lo = 649;select count(*) from perp_bv_pairs where kind = 'coin' → 649(2026-12-12;按 classified_at / seen_at 到 12-05 也是 649)"
+    }
+  ]
+}

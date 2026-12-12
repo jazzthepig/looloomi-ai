@@ -1,0 +1,46 @@
+{
+  "settled_by": "seth",
+  "note": "Seth 2026-12-12:到期人工命题里能直接从库里点时读出来的 8 条(第一份结算文件)。跳过 T-243-1:tbqv 非空的行 recorded_at 最早 10-25、与作者 11-03 的实测「全空」对不上,写入时刻不能当点时证据 —— 量不准就不交。",
+  "settlements": [
+    {
+      "id": "paper:no_ticket_dec",
+      "observed": 0,
+      "evidence": "select count(*) from r_tickets_paper where created_at < '2026-12-06' → 0 (读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "t244-p2",
+      "observed": 0,
+      "evidence": "select count(*) from r_tickets_paper where signal_d >= '2026-11-05' and created_at < '2026-12-06' → 0 (读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "t238-p3",
+      "observed": 0,
+      "evidence": "select count(*) from r_tickets_paper where symbol in ('BTC','ETH','LTC') and created_at < '2026-12-06' → 0(表里到 12-05 一张票都没有)(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "t238-p1",
+      "observed": 32,
+      "evidence": "select count(*) from ohlcv_daily where source = 'binance_um_hist' and symbol = 'BTC' and recorded_at < '2026-12-06' → 32(今天也是 32)(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "t238-p2",
+      "observed": 0,
+      "evidence": "select count(*) from ohlcv_daily where source = 'binance_um_hist' and symbol = 'BTC' and trade_date = '2026-10-28' and recorded_at < '2026-12-06' → 0(今天也是 0)(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "T-246-4",
+      "observed": 262,
+      "evidence": "select count(distinct symbol) from ohlcv_daily where source = 'binance_hist' and recorded_at < '2026-12-06' → 262(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "T-232-4",
+      "observed": 15,
+      "evidence": "BTC binance_hist 收盘对 200 日简单均线(含当日,窗口满 200 根):2026-10-29 → 11-26 之间收盘 < 均线的日子 = 15 天。SQL:avg(close) over (order by trade_date rows between 199 preceding and current row)(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    },
+    {
+      "id": "T-287-4",
+      "observed": 1,
+      "evidence": "select … from events where kind = 'delisting' and ts in [2026-11-07, 2026-12-09):5 条,其中 Binance 整币下架公告 1 条(12-08「Binance Will Delist GLMR, GNS, HEI, MOVR on 2026-12-22」);另 4 条是 Upbit、现货交易对移除、杠杆借贷下架,不算整币(读于 2026-12-12 10:3x UTC,Supabase SQL;点时口径 = 只数到期日前已写下的行)"
+    }
+  ]
+}
