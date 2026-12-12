@@ -159,6 +159,9 @@ def validate(e: dict, today: dt.date) -> list[str]:
         why.append(f"op 要是 {OPS}")
     elif op == "between" and (lo is None or hi is None or lo > hi):
         why.append("between 要 lo ≤ hi")
+    elif op == "between" and str(e.get("variable")) == "manual" and lo == 0 and hi == 1:
+        # 12-12(台账 S-1007 ⑥):26 条人工是非题登记成 between 0 1 —— observed 是 0 还是 1 都「成立」,不管发生什么都记命中。
+        why.append("人工命题的 between 0 1 对 0 / 1 的观测永远成立 —— 是非题写 between 1 1;真是 0–1 之间的量就把端点收窄")
     elif op == "gt" and lo is None:
         why.append("gt 要 lo")
     elif op == "lt" and hi is None:

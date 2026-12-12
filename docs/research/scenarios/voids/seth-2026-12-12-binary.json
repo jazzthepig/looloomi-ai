@@ -1,0 +1,136 @@
+{
+  "voided_by": "seth",
+  "note": "2026-12-12 Seth 写(台账 S-1007 ⑥)。是非题的正确登记是 between 1 1(例如 T-269-6 / T-269-7)。这 26 条不管发生什么都会记成命中 —— 进校准就是 26 个白送的样本。还没到期的(15 条)作者可以用新 id 按 between 1 1 重新登记,登记时刻就是今天;不改写旧条目、不补登记。",
+  "voids": [
+    {
+      "id": "T-270-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-270-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-270-5",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-461-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-461-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v2-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v2-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v2-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v3-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v3-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-238-v3-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-283-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-283-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-295-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-365-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-365-4",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-5",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-6",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "T-477-7",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "t238-r2-1",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "t238-r2-2",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "t238-r2-3",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    },
+    {
+      "id": "t238-r2-4",
+      "reason": "defective_threshold",
+      "evidence": "登记的是是非题(成立 = 1、不成立 = 0),区间却写成 op = between、lo = 0、hi = 1;scenario_ledger.holds 在 observed = 0 和 1 时都返回成立 ⇒ 无论结果如何都记一次命中,Brier 只取决于登记时的概率。SQL:select id from scenario_ledger where op = 'between' and lo = 0 and hi = 1 → 26 条,全是是非题,0 条已结(2026-12-12 UTC)。"
+    }
+  ]
+}

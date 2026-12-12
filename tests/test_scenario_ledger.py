@@ -39,6 +39,10 @@ def test_validate_requires_an_ex_ante_machine_checkable_proposition():
     assert any("prob" in w for w in sl.validate({**_e(prob=1.2), "author": "x"}, TODAY))
     assert any("认不出" in w for w in sl.validate({**_e(variable="price:BTC"), "author": "x"}, TODAY))
     assert sl.validate({**_e(variable="manual", op="gt", lo=0), "author": "x"}, TODAY) == []
+    # 12-12(S-1007 ⑥):人工是非题写成 between 0 1 ⇒ observed 是 0 还是 1 都成立。登记时就拒;是非题写 between 1 1
+    assert any("between 1 1" in w for w in sl.validate({**_e(variable="manual", op="between", lo=0, hi=1), "author": "x"}, TODAY))
+    assert sl.validate({**_e(variable="manual", op="between", lo=1, hi=1), "author": "x"}, TODAY) == []
+    assert sl.holds("between", 0, 1, 0.0) and sl.holds("between", 0, 1, 1.0), "这正是要拒的原因"
     assert any("id" in w for w in sl.validate({**_e(id="bad id!"), "author": "x"}, TODAY))
 
 
