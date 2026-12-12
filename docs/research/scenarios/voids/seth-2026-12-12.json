@@ -1,0 +1,16 @@
+{
+  "voided_by": "seth",
+  "note": "2026-12-12 Seth 写。两条命题的变量在登记时就不存在,机器永远结不了(到期 4 天没结,system_health 的「机器到期未结」里就是它们);入库前用 SQL 核过:state_daily 里 feature = funding_btc_30d 0 行,相近的是 funding_7d_ann / funding_7d_ann_binance。不改写成别的变量 —— 那等于事后换题。",
+  "voids": [
+    {
+      "id": "T-301-3",
+      "reason": "not_machine_checkable",
+      "evidence": "variable = state:funding_btc_30d;select count(*) from state_daily where feature = 'funding_btc_30d' → 0(2026-12-12)"
+    },
+    {
+      "id": "T-295-4",
+      "reason": "not_machine_checkable",
+      "evidence": "variable = state:funding_btc_30d;select count(*) from state_daily where feature = 'funding_btc_30d' → 0(2026-12-12)"
+    }
+  ]
+}
