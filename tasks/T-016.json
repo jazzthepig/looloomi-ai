@@ -2,8 +2,7 @@
   "id": "T-016",
   "title": "实盘执行器(只算不发两天 → 3,000U 真跑)",
   "owner": "seth",
-  "status": "blocked",
-  "blocked_by": "T-015",
+  "status": "done",
   "source": "TRADE_PATH",
   "allowed_paths": [
     "src/",
@@ -17,5 +16,10 @@
   },
   "prior_value": "0",
   "created": "2026-09-24",
-  "verified": null
+  "verified": {
+    "by": "seth",
+    "value": "执行器真钱在跑:execution_intents 5 行(t25_legs_live 3、host_dry 2,2026-10-30 → 11-20);主机心跳 12-12 mode live、t25_mode live、short_mode live、代码 069a590b;真钱记录 11-30 起(Jazz 12-07 定)。只算不发两天 → 真跑这一步早已走完,卡一直挂在 blocked 上。",
+    "at": "2026-12-12T18:00:00Z"
+  },
+  "notes": "**Seth 2026-12-12 18:00 UTC:**看板清点(12-12):卡上的验收 SQL `select count(*) from execution_intents` = 5,其中 3 行是真钱意图;主机 12-12 心跳全部 live。**结卡。**之后的真钱事项归 T-370(空票)与 T-430 / T-431(账户里不属于系统的仓位)。"
 }

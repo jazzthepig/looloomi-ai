@@ -1,7 +1,7 @@
 {
   "id": "T-221",
   "owner": "seth",
-  "status": "open",
+  "status": "done",
   "created": "2026-11-02",
   "title": "强平地图的数据管:东京主机记的头部账户持仓(T-130,每 15 分钟)送进库 + 按价格冲击算被迫卖出 / 深度",
   "source": "Jazz 11-02「利用 AI 做情景分析和模拟」;链上透明是我们有、对冲基金没有的东西。§Seth-1102a。",
@@ -21,6 +21,10 @@
     "expect": "表每小时有行;地图每天一行;lane-a 下一张卡可以在它上面做回放。"
   },
   "prior_value": "主机 10 月起每 15 分钟记 200 个头部账户持仓,只在主机硬盘上,没有消费者。",
-  "notes": "",
-  "verified": null
+  "notes": "**Seth 2026-12-12 18:00 UTC:**看板清点(12-12):① 主机按小时送(地址不落明文)② 每天的冲击 ÷ 深度读数进了 ③ 的决定 ③ 调度者 = 主机每小时一次、判活 = hl_liq_map_hourly 最新一小时、第一行 11-02。**结卡。**",
+  "verified": {
+    "by": "seth",
+    "value": "强平地图的数据管在跑:hl_liq_map_hourly 21,242 行,2026-11-02 09:00 → 12-12 16:00 每小时一批(主机 liqmap 回报经 /internal/executor/report);③ 的决定读它(exposure_decision._liq_shock 读 liq_map.latest_view:跌 5% 被迫卖出 ÷ 买盘深度、涨 15% 被迫买入 ÷ 卖盘深度)。",
+    "at": "2026-12-12T18:00:00Z"
+  }
 }
