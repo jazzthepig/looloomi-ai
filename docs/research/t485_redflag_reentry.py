@@ -630,7 +630,9 @@ def analyse(asset: str, closes: dict, ctx: dict, weekly: dict, mvrv: dict, sourc
             ps, pe = prev["start"], (prev["end"] or data_end)
             first_state = None
             for d in dates:
-                if d <= pe or d > sd:
+                if d <= pe:
+                    continue
+                if d > sd:
                     break
                 m2 = ma200.get(d)
                 if m2 is not None and closes[d] / m2 - 1.0 <= SEG_DIST:
@@ -982,7 +984,7 @@ def write_report(res: dict) -> None:
              f"**{'成立' if j['J1']['verdict'] else '不成立'}**"
              f"(**已关段** {j['J1']['n_complete_segments']} / 全部 {j['J1']['n_segments_total']} 段;"
              f"**365 天已到期、真正进中位的段数 n={j['J1']['n_in_median']}**"
-             f"—— 已关段 ≠ 已到期:未到期的段不进货���中位,回撤中位同样只取已到期的 {j['J1']['n_in_median']} 段)")
+             f"—— 已关段 ≠ 已到期:未到期的段不进中位,回撤中位同样只取已到期的 {j['J1']['n_in_median']} 段)")
     _h180 = []
     for _s in res["assets"][0]["segments"]:
         _c = _s.get("control") or {}
