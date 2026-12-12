@@ -17,6 +17,8 @@ python3 scripts/acceptance_check.py
 
 **第二层 · 要 Supabase 只读(系统自己的记录说不说真话):**
 
+**一次调用(12-11 起):** `select public.system_health();` —— 一份 jsonb:每条循环最近一次的结果(非 ok 的带原因)、三个价源最后一天与那天的标的数、产品记录的最新日期、前向结算(到期未结的人工 / 机器命题、7 天内结算条数、资产流预测的结算)、推送、从没有值的列、读库入口 24 小时的读。只给服务端(匿名与登录用户都调不了),Supabase MCP 可以直接调。下面三条 SQL 是它的拆开版,留着对照。
+
 ```sql
 -- 每条循环最近一次的结果:ok / refused / error 各是谁、为什么
 with last as (select distinct on (loop_name) loop_name, outcome, at, left(coalesce(reason,''),160) reason
