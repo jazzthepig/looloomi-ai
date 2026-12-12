@@ -11,7 +11,7 @@
 python3 scripts/acceptance_check.py
 ```
 
-13 项,每项给量到的数;读不到的记 FAIL,不记通过。它只说明**公开面是通的**:线上在答且两条入口同一个构建、正式分是最近的日线、
+14 项,每项给量到的数;读不到的记 FAIL,不记通过。它只说明**公开面是通的**:线上在答且两条入口同一个构建、正式分是最近的日线、
 信号用语只有五档、前向记录的锚在走、NAV 链没有断点、资产向量与状态向量的形状与声明一致、读库入口不认匿名。
 判断是纯函数(`tests/test_acceptance_check.py`:每坏一处,正好是管那一处的那一项 FAIL)。
 
@@ -75,7 +75,7 @@ where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by
 |---|---|---|
 | ③ 每日贴文与新闻推送 12-02 起没发出去(S-1004) | **已恢复**:12-11 群认回来,12:56 UTC 补发了 12-10 的决定,13:07 新闻推送恢复;找群失败现在记 error 并写明看到了什么 | — |
 | 12-02 → 12-09 没发的八条决定 | 不补发,除非 Jazz 定 | Jazz |
-| 匿名读还开着 | lane 已走自己的 token(lane-a 685 次读、全部 200)。「Mac 上两个非 lane 进程」**认出来了:是我们自己的门**(台账 S-1007 ④)—— 两条真实数据测试读三张表、一条路由守卫让 `/internal/` 处理函数读库,只在每次 preflight 时出现。前者已改成读一次落本机副本;后者的结论依赖读库,关匿名读之前要给门一把自己的读 token 或改测法。关本身是安全改动,等 Jazz 点头 | Seth;关 = Jazz |
+| 匿名读库 | **已关**(12-12 17:2x UTC,Jazz 定;台账 S-1008):策略、表 / 视图 / 物化视图权限、函数执行权全部收回。验:`select public.system_health()->'anon_exposure'` 应当 0 / 0 / 0;`set local role anon; select 1 from ohlcv_daily` 应当 permission denied;`read_posture` 循环每天对一次 | — |
 | 状态向量:12-11 那行稳定币与未平仓两维是空的(12-12 验收第一层唯一的 FAIL)| 成因:循环开机后跑一次、之后隔 24 小时,那一轮早于两个源落库。修复:最后一天的源没到就先不写那天、1 小时后再算(`trailing_gaps`);部署后重算即补上 | Seth |
 | 状态向量:资金费两维 12-11 起进表(Jazz 定);`stability_OS` 仍按住(没有源) | 最新一行 21 维;资金费离散的 z 最大 13.84,表里**没截尾**;历史行在两轮重算之间只在未平仓那一维的末位上变(5 位小数的指纹不变,台账 S-1000 补注 8) | Seth |
 | 日内 regime 两个出处不一致,每周期一条 ERROR | 已提给引擎一侧(SYNC §Seth-1210c) | Minimax |
@@ -88,6 +88,7 @@ where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by
 | **18 个从来没有过值的列**(12-12 起实查:统计只挑候选,每列再 `exists` 查一次 —— 之前只看 pg_stats,统计过期时把已经有值的列也算进去,例如资产流预测已结算 35 行的 x30) | 逐列分好了:**按设计为空 3**(`hl_book_daily.jev_error` 只在出错时写 —— 空 = 没出过错;`entities.lead_score` 维度未定义,写者显式记「未测」;`conviction_verdicts_daily.season` 等 Minimax 第二阶段)· **写者传了空 4**(`asset_embeddings_history.vec`、`decision_pods_daily.cycle`、`execution_quality_daily.mean_opportunity_bps`、`rr_matrix_daily.turnover` —— 换手要持仓历史,调用点没传)· **源不给 / 已停 2**(`sharpe_mindshare_snap.delta7d` 源不给这个字段、Sharpe 12-09 已停;`trending_log.twitter_followers`)· **归引擎一侧 3**(`trade_results.data_tier`、`signal_journal` 两列)· **旧结构 6**(`treasury_entities` 五列:写者只带 id / 名字,国家与代码在当日快照表里;`nav_exceptions.symbol` 只在单币例外时写,73 行都是整本的例外)。没有一列是「该有、断了」 | Seth;删列等 Jazz |
 | ① 每天往 `nav_exceptions` 记一条「场馆取不到、沿用挂牌」(12-03 起每天一条,共 87 条) | 是假的:一小时内取到的挂牌被标成和「取不到」同一个词。已修:那种叫 `cache`,只有真取不到才记 | — |
 | 人工命题到期未结 100 条 | 12-12 清点:**26 条是非题登记成 between 0 1,不管发生什么都记命中**(0 条已结,进校准前拦下)—— 全部作废,登记时从此拒绝;2 条文字「不少于 649」登记成 > 649,作废;Seth 交了第一份结算(8 条,只交库里点时读出的观测值 + SQL)。12-12 10:39 入账(第一次跑通结算 + 作废两条路):8 条结了(6 中 2 不中)、28 行作废标记 ⇒ **到期未结 79**;其余由三条 lane 的交叉复核每轮各结 ≤ 10 条 | lane |
+| 公开记录能不能**不经我们**核 | 能:`/chain` 在访问者自己的浏览器里逐天取原样字节、重算 SHA-256(12-12 实测 65 / 65 天对上);第一层第 14 项对最新一天做同一件事;时间对比特币核用 `ots verify` | — |
 | 资产流预测到期不结算(S-1005) | 修复已上线 `3e11a620`:整行写回、写不进去记 error | — |
 | `_ai_briefing_loop` refused | 模型输出不合规时退回模板 —— 是设计 | — |
 | 9 条冻结账 refused | 2026-10-20 冻结,历史保留 —— 是设计 | — |

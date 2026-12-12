@@ -42,7 +42,23 @@ def fetch() -> dict:
             out[name] = {"status": e.code, "json": None}
         except Exception as e:                                           # noqa: BLE001 —— 读不到要记下来,不是跳过
             out[name] = {"status": 0, "json": None, "error": f"{type(e).__name__}: {str(e)[:120]}"}
+    out["anchor_bytes"] = _anchor_bytes(out)
     return out
+
+
+def _anchor_bytes(out: dict) -> dict:
+    """12-12:最新一天锚的**原样字节**(/canonical)自己重算 SHA-256 —— 和 /chain 在浏览器里做的是同一件事。"""
+    import hashlib
+    anc = ((out.get("anchors") or {}).get("json") or {}).get("anchors") or []
+    last = max((x for x in anc if isinstance(x, dict) and x.get("d") and x.get("digest")), key=lambda x: str(x["d"]), default=None)
+    if not last:
+        return {"status": 0, "d": None}
+    try:
+        req = urllib.request.Request(f"{EDGE}/api/v1/proof/anchors/{str(last['d'])[:10]}/canonical", headers={"User-Agent": "acceptance-check"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return {"status": r.status, "d": str(last["d"])[:10], "digest": last["digest"], "sha256": hashlib.sha256(r.read()).hexdigest()}
+    except Exception as e:                                               # noqa: BLE001
+        return {"status": getattr(e, "code", 0), "d": str(last["d"])[:10], "error": f"{type(e).__name__}: {str(e)[:120]}"}
 
 
 def _signal_values(node, found: list) -> list:
@@ -95,6 +111,10 @@ def evaluate(p: dict, today: dt.date) -> list[dict]:
     last = max((str(x.get("d"))[:10] for x in anc if isinstance(x, dict) and x.get("d")), default=None)
     aage = _age(last, today)
     add("前向记录的锚在走", len(anc) >= 60 and aage is not None and 1 <= aage <= 3, {"count": len(anc), "latest": last}, "≥ 60 个,最新 = 今天 − 2(容 ±1)")
+    ab = p.get("anchor_bytes") or {}
+    add("最新一天锚的字节自己重算对得上摘要", ab.get("status") == 200 and bool(ab.get("sha256")) and ab.get("sha256") == ab.get("digest"),
+        {"d": ab.get("d"), "match": ab.get("sha256") == ab.get("digest") if ab.get("sha256") else None},
+        "sha256(/api/v1/proof/anchors/{d}/canonical) = digest(/chain 在浏览器里逐天做同一件事)")
     b = body("books")
     integ = (b or {}).get("integrity") or {}
     add("NAV 链没有断点", b is not None and integ.get("chain_breaks") == 0 and (integ.get("records") or 0) > 0,

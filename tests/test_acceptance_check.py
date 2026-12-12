@@ -31,6 +31,7 @@ def _good() -> dict:
         "embeddings": ok({"dims": 27, "dim_labels": ["x"] * 27}),
         "market_state": ok({"data": [{"d": "2026-12-09", "vec_full": vec}]}),
         "lane_anon": {"status": 401, "json": None},
+        "anchor_bytes": {"status": 200, "d": "2026-12-09", "digest": "ab" * 32, "sha256": "ab" * 32},
     }
 
 
@@ -40,7 +41,7 @@ def _failed(p: dict) -> list[str]:
 
 def test_good_payloads_pass_every_check():
     res = A.evaluate(_good(), TODAY)
-    assert len(res) == 13 and all(r["ok"] for r in res), [r for r in res if not r["ok"]]
+    assert len(res) == 14 and all(r["ok"] for r in res), [r for r in res if not r["ok"]]
 
 
 def _set(p, path, value):
@@ -74,7 +75,7 @@ def test_each_corruption_fails_exactly_its_own_check(path, value, name):
 def test_what_cannot_be_read_is_a_fail_not_a_pass():
     p = {k: {"status": 0, "json": None, "error": "timeout"} for k in _good()}
     res = A.evaluate(p, TODAY)
-    assert len(res) == 13 and not any(r["ok"] for r in res)
+    assert len(res) == 14 and not any(r["ok"] for r in res)
 
 
 def test_a_newly_empty_dim_and_a_suddenly_filled_held_dim_are_both_caught():
@@ -84,3 +85,11 @@ def test_a_newly_empty_dim_and_a_suddenly_filled_held_dim_are_both_caught():
         for i, v in change.items():
             vec[i] = v
         assert _failed(p) == ["状态向量:空的正好是声明过的那几维"]
+
+
+def test_anchor_bytes_that_do_not_hash_to_the_digest_fail():
+    p = _good()
+    p["anchor_bytes"] = {**p["anchor_bytes"], "sha256": "cd" * 32}
+    assert _failed(p) == ["最新一天锚的字节自己重算对得上摘要"]
+    p["anchor_bytes"] = {"status": 0, "d": None}
+    assert _failed(p) == ["最新一天锚的字节自己重算对得上摘要"], "读不到 ≠ 通过"
