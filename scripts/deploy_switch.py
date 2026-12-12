@@ -112,6 +112,10 @@ def summarize(rows: Iterable[Row], want: str) -> dict:
             "first_new_at": round(new[0], 3) if new else None,
             "last_old_at": round(old[-1], 3) if old else None,
             "both_s": round(max(0.0, old[-1] - new[0]), 3) if new and old else 0.0,
+            # 12-12:20 次切换里 5 次 direct 有一问超时,其中 3 次发生在新构建第一次回答之前 40 – 190 秒(旧构建照常在答)——
+            # 与切换无关,是那一问自己慢(> TIMEOUT_S)。分开数,别把它记在部署头上。
+            # 「切换之前」= 它之后旧构建还答过、而新构建还没答过;落在最后一次旧回答与第一次新回答之间的,正是切换本身。
+            "failed_before_switch": sum(1 for t, _, s, _, _ in failed if old and t < old[-1] and (not new or t < new[0])),
         }
         out["failed"] += len(failed)
     return out
@@ -123,10 +127,13 @@ def one_line(s: dict) -> str:
         return f"· 切换:这段采样里没有换构建({s.get('n', 0)} 次采样)"
     parts = []
     for name, t in s["targets"].items():
+        pre = t.get("failed_before_switch") or 0
         parts.append(f"{name} {t['n']} 问 {t['failed']} 没人答"
                      + (f"(最长 {t['longest_unanswered_s']:.1f} 秒)" if t["failed"] else "")
+                     + (f"(其中 {pre} 问在切换之前、旧构建照常答着 —— 与部署无关)" if pre else "")
                      + (f"、新旧同时在答 {t['both_s']:.1f} 秒" if t["both_s"] else ""))
-    mark = "✓" if s["failed"] == 0 else "✗"
+    during = s["failed"] - sum((t.get("failed_before_switch") or 0) for t in s["targets"].values())
+    mark = "✓" if during == 0 else "✗"
     return f"{mark} 切换到 {s['want']}:" + ";".join(parts)
 
 

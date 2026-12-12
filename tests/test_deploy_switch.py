@@ -215,3 +215,22 @@ def test_end_to_end_the_real_shell_script_against_a_local_stand_in(tmp_path):
     assert rec[0]["targets"]["direct"]["builds"] == [OLD, "8c21b342"]
     assert not list(tmp_path.glob("deploy_switch_stop.*")) and not list(tmp_path.glob("deploy_switch_out.*")), "停止文件与输出文件收走了"
     assert (tmp_path / "rep" / "deploy_switch_raw.tsv").read_text(encoding="utf-8").count("\n") == rec[0]["n"]
+
+
+def test_a_slow_answer_while_the_old_build_is_still_serving_is_not_blamed_on_the_deploy():
+    """12-12:20 次切换里 5 次 direct 一问超时;3 次在新构建第一次回答之前 40 – 190 秒(之后旧构建照常答)。
+    性质:旧构建在它之后还答过 ⇒ 记在「切换之前」,一行结论不打 ✗;落在最后一次旧回答与第一次新回答之间的仍是切换本身。"""
+    t0, rows = 1_800_000_000.0, []
+    rows.append((t0, "direct", 200, 0.3, OLD))
+    rows.append((t0 + 1, "direct", 0, 4.0, ""))                 # 旧构建在答的时候,这一问慢了
+    for k in range(2, 6):
+        rows.append((t0 + k, "direct", 200, 0.3, OLD))
+    for k in range(6, 10):
+        rows.append((t0 + k, "direct", 200, 0.3, NEW))
+    s = ds.summarize(rows, NEW)
+    assert s["targets"]["direct"]["failed"] == 1 and s["targets"]["direct"]["failed_before_switch"] == 1
+    line = ds.one_line(s)
+    assert line.startswith("✓") and "与部署无关" in line
+    during = [r for r in rows if r[0] != t0 + 1] + [(t0 + 5.5, "direct", 0, 4.0, "")]
+    s2 = ds.summarize(during, NEW)
+    assert s2["targets"]["direct"]["failed_before_switch"] == 0 and ds.one_line(s2).startswith("✗")
