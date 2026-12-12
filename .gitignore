@@ -134,3 +134,5 @@ _data/research/
 # 文件留在 Mac 主目录(唯一一份;私有备份 ~/Projects/looloomi-private),策略向量重建照常读它。
 /docs/strategy_sources/REFUTATION_LEDGER.snapshot.md
 /docs/strategy_sources/sidecars/
+# ⓪ 台(scripts/zero_desk.py)的草稿与审计 —— 只在 Jazz 的 Mac 上
+.zero_desk/
