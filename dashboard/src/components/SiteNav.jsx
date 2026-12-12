@@ -16,6 +16,7 @@ import { T, FONTS } from "../tokens";
 const NAV_LINKS = [
   { key: "zero",         label: "Cycle",        href: "/zero.html" },
   { key: "today",        label: "Today",        href: "/today.html" },
+  { key: "chain",        label: "Chain",        href: "/chain.html" },
   { key: "platform",     label: "Platform",     href: "/app.html" },
   { key: "intelligence", label: "Intelligence",  href: "/app.html#intelligence" },
   { key: "methodology",  label: "Methodology",   href: "/methodology.html" },

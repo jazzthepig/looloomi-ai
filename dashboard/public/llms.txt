@@ -103,6 +103,7 @@ Key endpoints (no auth required for free tier):
 - GET /api/v1/today — Today's decision receipt: the layer-0 readings, the risk desk's crypto exposure and what set it, the live account's legs (weights only, no dollar amounts), and the attribution bridge from holding the core to real money
 - GET /api/v1/proof/books — Forward evidence of every book vs the core, with evidence classes
 - GET /api/v1/proof/anchors — One row a day: digest, row count, Bitcoin timestamp calendar; verify it yourself
+- GET /api/v1/proof/anchors/{d}/canonical — The exact bytes that were hashed that day; sha256 of the response must equal the digest (immutable, cacheable)
 - GET /api/v1/design/kernel — The design kernel (same as cometcloud_get_design)
 - GET /api/v1/layer0 — Layer-0 readings (same as cometcloud_get_layer0)
 - GET /api/v1/state/shifts?days=120 — How fast the high-dimensional market field moved each day (5-day speed percentile for the whole field, the cause dimensions and the reflection dimensions), the readings that moved most, and state changes / line crossings; add compact=true for percentiles only. A seismograph, not a forecast
@@ -173,6 +174,7 @@ Privacy policy: https://looloomi.ai/privacy.html
 
 - Layer zero (the cycle judgment, the call in force, how fast the market field is moving): https://looloomi.ai/zero
 - Today: https://looloomi.ai/today
+- The Chain (every anchored day re-hashed in your own browser): https://looloomi.ai/chain
 - Platform: https://looloomi.ai/app
 - Strategy: https://looloomi.ai/strategy.html
 - Agent Card: https://looloomi.ai/.well-known/agent-card.json

@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Exo+2:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="alternate" type="application/json" href="/api/v1/proof/anchors" title="Every anchored day as JSON" />
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Machine-readable index for agents" />
+  <title>The Chain — verify our record in your own browser · CometCloud AI</title>
+  <meta name="description" content="Every day our forward record is hashed and timestamped on Bitcoin. This page fetches the exact bytes and checks every hash in your browser. Nothing to trust." />
+  <meta property="og:title" content="The Chain — CometCloud AI" />
+  <meta property="og:description" content="Don't trust. Verify — every day of the record, checked by your own browser." />
+  <meta property="og:url" content="https://looloomi.ai/chain" />
+  <style>
+    :root{
+      --void:#020208; --ink:#f0f4ff; --t2:#c7d2fe; --t3:rgba(199,210,254,.5); --t4:rgba(199,210,254,.22);
+      --line:rgba(37,99,235,.16); --cyan:#06b6d4; --green:#00D98A; --red:#FF3D5A; --amber:#f59e0b;
+      --f-brand:'Syne',system-ui,sans-serif; --f-body:'Exo 2',system-ui,sans-serif; --f-mono:'JetBrains Mono',ui-monospace,monospace;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{background:var(--void);color:var(--ink);font-family:var(--f-body);font-weight:300;line-height:1.6}
+    body{min-height:100vh;overflow-x:hidden}
+    .orb{position:fixed;border-radius:50%;mix-blend-mode:screen;filter:blur(90px);pointer-events:none;z-index:0;animation:breathe 16s ease-in-out infinite}
+    .o1{width:560px;height:560px;background:radial-gradient(circle,rgba(6,182,212,.20),transparent 70%);top:-180px;right:-140px}
+    .o2{width:520px;height:520px;background:radial-gradient(circle,rgba(0,217,138,.12),transparent 70%);bottom:-120px;left:-180px;animation-delay:-8s}
+    .o3{width:380px;height:380px;background:radial-gradient(circle,rgba(99,102,241,.16),transparent 70%);top:40%;left:45%;animation-delay:-4s}
+    body.complete .orb{animation-duration:5s}
+    @keyframes breathe{0%,100%{opacity:.45;transform:scale(1)}50%{opacity:.85;transform:scale(1.08)}}
+    nav{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 28px;background:rgba(2,2,8,.78);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+    .brand{font-family:var(--f-brand);font-weight:800;font-size:14px;letter-spacing:.02em;color:var(--ink);text-decoration:none}
+    .brand span{color:var(--cyan)}
+    nav .links a{font-family:var(--f-brand);font-weight:700;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--t3);text-decoration:none;margin-left:22px;transition:color .2s}
+    nav .links a:hover,nav .links a.on{color:var(--ink)}
+    main{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:64px 28px 40px}
+    .kicker{font-family:var(--f-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+    h1{font-family:var(--f-brand);font-weight:800;font-size:clamp(40px,7vw,84px);line-height:1.02;letter-spacing:-.02em;margin:14px 0 6px}
+    h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--green));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .zh{font-size:15px;color:var(--t3);margin-bottom:22px}
+    .lede{max-width:720px;color:var(--t2);font-size:17px}
+    .meter{display:flex;gap:36px;flex-wrap:wrap;margin:40px 0 18px;align-items:flex-end}
+    .meter .n{font-family:var(--f-mono);font-size:46px;font-weight:300;line-height:1;color:var(--ink)}
+    .meter .n small{font-size:18px;color:var(--t3)}
+    .meter .l{font-family:var(--f-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--t3);margin-top:8px}
+    .meter .ok .n{color:var(--green)} .meter .bad .n{color:var(--red)} .meter .trust .n{color:var(--cyan)}
+    .bar{height:2px;background:var(--line);border-radius:2px;overflow:hidden;margin-bottom:28px}
+    .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .25s}
+    .stage{position:relative;border:1px solid var(--line);border-radius:18px;background:linear-gradient(180deg,rgba(6,9,26,.65),rgba(2,2,8,.4));padding:18px 10px 8px}
+    svg{display:block;width:100%;height:auto}
+    .month{font-family:var(--f-mono);font-size:10px;letter-spacing:.14em;fill:var(--t3)}
+    .thread{fill:none;stroke:rgba(199,210,254,.10);stroke-width:1}
+    .bead{cursor:pointer;outline:none}
+    .bead circle.core{fill:#1a2147;transition:fill .5s,r .3s}
+    .bead circle.halo{fill:transparent;transition:fill .6s}
+    .bead.ok circle.core{fill:var(--green)} .bead.ok circle.halo{fill:rgba(0,217,138,.20)}
+    .bead.bad circle.core{fill:var(--red)} .bead.bad circle.halo{fill:rgba(255,61,90,.30)}
+    .bead.err circle.core{fill:var(--amber)}
+    .bead.busy circle.core{fill:var(--cyan)}
+    .bead:hover circle.core,.bead:focus circle.core,.bead.sel circle.core{r:7}
+    .bead.sel circle.halo{stroke:var(--ink);stroke-width:1}
+    .bead.bad circle.halo{animation:pulse 1.2s ease-in-out infinite}
+    @keyframes pulse{50%{opacity:.25}}
+    .panel{margin-top:22px;display:grid;grid-template-columns:1.1fr 1fr;gap:22px}
+    @media (max-width:860px){.panel{grid-template-columns:1fr}}
+    .card{border:1px solid var(--line);border-radius:14px;padding:20px 22px;background:rgba(6,9,26,.55)}
+    .card h3{font-family:var(--f-brand);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--t2);margin-bottom:12px}
+    .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
+    .kv dt{color:var(--t3);font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;padding-top:2px}
+    .kv dd{font-family:var(--f-mono);font-size:12px;word-break:break-all;color:var(--ink)}
+    .verdict{font-family:var(--f-brand);font-weight:700;font-size:15px;margin:2px 0 12px}
+    .verdict.ok{color:var(--green)} .verdict.bad{color:var(--red)} .verdict.idle{color:var(--t3)}
+    ol.steps{padding-left:18px;color:var(--t2);font-size:14px}
+    ol.steps li{margin:6px 0}
+    code,.mono{font-family:var(--f-mono);font-size:12px;color:var(--t2);background:rgba(37,99,235,.10);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+    a{color:var(--cyan)}
+    button{font-family:var(--f-brand);font-weight:700;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:9px 16px;cursor:pointer;transition:border-color .2s,background .2s}
+    button:hover{border-color:var(--cyan);background:rgba(6,182,212,.08)}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 0}
+    .hint{font-size:12px;color:var(--t3)}
+    footer{position:relative;z-index:1;max-width:1120px;margin:0 auto;padding:28px;color:var(--t4);font-size:12px;border-top:1px solid var(--line)}
+    .done-line{font-family:var(--f-brand);font-weight:700;color:var(--green);opacity:0;transition:opacity 1.2s;margin-top:10px;min-height:24px}
+    body.complete .done-line{opacity:1}
+    @media (prefers-reduced-motion:reduce){.orb,.bead.bad circle.halo{animation:none}}
+  </style>
+</head>
+<body>
+  <div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+  <nav>
+    <a class="brand" href="/">COMET<span>CLOUD</span></a>
+    <div class="links"><a href="/zero">Cycle</a><a href="/today">Today</a><a class="on" href="/chain">Chain</a><a href="/agent">Agent API</a></div>
+  </nav>
+
+  <main>
+    <div class="kicker">Forward record · anchored daily · checked by you</div>
+    <h1>Don't trust.<br><em>Verify.</em></h1>
+    <div class="zh">不用相信我们 —— 你的浏览器正在一天一天地核我们的记录。</div>
+    <p class="lede">
+      Every day, the rows of our forward record are written down as one canonical document, hashed with SHA-256, and the hash is
+      timestamped on Bitcoin through OpenTimestamps. This page fetches those exact bytes and recomputes every hash
+      <strong>here, in your browser</strong>. If anything we published were edited after the fact, its bead would turn red.
+    </p>
+
+    <div class="meter">
+      <div class="ok"><div class="n" id="m-ok">0</div><div class="l">days verified by your browser</div></div>
+      <div class="bad"><div class="n" id="m-bad">0</div><div class="l">hash mismatches</div></div>
+      <div><div class="n" id="m-total">–</div><div class="l">anchored days</div></div>
+      <div class="trust"><div class="n">0<small> claims</small></div><div class="l">you had to take on trust</div></div>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+
+    <div class="stage"><svg id="strand" role="group" aria-label="One bead per anchored day"></svg></div>
+    <div class="done-line" id="done-line"></div>
+
+    <section class="panel">
+      <div class="card" id="detail">
+        <h3>The day you picked</h3>
+        <div class="verdict idle" id="d-verdict">Click any bead.</div>
+        <dl class="kv" id="d-kv"></dl>
+        <div class="row" style="margin-top:14px" id="d-links"></div>
+      </div>
+      <div class="card">
+        <h3>Check it without us</h3>
+        <ol class="steps">
+          <li>Download one day's bytes: <span class="mono">/api/v1/proof/anchors/{date}/canonical</span></li>
+          <li>Hash them yourself: <code>shasum -a 256 day.json</code></li>
+          <li>Compare with the published digest: <span class="mono">/api/v1/proof/anchors</span></li>
+          <li>Check the time against Bitcoin: take <span class="mono">ots_base64</span> from <span class="mono">/api/v1/proof/anchors/{date}</span>,
+            decode it to a <span class="mono">.ots</span> file, run <code>ots verify</code> (OpenTimestamps).</li>
+        </ol>
+        <p class="hint" style="margin-top:12px">The full-detail link also re-reads today's tables and lists any row that changed after anchoring
+          (<span class="mono">matches_current_tables</span>). Agents: the same endpoints are listed in <a href="/llms.txt">/llms.txt</a>.</p>
+        <div class="row" style="margin-top:14px"><button id="again">Verify again</button><span class="hint">or press <code>v</code></span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Paper and live records of a research process, shown with their history. Not investment advice, not an offer. Hashes prove the
+    record was not edited after it was anchored; they say nothing about whether the decisions in it were good.
+  </footer>
+
+<script>
+(() => {
+  const API = "/api/v1/proof/anchors";
+  const svg = document.getElementById("strand");
+  const NS = "http://www.w3.org/2000/svg";
+  const $ = (id) => document.getElementById(id);
+  const state = { days: [], status: {}, computed: {}, sel: null, running: false };
+  const W = 1080, ROW = 78, PADX = 70, STEP = (W - PADX - 24) / 31;
+
+  const hex = (buf) => Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const short = (h) => h ? h.slice(0, 12) + "…" + h.slice(-8) : "—";
+  const monthName = (ym) => new Date(ym + "-01T00:00:00Z").toLocaleString("en", { month: "short", year: "numeric", timeZone: "UTC" });
+
+  function layout(days) {
+    const months = [...new Set(days.map((d) => d.d.slice(0, 7)))];
+    svg.setAttribute("viewBox", `0 0 ${W} ${months.length * ROW + 10}`);
+    svg.innerHTML = "";
+    const defs = document.createElementNS(NS, "defs");
+    defs.innerHTML = '<filter id="glow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>';
+    svg.appendChild(defs);
+    months.forEach((ym, r) => {
+      const y0 = r * ROW + ROW / 2 + 4, ph = r * 1.3;
+      const lab = document.createElementNS(NS, "text");
+      lab.setAttribute("x", 8); lab.setAttribute("y", y0 + 4); lab.setAttribute("class", "month");
+      lab.textContent = monthName(ym).toUpperCase(); svg.appendChild(lab);
+      let p = "";
+      for (let i = 1; i <= 31; i++) {
+        const x = PADX + (i - 1) * STEP, y = y0 + Math.sin(i / 31 * Math.PI * 2 + ph) * 9;
+        p += (i === 1 ? "M" : "L") + x.toFixed(1) + " " + y.toFixed(1) + " ";
+      }
+      const path = document.createElementNS(NS, "path"); path.setAttribute("d", p); path.setAttribute("class", "thread"); svg.appendChild(path);
+    });
+    days.forEach((row) => {
+      const r = months.indexOf(row.d.slice(0, 7)), day = +row.d.slice(8, 10), ph = r * 1.3;
+      const x = PADX + (day - 1) * STEP, y = r * ROW + ROW / 2 + 4 + Math.sin(day / 31 * Math.PI * 2 + ph) * 9;
+      const g = document.createElementNS(NS, "g");
+      g.setAttribute("class", "bead"); g.setAttribute("tabindex", "0"); g.setAttribute("role", "button");
+      g.setAttribute("aria-label", `${row.d}: ${row.n_rows} rows`); g.dataset.d = row.d;
+      g.innerHTML = `<circle class="halo" cx="${x}" cy="${y}" r="11"/><circle class="core" cx="${x}" cy="${y}" r="5" filter="url(#glow)"/>`;
+      g.addEventListener("click", () => pick(row.d));
+      g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(row.d); } });
+      svg.appendChild(g);
+    });
+  }
+
+  function paint(d) {
+    const g = svg.querySelector(`g[data-d="${d}"]`); if (!g) return;
+    g.classList.remove("ok", "bad", "err", "busy");
+    if (state.status[d]) g.classList.add(state.status[d]);
+    g.classList.toggle("sel", state.sel === d);
+  }
+
+  function meter() {
+    const v = Object.values(state.status);
+    const ok = v.filter((s) => s === "ok").length, bad = v.filter((s) => s === "bad").length;
+    const done = v.filter((s) => s === "ok" || s === "bad" || s === "err").length, n = state.days.length;
+    $("m-ok").textContent = ok; $("m-bad").textContent = bad; $("m-total").textContent = n;
+    $("bar").style.width = n ? (100 * done / n).toFixed(1) + "%" : "0";
+    const complete = n && done === n;
+    document.body.classList.toggle("complete", !!(complete && bad === 0 && ok === n));
+    $("done-line").textContent = complete
+      ? (bad === 0 && ok === n ? `${n} days. Every byte where we left it.` : `${bad} mismatch(es) — click the red beads.`) : "";
+  }
+
+  function pick(d) {
+    const prev = state.sel; state.sel = d; if (prev) paint(prev); paint(d);
+    const row = state.days.find((x) => x.d === d) || {}, st = state.status[d], c = state.computed[d];
+    const v = $("d-verdict");
+    v.className = "verdict " + (st === "ok" ? "ok" : st === "bad" ? "bad" : "idle");
+    v.textContent = st === "ok" ? "✓ The hash your browser computed matches the anchored digest."
+      : st === "bad" ? "✗ Mismatch — these bytes do not hash to the anchored digest."
+      : st === "err" ? "Could not fetch this day just now — try “verify again”." : "Not checked yet.";
+    const kv = [["date (UTC)", d], ["rows", row.n_rows], ["anchored digest", row.digest],
+                ["your browser", c || "—"], ["anchored at", (row.submitted_at || "").replace("T", " ").slice(0, 19) + " UTC"],
+                ["timestamped by", (row.calendars || []).map((u) => u.replace("https://", "")).join(" · ") || "—"]];
+    $("d-kv").innerHTML = kv.map(([k, val]) => `<dt>${k}</dt><dd>${val ?? "—"}</dd>`).join("");
+    $("d-links").innerHTML = `<a href="${API}/${d}/canonical" download="anchor-${d}.json"><button>Download the bytes</button></a>` +
+      `<a href="${API}/${d}" target="_blank" rel="noopener"><button>Full detail + live re-check</button></a>`;
+  }
+
+  async function verifyDay(row) {
+    state.status[row.d] = "busy"; paint(row.d);
+    try {
+      const r = await fetch(`${API}/${row.d}/canonical`, { cache: "force-cache" });
+      if (!r.ok) throw new Error(r.status);
+      const h = hex(await crypto.subtle.digest("SHA-256", await r.arrayBuffer()));
+      state.computed[row.d] = h;
+      state.status[row.d] = h === row.digest ? "ok" : "bad";
+    } catch (e) { state.status[row.d] = "err"; }
+    paint(row.d); meter(); if (state.sel === row.d) pick(row.d);
+  }
+
+  async function verifyAll() {
+    if (state.running) return; state.running = true;
+    state.status = {}; state.computed = {}; state.days.forEach((x) => paint(x.d)); meter();
+    const queue = [...state.days].reverse();            // newest first: the days people ask about
+    const worker = async () => { while (queue.length) await verifyDay(queue.shift()); };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    state.running = false;
+  }
+
+  async function start() {
+    try {
+      const r = await fetch(API + "?start=2026-01-01");
+      const j = await r.json();
+      state.days = (j.anchors || []).filter((x) => x && x.d && x.digest);
+    } catch (e) { $("done-line").textContent = "Could not read the anchor list just now."; return; }
+    layout(state.days); meter();
+    if (state.days.length) pick(state.days[state.days.length - 1].d);
+    verifyAll();
+  }
+
+  $("again").addEventListener("click", verifyAll);
+  document.addEventListener("keydown", (e) => { if (e.key === "v" && !e.metaKey && !e.ctrlKey && e.target === document.body) verifyAll(); });
+  start();
+})();
+</script>
+</body>
+</html>

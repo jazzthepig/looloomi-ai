@@ -684,10 +684,36 @@ async def proof_anchors(start: str = Query("2026-10-01")):
     return {"status": "ok", "count": len(rows),
             "anchors": [{"d": x["d"], "digest": x["digest"], "n_rows": x["n_rows"], "submitted_at": x["submitted_at"],
                          "calendars": sorted((x.get("ots") or {}).keys())} for x in rows],
-            "how_to_verify": ("GET /api/v1/proof/anchors/{d} → sha256(payload as compact JSON, keys sorted, UTF-8) must equal "
+            "verify_in_browser": "https://looloomi.ai/chain",
+            "how_to_verify": ("GET /api/v1/proof/anchors/{d}/canonical → sha256 of the response bytes must equal digest "
+                              "(the exact bytes that were hashed). Or GET /api/v1/proof/anchors/{d} → sha256(payload as compact JSON, keys sorted, UTF-8) must equal "
                               "digest; decode any ots value (base64) to a .ots file and run `ots verify` / `ots upgrade` "
                               "(OpenTimestamps) to check the time against Bitcoin. Anchors are append-only."),
             "note": "Paper records, not live-traded P&L."}
+
+
+@router.get("/api/v1/proof/anchors/{d}/canonical")
+async def proof_anchor_canonical(d: str):
+    """12-12:一天的锚**原样字节**(规范 JSON:键排序、紧凑、UTF-8、不转义非 ASCII)—— 对它做 SHA-256 必须等于 digest。
+
+    给「在你自己的浏览器里核」用(/chain):拿到的就是被哈希、被 OpenTimestamps 送进比特币的那串字节,不用在浏览器里
+    重写一遍 Python 的 JSON 规范化(浮点写法两边不同,重写就会对不上)。只读一行、不做现场重算(那一步在 /{d},约 14 秒)。
+    锚只追加、不改 ⇒ 可以长缓存。"""
+    from fastapi.responses import Response
+    from src.data.accounting.anchor import canonical
+    from src.data.style.header import _read_all
+    try:
+        day = date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="d 必须是 YYYY-MM-DD")
+    rows = await _read_all("forward_anchor_daily", {"select": "d,digest,payload", "d": f"eq.{day.isoformat()}"})
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"{day} 没有锚")
+    body = canonical(rows[0]["payload"])
+    return Response(content=body, media_type="application/json; charset=utf-8",
+                    headers={"X-Anchor-Digest": str(rows[0]["digest"]), "X-Anchor-Day": day.isoformat(),
+                             "Cache-Control": "public, max-age=31536000, immutable",
+                             "Access-Control-Expose-Headers": "X-Anchor-Digest, X-Anchor-Day"})
 
 
 @router.get("/api/v1/proof/anchors/{d}")
