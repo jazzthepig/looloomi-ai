@@ -280,6 +280,20 @@ async def agent_call_log_status(x_internal_token: str = Header(None)):
         return {"ok": False, "why": f"{type(e).__name__}: {str(e)[:200]}"}
 
 
+@router.get("/internal/system-health")
+async def system_health_read(x_internal_token: str = Header(None)):
+    """12-12:体检一次调用(库函数 `system_health()`,只给服务端)的内部读口。匿名读库关了之后(S-1008),
+    门里那条「canonical 不许落后基表」的检查不能再拿 publishable key 直读 —— 改读这里(带 INTERNAL_TOKEN)。"""
+    require_internal_token(x_internal_token)
+    from src.api.store import supabase_rpc
+    r = await supabase_rpc("system_health", {})
+    if isinstance(r, list) and len(r) == 1 and isinstance(r[0], dict) and "system_health" in r[0]:
+        r = r[0]["system_health"]
+    if not isinstance(r, dict):
+        raise HTTPException(status_code=503, detail="system_health() 读不到")
+    return r
+
+
 @router.get("/internal/news-feed")
 async def news_feed_status(x_internal_token: str = Header(None)):
     """11-02:新闻流最近一轮(进程内):发了几条、chat 从哪来、模型配没配 / 最后一次错误 / 为什么回落模板。"""

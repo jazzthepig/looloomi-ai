@@ -29,7 +29,7 @@ def test_property_ok_iff_nothing_is_open_beyond_the_list():
         names = [r["name"] for r in rows]
         allow = frozenset(rng.sample(names, rng.randint(0, len(names))) + ["only_in_list"])
         exc = {n: "why" for n in rng.sample(names, rng.randint(0, min(2, len(names))))}
-        r = rp.judge(rows, allow, exc)
+        r = rp.judge(rows, allow, exc, closed=False)
         no_rls = sorted(x["name"] for x in rows if x["kind"] in ("r", "p") and not x["rls"])
         readable = {x["name"] for x in rows if x["anon_readable"]}
         extra = sorted(readable - allow - set(exc))
@@ -46,10 +46,28 @@ def test_the_shape_that_started_it_is_caught():
     rows = [{"name": "ohlcv_daily", "kind": "r", "rls": True, "anon_readable": True},
             {"name": "weekly_letters", "kind": "r", "rls": False, "anon_readable": True},
             {"name": "clients", "kind": "r", "rls": True, "anon_readable": False}]
-    r = rp.judge(rows, frozenset({"ohlcv_daily"}), {})
+    r = rp.judge(rows, frozenset({"ohlcv_daily"}), {}, closed=False)
     assert not r["ok"] and r["no_rls"] == ["weekly_letters"] and r["readable_not_in_allowlist"] == ["weekly_letters"]
     assert "weekly_letters" in r["why"]
-    assert rp.judge(rows[:1] + rows[2:], frozenset({"ohlcv_daily"}), {})["ok"]
+    assert rp.judge(rows[:1] + rows[2:], frozenset({"ohlcv_daily"}), {}, closed=False)["ok"]
+
+
+def test_property_after_close_anything_anon_can_read_is_a_problem():
+    """12-12(S-1008)关掉匿名读之后的性质:ok ⇔(没有不开 RLS 的表)且(匿名读得到的 ⊆ 例外)且(例外都还读得到)。
+    清单不再算放行 —— 清单里的对象匿名读得到,同样是问题。"""
+    rng = random.Random(1008)
+    for _ in range(400):
+        rows = _rows(rng, rng.randint(1, 60))
+        names = [r["name"] for r in rows]
+        allow = frozenset(rng.sample(names, rng.randint(0, len(names))))
+        exc = {n: "why" for n in rng.sample(names, rng.randint(0, min(2, len(names))))}
+        r = rp.judge(rows, allow, exc, closed=True)
+        no_rls = [x["name"] for x in rows if x["kind"] in ("r", "p") and not x["rls"]]
+        readable = {x["name"] for x in rows if x["anon_readable"]}
+        assert r["ok"] == (not no_rls and readable <= set(exc) and set(exc) <= readable)
+    assert rp.ANON_CLOSED is True and rp.DB_ONLY == {}, "关了就不留例外"
+    open_row = [{"name": "ohlcv_daily", "kind": "r", "rls": True, "anon_readable": True}]
+    assert not rp.judge(open_row, frozenset({"ohlcv_daily"}), {})["ok"], "清单里的也不许匿名读"
 
 
 def test_the_allowlist_is_the_one_the_lane_route_serves_and_exceptions_have_reasons():
@@ -75,8 +93,8 @@ def test_run_once_and_the_loop(monkeypatch):
 
     async def rpc(fn, payload=None):
         assert fn == "read_posture"
-        return [{"name": n, "kind": "r", "rls": True, "anon_readable": True} for n in sorted(rp.allowlist())[:5]] + \
-               [{"name": "funding_daily", "kind": "r", "rls": True, "anon_readable": True}]
+        return [{"name": n, "kind": "r", "rls": True, "anon_readable": False} for n in sorted(rp.allowlist())[:5]] + \
+               [{"name": "funding_daily", "kind": "r", "rls": True, "anon_readable": False}]
 
     class _RD:
         ok, rows, reason = True, [], None

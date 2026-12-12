@@ -34,6 +34,13 @@ ones — so no consumer errors either.」同一个形状,换了一张表。
 下游普遍写 `where asset_class='Crypto'`,**丢失会从 join 移到 filter,同样静默**。
 `coalesce(a.class, o.asset_class)` 是这一条的落实,这里钉住它。
 
+12-12 之后怎么量(台账 S-1008)
+==============================
+匿名读库关了 —— 门手里的 publishable key 读不到这两张表了。**先**经 `GET /internal/system-health`(INTERNAL_TOKEN)读体检里的
+`canonical` 一节(服务端用自己的 key 量,同一件后果:视图最新日 vs 基表最新日、近 14 天 asset_class 为空的行数);
+那个读口还没部署(404)或没有 token 时,才退回直读;直读被拒(401 / 403)⇒ NOT CHECKED,不当成通过、也不当成红 ——
+这一项由体检与验收第二层量。
+
 没有凭据时
 ==========
 明确打印 **NOT CHECKED**,不算通过。一个在没凭据时静默变绿的联网守卫,
@@ -48,7 +55,67 @@ WINDOW_DAYS = 60          # 11-05:只读基表最新日往前 60 天(见 newest 
 MAX_LAG_DAYS = 1
 
 
+API = (os.environ.get("RAILWAY_DIRECT_URL") or "https://web-production-0cdf76.up.railway.app").rstrip("/")
+
+
+def judge_canonical(sec: object, max_lag: int = MAX_LAG_DAYS) -> tuple[bool, list[str]]:
+    """纯函数。体检的 canonical 一节 → (过没过, 要打印的行)。读不到 / 缺字段 ⇒ 不过(读不到 ≠ 一致)。"""
+    import datetime as dt
+    if not isinstance(sec, dict) or not sec.get("base_last"):
+        return False, ["  ✗ 体检里没有 canonical 一节或基表最新日 —— **读不到 ≠ 一致**,判失败"]
+    if not sec.get("canonical_last"):
+        return False, [f"  ✗ canonical 近 14 天一行都没有(基表最新 {sec['base_last']})—— 落后超过窗口,判失败"]
+    lag = (dt.date.fromisoformat(str(sec["base_last"])[:10]) - dt.date.fromisoformat(str(sec["canonical_last"])[:10])).days
+    n_null = sec.get("null_asset_class_14d")
+    ok1, ok2 = lag <= max_lag, n_null == 0
+    lines = [f"  {'✓' if ok1 else '✗'} canonical 跟得上基表 :: base={sec['base_last']} canonical={sec['canonical_last']} 落后 {lag} 天",
+             f"  {'✓' if ok2 else '✗'} canonical.asset_class 无 NULL(近 14 天):: {n_null} 行"]
+    if not ok1:
+        lines.append(f"    上限 {max_lag} 天。**视图不会自己陈旧,是有行被 join 丢掉了。**")
+    return ok1 and ok2, lines
+
+
+def test_judge_canonical():
+    ok, _ = judge_canonical({"base_last": "2026-12-11", "canonical_last": "2026-12-11", "null_asset_class_14d": 0})
+    assert ok
+    assert not judge_canonical({"base_last": "2026-12-11", "canonical_last": "2026-12-08", "null_asset_class_14d": 0})[0]
+    assert not judge_canonical({"base_last": "2026-12-11", "canonical_last": "2026-12-11", "null_asset_class_14d": 3})[0]
+    assert not judge_canonical({"base_last": "2026-12-11", "canonical_last": None, "null_asset_class_14d": 0})[0]
+    assert not judge_canonical(None)[0] and not judge_canonical({})[0]
+
+
+def _via_internal() -> tuple[str, object]:
+    """('ok', 体检) / ('absent', None)(没有 token 或读口没部署)/ ('error', 原因)。"""
+    tok = os.environ.get("INTERNAL_TOKEN") or ""
+    if not tok:
+        return "absent", None
+    import httpx
+    try:
+        with httpx.Client(timeout=30) as c:
+            r = c.get(f"{API}/internal/system-health", headers={"X-Internal-Token": tok})
+    except Exception as e:                          # noqa: BLE001
+        return "error", f"{type(e).__name__}: {e}"
+    if r.status_code == 404:
+        return "absent", None
+    if r.status_code != 200:
+        return "error", f"HTTP {r.status_code} {r.text[:160]}"
+    return "ok", r.json()
+
+
 def main() -> int:
+    state, body = _via_internal()
+    if state == "ok":
+        ok, lines = judge_canonical((body or {}).get("canonical") if isinstance(body, dict) else None)
+        print("  (经 /internal/system-health 量 —— 服务端的 key)")
+        print("\n".join(lines))
+        return 0 if ok else 1
+    if state == "error":
+        print(f"  ✗ /internal/system-health 读不到:{body} —— **读不到 ≠ 一致**,判失败")
+        return 1
+    return _direct()
+
+
+def _direct() -> int:
     url = (os.environ.get("SUPABASE_URL") or "").rstrip("/")
     key = os.environ.get("SUPABASE_KEY") or os.environ.get("SUPABASE_SERVICE_KEY") or ""
     if not (url and key):
@@ -74,6 +141,8 @@ def main() -> int:
         except Exception as e:                      # noqa: BLE001
             print(f"  ✗ 读 {table} 不可达: {type(e).__name__}: {e}")
             return None
+        if r.status_code in (401, 403):
+            raise PermissionError(f"{table}: HTTP {r.status_code}")
         if r.status_code != 200:
             print(f"  ✗ 读 {table} 失败: HTTP {r.status_code} {r.text[:160]}")
             return None
@@ -82,7 +151,12 @@ def main() -> int:
 
     import datetime as dt
 
-    base = newest("ohlcv_daily")
+    try:
+        base = newest("ohlcv_daily")
+    except PermissionError as e:
+        print(f"  ⓘ NOT CHECKED — 直读被拒({e}):匿名读库 12-12 已关(S-1008),而 /internal/system-health 还没部署或没有 token。")
+        print("    **这不是通过。** 这一项由体检 system_health 的 canonical 一节与验收第二层量。")
+        return 0
     if base is None:
         print("  ✗ 读不到基表 —— **读不到 ≠ 一致**,判失败")
         return 1

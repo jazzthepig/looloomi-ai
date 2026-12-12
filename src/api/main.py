@@ -6229,7 +6229,9 @@ async def beta_core_clock():
     except Exception as e:
         return JSONResponse(status_code=503, content={"error": str(e)[:160]})
     stalled = bool(st.get("stalled") or st.get("started") is False)
-    return JSONResponse(status_code=503 if stalled else 200, content=st)
+    # 12-12(S-1008):503 的正文总是带上 `stalled` —— 「还没开始打标」(started=false)也是停摆读数。原来那种情形的正文没有这个键,
+    # 鉴权守卫只认带 `stalled` 的 503 为读数,其余 5xx 判「坏了」;匿名读库关掉后门里读到 0 条打标,正好落进这个缺口。
+    return JSONResponse(status_code=503 if stalled else 200, content={**st, "stalled": stalled})
 
 
 @app.get("/internal/beta-core-clock-q")

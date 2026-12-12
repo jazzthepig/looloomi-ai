@@ -15,6 +15,10 @@
 清单里有、库里匿名读不到的对象**不算问题**(只列出来):那些只经 `/lane` 入口由服务端代读,正是 11-13 那条路的终点 ——
 三步切换做完之后,匿名应当什么都读不到。回执里另带一条 `named_reads_7d`:具名入口最近 7 天有没有人用过。
 
+**2026-12-12(UTC)第三步做完了**(Jazz「好的 关掉」,台账 S-1008,迁移 `2026-12-12_close_anon_read`):125 条匿名读策略删掉,
+表 / 视图 / 物化视图 / 函数对 anon、authenticated 的权限全部收回。从此 `ANON_CLOSED = True`:清单只管 `/lane` 入口由服务端代读什么,
+**不再给匿名开门** —— 第 2 条变成「匿名读得到的 ⊆ DB_ONLY」,而 DB_ONLY 是空的。
+
 读不到 ⇒ 这一轮记故障,不记通过。只读,不改任何权限。
 """
 from __future__ import annotations
@@ -26,9 +30,9 @@ from typing import Any, Optional
 
 RPC = "read_posture"
 #: 库里匿名可读、而 `/lane` 清单不列的对象 —— 每一个都要有理由。
-DB_ONLY: dict[str, str] = {
-    "funding_daily": "v_funding_daily 的底表,策略随视图一起开(迁移 2026-11-05);清单只列视图",
-}
+DB_ONLY: dict[str, str] = {}
+#: 12-12 关掉匿名读之后为真:清单不再意味着匿名读得到(见模块说明)。
+ANON_CLOSED = True
 MAX_LISTED = 30
 
 
@@ -37,21 +41,24 @@ def allowlist() -> frozenset:
     return frozenset(json.loads(p.read_text(encoding="utf-8"))["objects"])
 
 
-def judge(rows: Optional[list], allow: frozenset, db_only: Optional[dict] = None) -> dict[str, Any]:
-    """纯函数。`read_posture()` 的行 + 清单 → 回执。"""
+def judge(rows: Optional[list], allow: frozenset, db_only: Optional[dict] = None,
+          closed: Optional[bool] = None) -> dict[str, Any]:
+    """纯函数。`read_posture()` 的行 + 清单 → 回执。`closed`(默认 `ANON_CLOSED`):匿名读已关 ⇒ 清单不算放行。"""
     db_only = DB_ONLY if db_only is None else db_only
+    closed = ANON_CLOSED if closed is None else closed
     if not isinstance(rows, list) or not rows:
         return {"ok": False, "status": "error", "why": f"{RPC} 调不通或返回空 —— 这一轮没查成,不是没有问题"}
     rel = [r for r in rows if isinstance(r, dict) and r.get("name")]
     no_rls = sorted(r["name"] for r in rel if r.get("kind") in ("r", "p") and not r.get("rls"))
     readable = {r["name"] for r in rel if r.get("anon_readable")}
-    extra = sorted(readable - allow - set(db_only))
+    extra = sorted(readable - set(db_only) - (frozenset() if closed else allow))
     stale = sorted(set(db_only) - readable)
     problems = []
     if no_rls:
         problems.append(f"{len(no_rls)} 张表没开 RLS:{', '.join(no_rls[:8])}")
     if extra:
-        problems.append(f"{len(extra)} 个对象匿名读得到而不在清单里:{', '.join(extra[:8])}")
+        problems.append(f"{len(extra)} 个对象匿名读得到" + ("(匿名读 12-12 已关)" if closed else "而不在清单里")
+                        + f":{', '.join(extra[:8])}")
     if stale:
         problems.append(f"{len(stale)} 个登记的例外已不成立(从 DB_ONLY 里撤掉):{', '.join(stale[:8])}")
     out = {"ok": not problems, "status": "ok" if not problems else "error", "n_relations": len(rel),
@@ -59,7 +66,9 @@ def judge(rows: Optional[list], allow: frozenset, db_only: Optional[dict] = None
            "readable_not_in_allowlist": extra[:MAX_LISTED], "stale_exceptions": stale,
            "allowlist_only": sorted(allow - readable)[:MAX_LISTED]}
     out["why"] = (";".join(problems) if problems else
-                  f"{len(rel)} 个关系都开了 RLS;匿名读得到的 {len(readable)} 个都在清单({len(allow)})或登记的例外({len(db_only)})里")
+                  (f"{len(rel)} 个关系都开了 RLS;匿名什么都读不到(12-12 已关;清单 {len(allow)} 个只经 /lane 由服务端代读)"
+                   if closed else
+                   f"{len(rel)} 个关系都开了 RLS;匿名读得到的 {len(readable)} 个都在清单({len(allow)})或登记的例外({len(db_only)})里"))
     return out
 
 
