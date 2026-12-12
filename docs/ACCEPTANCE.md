@@ -80,14 +80,14 @@ where s.schemaname = 'public' and s.null_frac = 1 and c.reltuples >= 30 order by
 | 状态向量:资金费两维 12-11 起进表(Jazz 定);`stability_OS` 仍按住(没有源) | 最新一行 21 维;资金费离散的 z 最大 13.84,表里**没截尾**;历史行在两轮重算之间只在未平仓那一维的末位上变(5 位小数的指纹不变,台账 S-1000 补注 8) | Seth |
 | 日内 regime 两个出处不一致,每周期一条 ERROR | 已提给引擎一侧(SYNC §Seth-1210c) | Minimax |
 | T-487 / T-426 / T-425(lane-b)、T-482(lane-a) | 开着 | lane |
-| T-485(lane-a)第二版 | 数逐格对(SQL 独立重算);报告七处要改(§Seth-1211d)。12-12 用窄任务叫醒后 lane-a 交了脚本 v4(`5a9bd068`,七条都改了),报告与结果 JSON 还没按 v4 重跑 —— 已再叫醒只做「重跑 + 核七条 + 交审」 | lane-a → Seth 复核 |
+| T-485(lane-a) | **已合并、卡 done**(12-12 `48b4b009`):数 12-11 SQL 独立重算一致,七处报告更正逐条在;分支上 12-09 写的情景没入账(现在入账会带着旧概率登记在几乎已成立的价位上) | — |
 | T-370 实盘开关 | **已开**(12-12 07:37 UTC,心跳 `short_mode: live`)。还没有空票:12-06 签的 short 到 12-20 到期,BTC / ETH 收盘在 20 日低点上方 9%,未触发;第一张触发后核发件箱与止损单再结卡 | Seth(核) |
 | 客户门户的登录邮件 | 缺 SMTP key | Jazz |
 | 10-21 Railway 入侵后的变量轮换没做完(OPEN RISKS 第 1 条)—— `TELEGRAM_BOT_TOKEN` 也在其中,且 12-10 之前出现在 Railway 日志里 | 按 `docs/RAILWAY_ROTATION_RUNBOOK.md` 一次换完;密钥只经 Jazz | Jazz(换)· Seth(验) |
 | 看板(12-11 清点后):in_review 0、claimed 0;blocked 4 张各写明等谁(T-456 等 lane-a 的实测、T-426 / T-370 / T-094 等 Jazz);T-489 是 Seth 欠 S-948 / S-949 的四条更正 | 清点前有 4 张「在评审」等了 11 – 19 天而没有人在评审、8 张 claimed 26 – 65 天没动(台账 S-1005) | 见各卡 |
 | **18 个从来没有过值的列**(12-12 起实查:统计只挑候选,每列再 `exists` 查一次 —— 之前只看 pg_stats,统计过期时把已经有值的列也算进去,例如资产流预测已结算 35 行的 x30) | 逐列分好了:**按设计为空 3**(`hl_book_daily.jev_error` 只在出错时写 —— 空 = 没出过错;`entities.lead_score` 维度未定义,写者显式记「未测」;`conviction_verdicts_daily.season` 等 Minimax 第二阶段)· **写者传了空 4**(`asset_embeddings_history.vec`、`decision_pods_daily.cycle`、`execution_quality_daily.mean_opportunity_bps`、`rr_matrix_daily.turnover` —— 换手要持仓历史,调用点没传)· **源不给 / 已停 2**(`sharpe_mindshare_snap.delta7d` 源不给这个字段、Sharpe 12-09 已停;`trending_log.twitter_followers`)· **归引擎一侧 3**(`trade_results.data_tier`、`signal_journal` 两列)· **旧结构 6**(`treasury_entities` 五列:写者只带 id / 名字,国家与代码在当日快照表里;`nav_exceptions.symbol` 只在单币例外时写,73 行都是整本的例外)。没有一列是「该有、断了」 | Seth;删列等 Jazz |
 | ① 每天往 `nav_exceptions` 记一条「场馆取不到、沿用挂牌」(12-03 起每天一条,共 87 条) | 是假的:一小时内取到的挂牌被标成和「取不到」同一个词。已修:那种叫 `cache`,只有真取不到才记 | — |
-| 人工命题到期未结 100 条 | 12-12 清点:**26 条是非题登记成 between 0 1,不管发生什么都记命中**(0 条已结,进校准前拦下)—— 全部作废,登记时从此拒绝;2 条文字「不少于 649」登记成 > 649,作废;Seth 交了第一份结算(8 条,只交库里点时读出的观测值 + SQL)。入账后到期未结 ≈ 79,其余由三条 lane 的交叉复核每轮各结 ≤ 10 条 | lane |
+| 人工命题到期未结 100 条 | 12-12 清点:**26 条是非题登记成 between 0 1,不管发生什么都记命中**(0 条已结,进校准前拦下)—— 全部作废,登记时从此拒绝;2 条文字「不少于 649」登记成 > 649,作废;Seth 交了第一份结算(8 条,只交库里点时读出的观测值 + SQL)。12-12 10:39 入账(第一次跑通结算 + 作废两条路):8 条结了(6 中 2 不中)、28 行作废标记 ⇒ **到期未结 79**;其余由三条 lane 的交叉复核每轮各结 ≤ 10 条 | lane |
 | 资产流预测到期不结算(S-1005) | 修复已上线 `3e11a620`:整行写回、写不进去记 error | — |
 | `_ai_briefing_loop` refused | 模型输出不合规时退回模板 —— 是设计 | — |
 | 9 条冻结账 refused | 2026-10-20 冻结,历史保留 —— 是设计 | — |
