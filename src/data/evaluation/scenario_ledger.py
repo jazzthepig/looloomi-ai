@@ -352,7 +352,9 @@ async def _value(kind: str, key: str, d: str, written_at: Any = None) -> Optiona
             return None
         return max(float(r["high"]) for r in rows) if kind == "high" else min(float(r["low"]) for r in rows)
     if kind == "close":
-        for src in ("binance_hist", "eodhd"):
+        # 12-12:第三个源 coingecko_pro_ohlc —— 下架的币(如 BOND)只剩它有日线,而登记时的参考价就是从它取的;
+        # 前两个源有数时照旧用前两个(优先级不变),所以只影响原来永远结不了的那几条(T-280-4 到期 4 天没结)。
+        for src in ("binance_hist", "eodhd", "coingecko_pro_ohlc"):
             rows = await _read_all("ohlcv_daily", {"select": "close", "symbol": f"eq.{key}", "source": f"eq.{src}",
                                                    "trade_date": f"eq.{d}", "limit": "1"})
             if rows and _f(rows[0].get("close")) is not None:
