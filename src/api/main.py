@@ -4201,11 +4201,13 @@ async def _iteration_result(name: str, res: dict | None, ok_key: str = "ok") -> 
         good = st not in ("failed", "error", "refused", "rejected", "unavailable", "degraded", "generated_uncached", "no_data")
     else:
         good = bool(r.get(ok_key))
-    if good:
+    status = str(r.get("status") or "")
+    # 12-12:`{"ok": True, "status": "skipped"}`(上游没到 / 没有可做的)—— 心跳按 `loop_beat.from_result` 记拒绝,这里原来记 ok,
+    # 同一轮在两处说两件事(③ 每日决定等 12-11 的收盘那几轮,loop_attempt 是 ok、心跳是 refused,表里没有那一行)。同一个判据。
+    if good and status.lower() != "skipped":
         await _iteration_ok(name)
         return
-    status = str(r.get("status") or "")
-    await _record_loop_attempt(name, "refused" if (r.get("degraded") or r.get("refused") or status == "refused") else "error",
+    await _record_loop_attempt(name, "refused" if (r.get("degraded") or r.get("refused") or status in ("refused", "skipped")) else "error",
                                reason=str(r.get("reason") or r.get("why") or r.get("error") or r.get("consequence") or status)[:400] or None,
                                detail={k: r.get(k) for k in ("rows", "n", "status", "reason", "why", "consequence", "window_days") if k in r},
                                writer=f"src.api.main.{name}")
